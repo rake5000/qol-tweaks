@@ -100,7 +100,7 @@ DK2ML_Status qol_collect_option(const DK2ML_Option *option){
  if(option->type==DK2ML_OPTION_BOOL){entry->defaults.boolean=true;if(strstr(label,"on trooper or path hover"))entry->defaults.boolean=false;}
  if(option->type==DK2ML_OPTION_INT)entry->defaults.integer=50;
  if(option->type==DK2ML_OPTION_FLOAT){
-  if(strstr(label,"Name size"))entry->defaults.real=10;
+  if(strstr(label,"Name size"))entry->defaults.real=13;
   else if(strstr(label,"Gap below"))entry->defaults.real=20;
   else return DK2ML_ERROR;
  }
