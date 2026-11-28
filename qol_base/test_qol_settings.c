@@ -11,7 +11,7 @@ static SHORT fake_key_state(int key){
 static wchar_t test_dir[MAX_PATH];
 static int reset_speed_calls,registered,headers;static int section_seen[5];
 static bool order_enabled=false,replay_enabled=false,name_hover=true,name_always=false,speed_enabled=false;
-static float name_size=23,gap=39;
+static int name_size=23,gap=39;
 static int speed_default=80;
 static int callbacks;
 void qol_reset_speed_runtime(void){reset_speed_calls++;}
@@ -59,7 +59,7 @@ int main(void){
  collect("Play replays at normal speed",DK2ML_OPTION_BOOL,&replay_enabled);
  collect("Show names on trooper or path hover",DK2ML_OPTION_BOOL,&name_hover);
  collect("Always show trooper names",DK2ML_OPTION_BOOL,&name_always);
- collect("Name size",DK2ML_OPTION_FLOAT,&name_size);collect("Gap below feet",DK2ML_OPTION_FLOAT,&gap);
+ collect("Name size",DK2ML_OPTION_INT,&name_size);collect("Gap below feet",DK2ML_OPTION_INT,&gap);
  collect("Default slow-motion speed",DK2ML_OPTION_INT,&speed_default);collect("Enable Speed Changer",DK2ML_OPTION_BOOL,&speed_enabled);
  assert(qol_ui_register()==0);assert(headers==5);for(int i=0;i<5;i++)assert(section_seen[i]==1);
  assert(registered==5+(int)option_count+2*(int)COUNT(bindings)+1);

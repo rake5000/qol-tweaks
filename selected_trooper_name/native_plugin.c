@@ -15,7 +15,7 @@ static unsigned renderer_camera, camera_view, camera_projection, camera_left, cl
 static unsigned client_camera;
 static bool enabled=true;
 static bool hover_names=true,always_names=false;
-static float size=13,gap=12;
+static int size=13,gap=12;
 static wchar_t config[MAX_PATH];
 static void*(*selected_human)(void*);
 static void*(*hovered_human)(void);
@@ -26,11 +26,12 @@ typedef struct {
     uintptr_t human;
     char name[52];
     union {float screen[2];float world[3];} position;
+    float ground_min[3],ground_max[3];
 } CapturedLabel;
 static CapturedLabel captures[64];
 static unsigned capture_count;
 typedef struct {float x,y;} NameVec2;
-static uintptr_t imgui_context_slot,gui_manager_slot;
+static uintptr_t imgui_context_slot,gui_manager_slot,game_gui_slot;
 static float name_hud_height;
 static void *(*viewport_draw_list)(void*,unsigned,const char*);
 static void *(*measure_overlay_text)(void*,NameVec2*,float,float,float,const char*,const char*,const char**);
@@ -58,25 +59,25 @@ static void trace_hover_frame(const DK2ML_Event *event,void *user){
 static bool(*checkbox)(const char*,bool*);
 static bool(*slider)(const char*,int,void*,const void*,const void*,const char*,int);
 static void(*text)(const char*,...);
-static int float_type;
+static int integer_type;
 static uintptr_t pointer(uintptr_t p){return *(uintptr_t*)p;}
 static void save(const DK2ML_Option*o,void*u){
     (void)o;(void)u;wchar_t v[40];
     swprintf(v,40,L"%d",enabled);WritePrivateProfileStringW(L"Label",L"Enabled",v,config);
     WritePrivateProfileStringW(L"Label",L"BodyHover",hover_names?L"1":L"0",config);
     WritePrivateProfileStringW(L"Label",L"AlwaysShow",always_names?L"1":L"0",config);
-    swprintf(v,40,L"%.1f",size);WritePrivateProfileStringW(L"Label",L"FontSize",v,config);
-    swprintf(v,40,L"%.1f",gap);WritePrivateProfileStringW(L"Label",L"FeetGap",v,config);
+    swprintf(v,40,L"%d",size);WritePrivateProfileStringW(L"Label",L"FontSize",v,config);
+    swprintf(v,40,L"%d",gap);WritePrivateProfileStringW(L"Label",L"FeetGap",v,config);
 }
 static void draw_settings(void){
     text("Selected Trooper Name");
     if(checkbox("Enable trooper names",&enabled))save(NULL,NULL);
     if(checkbox("Show names on trooper or path hover",&hover_names))save(NULL,NULL);
     if(checkbox("Always show trooper names",&always_names))save(NULL,NULL);
-    float low=9,high=24;
-    if(slider("Name size",float_type,&size,&low,&high,"%.0f",0))save(NULL,NULL);
+    int low=9,high=24;
+    if(slider("Name size",integer_type,&size,&low,&high,"%d",0))save(NULL,NULL);
     low=0;high=40;
-    if(slider("Gap below feet",float_type,&gap,&low,&high,"%.0f",0))save(NULL,NULL);
+    if(slider("Gap below feet",integer_type,&gap,&low,&high,"%d",0))save(NULL,NULL);
 }
 static const R5K_SettingsModule settings={sizeof(R5K_SettingsModule),"Selected Trooper Name",draw_settings};
 static void*get_font(void){
@@ -122,7 +123,7 @@ static bool project_trooper(uintptr_t client,const float point[3],float *x,float
     return isfinite(*x)&&isfinite(*y)&&*x>=0&&*x<=1&&*y>=0&&*y<=1;
 }
 
-static bool pause_menu_captures_input(void){
+static bool modal_captures_input(void){
     uintptr_t manager=pointer(gui_manager_slot);
     if(!manager)return false;
     int count=*(const int*)(manager+128);
@@ -130,14 +131,9 @@ static bool pause_menu_captures_input(void){
     uintptr_t stack=pointer(manager+120);
     uintptr_t top=stack?pointer(stack+(count-1)*sizeof(uintptr_t)):0;
     if(!top)return false;
-    static const char *const panels[]={
-        "Menu_Ingame","Menu_Ingame_Campaign","Menu_Ingame_Replay","Menu_Ingame_OldReplay"
-    };
-    for(unsigned i=0;i<sizeof panels/sizeof panels[0];i++){
-        void *panel=api->GuiFind(NULL,panels[i]);
-        if((uintptr_t)panel==top&&api->GuiIsShown(panel))return true;
-    }
-    return false;
+    uintptr_t gui=pointer(game_gui_slot);
+    uintptr_t waypoint_wheel=gui?pointer(gui+8):0;
+    return top!=waypoint_wheel&&api->GuiIsShown((void*)top);
 }
 
 static void draw_name_overlay(const DK2ML_Event *event,void *user){
@@ -145,7 +141,7 @@ static void draw_name_overlay(const DK2ML_Event *event,void *user){
     capture_count=0;
     ++hover_trace.draw;
     if(!count){++hover_trace.empty;goto sample;}
-    if(pause_menu_captures_input())goto sample;
+    if(modal_captures_input())goto sample;
     uintptr_t client=pointer(image+0x105d3f0),context=pointer(imgui_context_slot);
     if(!client||!context){++hover_trace.client_missing;goto sample;}
     uintptr_t font=pointer(context+15248),viewports=pointer(context+16432);
@@ -155,7 +151,7 @@ static void draw_name_overlay(const DK2ML_Event *event,void *user){
     if(!isfinite(area[2])||!isfinite(area[3])||area[2]<=0||area[3]<=0)goto sample;
     // Convert the saved native HUD-unit settings to overlay pixels.
     float scale=area[3]/(name_hud_height>0?name_hud_height:1440.0f);
-    float font_size=size*scale,feet_gap=gap*scale;
+    float font_size=size*scale,feet_gap=gap*area[3]/1440.0f;
     void *draw=viewport_draw_list((void*)viewport,1,"##Foreground");
     if(!draw)goto sample;
     for(unsigned i=0;i<count;i++){
@@ -164,6 +160,12 @@ static void draw_name_overlay(const DK2ML_Event *event,void *user){
         if(!project_trooper(client,label->position.world,&x,&y)){
             ++hover_trace.projection_rejected;
             continue;
+        }
+        for(unsigned corner=0;corner<4;corner++){
+            const float point[]={corner&1?label->ground_max[0]:label->ground_min[0],
+                label->ground_min[1],corner&2?label->ground_max[2]:label->ground_min[2]};
+            float corner_x,corner_y;
+            if(project_trooper(client,point,&corner_x,&corner_y))y=fminf(y,corner_y);
         }
         NameVec2 extent={0};
         measure_overlay_text((void*)font,&extent,font_size,INFINITY,0,label->name,NULL,NULL);
@@ -216,7 +218,19 @@ static void after_status(DK2ML_Regs*r,void*u){
     CapturedLabel*label=&captures[capture_count++];label->human=human;
     if(names_113)++hover_trace.captured;
     memcpy(label->name,name,(size_t)length);label->name[length]=0;
-    if(names_113)memcpy(label->position.world,point,sizeof point);
+    if(names_113){
+        memcpy(label->position.world,point,sizeof point);
+        memcpy(label->ground_min,(const void*)(human+208),sizeof point);
+        memcpy(label->ground_max,(const void*)(human+220),sizeof point);
+        for(unsigned i=0;i<3;i++){
+            if(!isfinite(label->ground_min[i])||!isfinite(label->ground_max[i])||
+               label->ground_min[i]>label->ground_max[i]){
+                memcpy(label->ground_min,point,sizeof point);
+                memcpy(label->ground_max,point,sizeof point);
+                break;
+            }
+        }
+    }
     else {label->position.screen[0]=x;label->position.screen[1]=y;}
 }
 #ifdef R5K_QOL_UI
@@ -357,16 +371,16 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API*loader,const DK2ML_PluginInfo*
         (!names_113&&!resolve((void**)&map_to_screen,"?ConvertMapToScreenCoords@GameClient@@QEBA?AVVector2@@VVector3@@@Z",0x184d70)))return 1;
 
     checkbox=(void*)api->ResolveSymbol("ImGui::Checkbox");slider=(void*)api->ResolveSymbol("ImGui::SliderScalar");text=(void*)api->ResolveSymbol("ImGui::Text");
-    int64_t type;if(!checkbox||!slider||!text||api->GetEnumValue("ImGuiDataType_","ImGuiDataType_Float",&type)!=DK2ML_OK)return 1;float_type=(int)type;
+    int64_t type;if(!checkbox||!slider||!text||api->GetEnumValue("ImGuiDataType_","ImGuiDataType_S32",&type)!=DK2ML_OK)return 1;integer_type=(int)type;
     const wchar_t*dir=api->GetConfigDir();if(!dir||wcslen(dir)+13>=MAX_PATH)return 1;swprintf(config,MAX_PATH,L"%lssettings.ini",dir);
     enabled=GetPrivateProfileIntW(L"Label",L"Enabled",1,config)!=0;
     hover_names=GetPrivateProfileIntW(L"Label",L"BodyHover",1,config)!=0;
     always_names=GetPrivateProfileIntW(L"Label",L"AlwaysShow",0,config)!=0;
     int s=GetPrivateProfileIntW(L"Label",L"FontSize",13,config),g=GetPrivateProfileIntW(L"Label",L"FeetGap",12,config);
-    if(s>=9&&s<=24)size=(float)s;if(g>=0&&g<=40)gap=(float)g;
+    if(s>=9&&s<=24)size=s;if(g>=0&&g<=40)gap=g;
     DK2ML_Option options[5]={0};
     const char*labels[]={"Enable trooper names","Name size","Gap below feet","Show names on trooper or path hover","Always show trooper names"};void*values[]={&enabled,&size,&gap,&hover_names,&always_names};
-    for(int j=0;j<5;j++){options[j].structSize=sizeof(DK2ML_Option);options[j].type=(j==1||j==2)?DK2ML_OPTION_FLOAT:DK2ML_OPTION_BOOL;options[j].label=labels[j];options[j].value=values[j];options[j].min=j==1?9:0;options[j].max=j==1?24:40;options[j].onChange=save;if(api->AddOption(options+j)!=DK2ML_OK)return 1;}
+    for(int j=0;j<5;j++){options[j].structSize=sizeof(DK2ML_Option);options[j].type=(j==1||j==2)?DK2ML_OPTION_INT:DK2ML_OPTION_BOOL;options[j].label=labels[j];options[j].value=values[j];options[j].min=j==1?9:0;options[j].max=j==1?24:40;options[j].onChange=save;if(api->AddOption(options+j)!=DK2ML_OK)return 1;}
     if(api->PublishInterface("Rake5000.Settings.SelectedTrooperName",R5K_SETTINGS_API_VERSION,&settings)!=DK2ML_OK)return 1;
     void*target;if(!resolve(&target,"BatchLOSBlockerAndCoverAndROE",names_113?0x176150:0x1699c0))return 1;
     if(api->CreateSafeHook(target,before_status,after_status,NULL)!=DK2ML_OK||api->EnableHook(target)!=DK2ML_OK)return 1;
@@ -374,7 +388,11 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API*loader,const DK2ML_PluginInfo*
     if(names_113){
         imgui_context_slot=(uintptr_t)api->ResolveSymbol("GImGui");
         gui_manager_slot=(uintptr_t)api->ResolveSymbol("g_pGUIManager");
-        if(!imgui_context_slot||!gui_manager_slot||
+        game_gui_slot=(uintptr_t)api->ResolveSymbol("g_pGameGUI");
+        if(!imgui_context_slot||!gui_manager_slot||!game_gui_slot||
+            api->GetFieldOffset("GameGUI","m_pWaypointMenu")!=8||
+            api->GetFieldOffset("Entity_Common","m_minWorld")!=208||
+            api->GetFieldOffset("Entity_Common","m_maxWorld")!=220||
             api->GetFieldOffset("GUIManager","m_exclusiveInputStack")!=112||
             api->GetFieldOffset("List<GUI::Item *>","m_list")!=8||
             api->GetFieldOffset("List<GUI::Item *>","m_elements")!=16||
