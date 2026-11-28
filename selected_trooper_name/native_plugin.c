@@ -136,17 +136,6 @@ static bool modal_captures_input(void){
     return top!=waypoint_wheel&&api->GuiIsShown((void*)top);
 }
 
-static bool project_name_anchor(uintptr_t client,const CapturedLabel *label,float *x,float *y){
-    if(!project_trooper(client,label->position.world,x,y))return false;
-    for(unsigned corner=0;corner<4;corner++){
-        const float point[]={corner&1?label->ground_max[0]:label->ground_min[0],
-            label->ground_min[1],corner&2?label->ground_max[2]:label->ground_min[2]};
-        float corner_x,corner_y;
-        if(project_trooper(client,point,&corner_x,&corner_y))*y=fminf(*y,corner_y);
-    }
-    return true;
-}
-
 static void draw_name_overlay(const DK2ML_Event *event,void *user){
     unsigned count=enabled?capture_count:0;
     capture_count=0;
@@ -168,9 +157,15 @@ static void draw_name_overlay(const DK2ML_Event *event,void *user){
     for(unsigned i=0;i<count;i++){
         const CapturedLabel *label=&captures[i];
         float x,y;
-        if(!project_name_anchor(client,label,&x,&y)){
+        if(!project_trooper(client,label->position.world,&x,&y)){
             ++hover_trace.projection_rejected;
             continue;
+        }
+        for(unsigned corner=0;corner<4;corner++){
+            const float point[]={corner&1?label->ground_max[0]:label->ground_min[0],
+                label->ground_min[1],corner&2?label->ground_max[2]:label->ground_min[2]};
+            float corner_x,corner_y;
+            if(project_trooper(client,point,&corner_x,&corner_y))y=fminf(y,corner_y);
         }
         NameVec2 extent={0};
         measure_overlay_text((void*)font,&extent,font_size,INFINITY,0,label->name,NULL,NULL);
@@ -285,29 +280,12 @@ static void draw_names(uintptr_t renderer){
     capture_count=0;
     if(names_113)++hover_trace.draw;
     if(!count_labels){if(names_113)++hover_trace.empty;return;}
-    if(!renderer||(!names_113&&!*(bool*)(renderer+0x13))){if(names_113)++hover_trace.inactive;return;}
+    if(!renderer||!*(bool*)(renderer+0x13)){if(names_113)++hover_trace.inactive;return;}
     if(!names_113&&api->IsGameMenuOpen())return;
     uintptr_t client=0;
-    float identity[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
-    float projection[16]={0};
-    const float *view=(const float*)(renderer+renderer_camera+camera_view);
-    const float *proj=(const float*)(renderer+renderer_camera+camera_projection);
-    const float *bounds=(const float*)(renderer+renderer_camera+camera_left);
-    float path_bounds[4];
     if(names_113){
         client=pointer(image+0x105d3f0);
         if(!client){++hover_trace.client_missing;return;}
-        const int *viewport=(const int*)(client+client_viewport);
-        if(viewport[2]<=0||viewport[3]<=0)return;
-        // RenderDrawPaths uses the world camera. Supply a screen-space
-        // projection for the text while keeping its active render target.
-        const float half_height=720.0f;
-        const float half_width=half_height*(float)viewport[2]/(float)viewport[3];
-        path_bounds[0]=-half_width;path_bounds[1]=half_width;
-        path_bounds[2]=-half_height;path_bounds[3]=half_height;
-        projection[0]=1.0f/half_width;projection[5]=1.0f/half_height;
-        projection[10]=projection[15]=1.0f;
-        bounds=path_bounds;view=identity;proj=projection;
     }
     void *font=get_font();
     if(!font){if(names_113)++hover_trace.font_missing;return;}
@@ -316,7 +294,7 @@ static void draw_names(uintptr_t renderer){
     const char *captured_name=label->name;
     float screen_x,screen_y;
     if(names_113){
-        if(!project_name_anchor(client,label,&screen_x,&screen_y)){
+        if(!project_trooper(client,label->position.world,&screen_x,&screen_y)){
             ++hover_trace.projection_rejected;
             continue;
         }
@@ -331,6 +309,7 @@ static void draw_names(uintptr_t renderer){
     float minx=INFINITY,maxx=-INFINITY,top=-INFINITY;
     for(int j=0;j<count*4;j++){minx=fminf(minx,vertices[j].p[0]);maxx=fmaxf(maxx,vertices[j].p[0]);top=fmaxf(top,vertices[j].p[1]);}
     float font_height=(float)*(int*)((uintptr_t)font+0x30);if(font_height<=0)continue;
+    const float*bounds=(void*)(renderer+renderer_camera+camera_left);
     float x=bounds[0]+screen_x*(bounds[1]-bounds[0]);
     float y=bounds[2]+screen_y*(bounds[3]-bounds[2]);
     float scale=size/font_height;
@@ -339,23 +318,10 @@ static void draw_names(uintptr_t renderer){
         float model[16]={0};model[0]=model[5]=scale;model[10]=model[15]=1;
         model[3]=x-(minx+maxx)*.5f*scale+offsets[pass][0];
         model[7]=y-gap-top*scale+offsets[pass][1];
-        print_text(model,proj,view,font,pass==4?0xffcce3f0:0xff080808,captured_name);
+        print_text(model,(void*)(renderer+renderer_camera+camera_projection),(void*)(renderer+renderer_camera+camera_view),font,pass==4?0xffcce3f0:0xff080808,captured_name);
     }
     if(names_113)++hover_trace.submitted;
     }
-}
-
-static int before_waypoint_draw(DK2ML_Regs *regs,void *user){
-    (void)user;
-    // The mission path compositor has already batched the unit status and
-    // waypoint data at this call. Other callers leave the overlay fallback.
-    regs->scratch[0]=regs->stack&&regs->stack[0]==image+0x15980f?DK2ML_Arg(regs,0):0;
-    return DK2ML_CALL_ORIGINAL;
-}
-
-static void after_waypoint_draw(DK2ML_Regs *regs,void *user){
-    (void)user;
-    if(regs->scratch[0]&&capture_count&&!modal_captures_input())draw_names(regs->scratch[0]);
 }
 
 static int draw_label(DK2ML_Regs *regs,void *user){
@@ -420,10 +386,6 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API*loader,const DK2ML_PluginInfo*
     if(api->CreateSafeHook(target,before_status,after_status,NULL)!=DK2ML_OK||api->EnableHook(target)!=DK2ML_OK)return 1;
     void*gui;if(!resolve(&gui,"GameRenderer::RenderGUIItems",names_113?0x161470:0x156b70)||api->CreateSafeHook(gui,draw_label,finish_draw_labels,NULL)!=DK2ML_OK||api->EnableHook(gui)!=DK2ML_OK)return 1;
     if(names_113){
-        void *waypoints;
-        if(!resolve(&waypoints,"GameRenderer::RenderDrawPaths",0x1758c0)||
-            api->CreateSafeHook(waypoints,before_waypoint_draw,after_waypoint_draw,NULL)!=DK2ML_OK||
-            api->EnableHook(waypoints)!=DK2ML_OK)return 1;
         imgui_context_slot=(uintptr_t)api->ResolveSymbol("GImGui");
         gui_manager_slot=(uintptr_t)api->ResolveSymbol("g_pGUIManager");
         game_gui_slot=(uintptr_t)api->ResolveSymbol("g_pGameGUI");
