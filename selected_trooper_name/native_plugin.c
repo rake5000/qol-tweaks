@@ -15,7 +15,7 @@ static unsigned renderer_camera, camera_view, camera_projection, camera_left, cl
 static unsigned client_camera;
 static bool enabled=true;
 static bool hover_names=true,always_names=false;
-static int size=13,gap=12;
+static int size=13,gap=0;
 static wchar_t config[MAX_PATH];
 static void*(*selected_human)(void*);
 static void*(*hovered_human)(void);
@@ -376,7 +376,7 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API*loader,const DK2ML_PluginInfo*
     enabled=GetPrivateProfileIntW(L"Label",L"Enabled",1,config)!=0;
     hover_names=GetPrivateProfileIntW(L"Label",L"BodyHover",1,config)!=0;
     always_names=GetPrivateProfileIntW(L"Label",L"AlwaysShow",0,config)!=0;
-    int s=GetPrivateProfileIntW(L"Label",L"FontSize",13,config),g=GetPrivateProfileIntW(L"Label",L"FeetGap",12,config);
+    int s=GetPrivateProfileIntW(L"Label",L"FontSize",13,config),g=GetPrivateProfileIntW(L"Label",L"FeetGap",0,config);
     if(s>=9&&s<=24)size=s;if(g>=0&&g<=40)gap=g;
     DK2ML_Option options[5]={0};
     const char*labels[]={"Enable trooper names","Name size","Gap below feet","Show names on trooper or path hover","Always show trooper names"};void*values[]={&enabled,&size,&gap,&hover_names,&always_names};
