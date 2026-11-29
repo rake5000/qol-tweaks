@@ -121,6 +121,7 @@ static uint32_t position_query_target(uintptr_t human,const float goal[2],float 
   float point[3]={goal[0],0,goal[1]},positions[6]={0},direction[3]={0};
   uint32_t action=0,options=0;
   uint32_t target=((query_fn)position_query_fn)((void*)human,false,point,&action,&options,positions,direction);
+  api->Log("O-DIAG native query at (%.3f, %.3f): target=%u action=%u options=%u",goal[0],goal[1],target,action,options);
   if(action!=21)return 0;
   memcpy(v1,positions,3*sizeof(float));memcpy(v2,positions+3,3*sizeof(float));
   return target;
