@@ -20,6 +20,7 @@ static int size=DEFAULT_NAME_SIZE,gap=DEFAULT_FEET_GAP;
 static wchar_t config[MAX_PATH];
 static void*(*selected_human)(void*);
 static void*(*hovered_human)(void);
+static const char*(*lookup_localized_text)(const char*,bool,const char*);
 static int(*build_letters)(const char*,int,void*,FontVertex*,uint16_t*,uint16_t);
 static void(*print_text)(const float*,const float*,const float*,void*,uint32_t,const char*);
 static void*(*map_to_screen)(void*,float*,const float*);
@@ -184,6 +185,17 @@ static void after_status(DK2ML_Regs*r,void*u){
     const char*name=(const char*)(human+0x220);int length=0;
     while(length<52&&name[length])length++;
     if(!length||length==52)return;
+    if(name[0]=='@'&&lookup_localized_text){
+        const char *localized=lookup_localized_text(name,false,NULL);
+        if(localized){
+            int localized_length=0;
+            while(localized_length<52&&localized[localized_length])localized_length++;
+            if(localized_length>0&&localized_length<52){
+                name=localized;
+                length=localized_length;
+            }
+        }
+    }
     float point[3];memcpy(point,(void*)(human+0x6c),sizeof(point));
     for(int k=0;k<3;k++)if(!isfinite(point[k]))return;
     float x=0,y=0;
@@ -318,6 +330,9 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API*loader,const DK2ML_PluginInfo*
     (void)info;api=loader;
     unsigned version=api->GetGameVersion();if(version!=112&&version!=113)return 1;
     names_113=version==113;
+    lookup_localized_text=(const char*(*)(const char*,bool,const char*))
+        api->ResolveSymbol("?GetTextForId@Loca@@YAPEBDPEBD_N1@Z");
+    if(!lookup_localized_text)api->Log("Trooper name localization lookup unavailable.");
     void*base_symbol=api->ResolveSymbol("GameClient::UpdateCamera");if(!base_symbol)return 1;
     image=(uintptr_t)base_symbol-(names_113?0x1920e0:0x187f70);
     if(!names_113&&image==(uintptr_t)GetModuleHandleW(NULL)&&memcmp((void*)(image+0xdfbe7),"\x48\x8b\x0d\x02\x13\xf1\x00",7))return 1;
