@@ -122,7 +122,10 @@ static uint32_t position_query_target(uintptr_t human,const float goal[2],float 
   uint32_t action=0,options=0;
   uint32_t target=((query_fn)position_query_fn)((void*)human,false,point,&action,&options,positions,direction);
   api->Log("O-DIAG native query at (%.3f, %.3f): target=%u action=%u options=%u",goal[0],goal[1],target,action,options);
-  if(action!=21)return 0;
+  // The wheel has already confirmed that this unlocked door can be opened.
+  // The query returns the default interaction at the candidate position.
+  enum { native_door_kick=20, native_door_open=21 };
+  if(action!=native_door_kick&&action!=native_door_open)return 0;
   memcpy(v1,positions,3*sizeof(float));memcpy(v2,positions+3,3*sizeof(float));
   return target;
  }
