@@ -211,6 +211,7 @@ static LRESULT send_toggle_key(WNDPROC forward,HWND window,UINT message,WPARAM k
     if(message==WM_KEYDOWN&&(grenade||door||suppression)) {
         // Do not mutate temporary native waypoints between input updates.
         // GameInput::Update refreshes them before GUIManager::UpdateInput.
+        if(binding==BIND_DOOR)api->Log("O-DIAG 01 queued native button request");
         atomic_store(&native_button_request,binding);
         return 0;
     }
@@ -652,6 +653,7 @@ static void button_input_post(DK2ML_Regs *regs,void *user) {
        !get_state(&s)||!s.playing||!s.wheel_open||
        !read_at(gui_slot,&gui,8)||!read_at(gui+8,&wheel,8)||
        !read_at(wheel+wheel_id,&wp,4)||!wp) {
+        if(binding==BIND_DOOR)api->Log("O-DIAG 01 request cancelled before dispatch: enabled=%d playing=%d wheel_open=%d waypoint=%u",enabled,s.playing,s.wheel_open,wp);
         atomic_store(&native_button_request,0);native_button_since=0;
         native_button_updates=0;return;
     }
