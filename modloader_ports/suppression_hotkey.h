@@ -32,6 +32,6 @@ static void dispatch_suppression(void){
   return;
  }
  DK2ML_Status result=api->GuiClick(button);
- api->Log("Ctrl+S: native suppressive-fire click owner=%u waypoint=%u status=%d; native targeting retained.",context.human_id,context.waypoint_id,result);
+ if(result!=DK2ML_OK)api->Log("Ctrl+S: native suppressive-fire click failed (status=%d).",result);
 }
 #endif

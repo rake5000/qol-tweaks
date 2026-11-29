@@ -106,7 +106,6 @@ static void dispatch_door(unsigned binding) {
   if(!door_cursor_anchor(human,wp,body,door_anchor)|| (body&&!door_wheel_at_body(client,human))) {
    api->GuiShow((void*)wheel,0);api->Log("Door 1.3.6: invalid cursor body/path context; existing orders preserved.");return;
   }
-  api->Log("Door 1.3.6: availability from %s at %.3f,%.3f for trooper %u.",body?"body":"native path point",door_anchor[0],door_anchor[2],context.human_id);
  }
  ActionWheelContext context;
  if(!read_action_wheel(&context)){

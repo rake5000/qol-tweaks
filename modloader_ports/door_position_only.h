@@ -121,7 +121,6 @@ static uint32_t position_query_target(uintptr_t human,const float goal[2],float 
   float point[3]={goal[0],0,goal[1]},positions[6]={0},direction[3]={0};
   uint32_t action=0,options=0;
   uint32_t target=((query_fn)position_query_fn)((void*)human,false,point,&action,&options,positions,direction);
-  api->Log("O-DIAG native query at (%.3f, %.3f): target=%u action=%u options=%u",goal[0],goal[1],target,action,options);
   // The wheel has already confirmed that this unlocked door can be opened.
   // The query returns the default interaction at the candidate position.
   enum { native_door_kick=20, native_door_open=21 };
@@ -144,13 +143,10 @@ static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,u
   DoorGeometry candidate;float clearance=step*.05f,v1[3]={0},v2[3]={0};
   if(!door_position_goal(&reference,anchor,door_breach_distance,clearance,&candidate))continue;
   uint32_t target=position_query_target(human,candidate.goal,v1,v2);
-  if(target!=door_id){api->Log("O-DIAG candidate=%d door expected=%u detected=%u",step,door_id,target);continue;}
-  const char *rejected=NULL;
-  if(!position_build(human,&candidate,body,id))rejected="approach path";
-  else if(!position_prepare_open(id,door_id,candidate.center,v1,v2))rejected="open action";
-  else if(!position_append_retreat(human,&candidate))rejected="retreat path";
-  if(!rejected) {found=true;chosen=candidate;api->Log("Door 1.4.2: destination %.3f,%.3f; wall clearance %.2f m.",candidate.goal[0],candidate.goal[1],clearance);break;}
-  api->Log("O-DIAG candidate=%d door=%u rejected at %s",step,door_id,rejected);
+  if(target!=door_id)continue;
+  if(position_build(human,&candidate,body,id)&&
+     position_prepare_open(id,door_id,candidate.center,v1,v2)&&
+     position_append_retreat(human,&candidate)) {found=true;chosen=candidate;break;}
   position_discard();
  }
  api->GuiShow((void*)wheel,0);pending=0;
@@ -168,7 +164,6 @@ static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,u
  if(position_buddy.active)clear_hovered_plan(position_buddy.owner,client);
  position_request.client=client;position_request.map=map;position_request.owner=id;position_request.door=door_id;
  position_request.started=GetTickCount64();position_request.active=true;
- api->Log("Door 1.4.2: clear requested; waiting for old plan removal.");
 }
 static bool position_is_cleared(uintptr_t client,uintptr_t human,uint32_t id) {
  int count=0;if(!read_at(human+0xd90+56,&count,4)||count<0||count>1)return false;
@@ -282,9 +277,8 @@ static void position_only_post(void) {
  ((notify_fn)path_notify_fn)((void*)human,(void*)(human+0xd90),0,position_request.count,4,ordered,false);
  if(buddy&&position_buddy.active) {
   ((notify_fn)path_notify_fn)((void*)buddy,(void*)(buddy+0xd90),0,position_buddy.count,5,position_buddy.look,false);
-  api->Log("Door 1.4.2: buddy %u full staging/D, inset-apex movement and Wait-for-clear sequence submitted.",buddy_id);
  }
- api->Log("Door 1.4.2: breacher sequence submitted; paired D at arrival pie/staging before Open when buddy available.");position_discard();
+ position_discard();
 }
 static bool init_position_only(void) {
  bool current=false;

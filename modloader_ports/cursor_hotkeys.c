@@ -179,7 +179,6 @@ static void dispatch_grenade(unsigned binding);
 static void dispatch_door(unsigned binding);
 static void dispatch_suppression(void);
 static uintptr_t waypoint_event_fn;
-static unsigned toggle_trace_count;
 static uintptr_t actionwp_get_type;
 static void (*play_gui_click)(void);
 static bool clear_button_available(unsigned binding){
@@ -500,12 +499,10 @@ static bool try_toggle_order(unsigned binding) {
         !read_at(wp+0x220,&owner,4)||owner>100000||
         !read_at(client+0x2e8+owner*8,&human,8)||!friendly_human(human,client,&checked_id)||
         !read_at(wp+0x1f0,&action,4)||!read_at(wp+0x228,&gocode,4)) {
-        if(toggle_trace_count++<24)api->Log("Cursor toggle: key=%c context rejected; waypoint=%u owner=%u type=%llx.",binding,id,owner,(unsigned long long)(type_fn?type_fn-image:0));
         return false;
     }
     unsigned replacement=toggle_wheel_event(binding,event,requested,action,gocode);
     bool preserve_code=event==73&&gocode&&action==requested;
-    if(toggle_trace_count++<24)api->Log("Cursor toggle: key=%c waypoint=%u action=%u code=%u event=%u replacement=%u.",binding,id,action,gocode,event,replacement);
     if(replacement==event&&!preserve_code)return false;
     // Native clear-code/delete-action need no item parameter. Changing an action
     // to IGNORE with a retained code uses iParam1=iParam2=0.
@@ -664,8 +661,6 @@ static void button_input_post(DK2ML_Regs *regs,void *user) {
     if(now-native_button_since<100||native_button_updates<3)return;
     // Never repeat a native click: that could toggle or confirm an order twice.
     atomic_store(&native_button_request,0);
-    api->Log("Cursor native button: stable waypoint=%u after %llu ms / %u input updates; dispatch key=%u.",
-        wp,(unsigned long long)(now-native_button_since),native_button_updates,binding);
     native_button_since=0;native_button_updates=0;
     if(binding==BIND_FLASH||binding==BIND_FRAG)dispatch_grenade(binding);
     else if(binding==BIND_SUPPRESSION)dispatch_suppression();
