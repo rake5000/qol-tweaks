@@ -112,19 +112,41 @@ static bool position_append_retreat(uintptr_t human,const DoorGeometry *breach) 
  for(unsigned i=0;i<3;++i)if(arrays[i])HeapFree(GetProcessHeap(),0,arrays[i]);
  return valid;
 }
+static uint32_t position_query_target(uintptr_t human,const float goal[2],float v1[3],float v2[3]) {
+#ifdef R5K_QOL_UI
+ if(basic_113) {
+  // The native waypoint creator passes a position vector and separate output
+  // fields. Target and auxiliary positions are consecutive in its action.
+  typedef uint32_t(*query_fn)(void*,bool,const float*,uint32_t*,uint32_t*,float*,float*);
+  float point[3]={goal[0],0,goal[1]},positions[6]={0},direction[3]={0};
+  uint32_t action=0,options=0;
+  uint32_t target=((query_fn)position_query_fn)((void*)human,false,point,&action,&options,positions,direction);
+  if(action!=21)return 0;
+  memcpy(v1,positions,3*sizeof(float));memcpy(v2,positions+3,3*sizeof(float));
+  return target;
+ }
+#endif
+ typedef uint32_t(*query_fn)(void*,bool,float,float,float*,float*);
+ return ((query_fn)position_query_fn)((void*)human,false,goal[0],goal[1],v1,v2);
+}
 static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,uintptr_t door,uintptr_t wheel,const float anchor[3]) {
  position_discard();float body[3];uint32_t id=0,door_id=0;
  if(!read_at(human+108,body,12)||!friendly_human(human,client,&id)||!read_at(door+16,&door_id,4)){api->GuiShow((void*)wheel,0);return;}
  float approach[2]={anchor[0],anchor[2]};DoorGeometry reference;
  if(!door_geometry(door,approach,&reference)){api->GuiShow((void*)wheel,0);return;}
- typedef uint32_t(*query_fn)(void*,bool,float,float,float*,float*);
  bool found=false;DoorGeometry chosen={0};
  // Fixed along-wall distance. Only search body clearance from the wall.
  for(int step=3;step<=13;++step) {
   DoorGeometry candidate;float clearance=step*.05f,v1[3]={0},v2[3]={0};
   if(!door_position_goal(&reference,anchor,door_breach_distance,clearance,&candidate))continue;
-  if(((query_fn)position_query_fn)((void*)human,false,candidate.goal[0],candidate.goal[1],v1,v2)!=door_id)continue;
-  if(position_build(human,&candidate,body,id)&&position_prepare_open(id,door_id,candidate.center,v1,v2)&&position_append_retreat(human,&candidate)) {found=true;chosen=candidate;api->Log("Door 1.4.2: destination %.3f,%.3f; wall clearance %.2f m.",candidate.goal[0],candidate.goal[1],clearance);break;}
+  uint32_t target=position_query_target(human,candidate.goal,v1,v2);
+  if(target!=door_id){api->Log("O-DIAG candidate=%d door expected=%u detected=%u",step,door_id,target);continue;}
+  const char *rejected=NULL;
+  if(!position_build(human,&candidate,body,id))rejected="approach path";
+  else if(!position_prepare_open(id,door_id,candidate.center,v1,v2))rejected="open action";
+  else if(!position_append_retreat(human,&candidate))rejected="retreat path";
+  if(!rejected) {found=true;chosen=candidate;api->Log("Door 1.4.2: destination %.3f,%.3f; wall clearance %.2f m.",candidate.goal[0],candidate.goal[1],clearance);break;}
+  api->Log("O-DIAG candidate=%d door=%u rejected at %s",step,door_id,rejected);
   position_discard();
  }
  api->GuiShow((void*)wheel,0);pending=0;
@@ -266,10 +288,21 @@ static bool init_position_only(void) {
  current=basic_113;
 #endif
  position_query_fn=(uintptr_t)api->ResolveSymbol("ActionWP_Client::CheckForSurroundingTargets");
+ if(current){
+  // The public name was dropped. Resolve the call in the native potential
+  // waypoint creator and verify the instructions that consume its result.
+  unsigned char call[11];
+  static const unsigned char finish[]={0x89,0x87,0xf4,0x01,0,0};
+  int32_t displacement;
+  if(door_potential_fn!=image+0x138260||!read_at(door_potential_fn+0x23b,call,sizeof call)||
+     call[0]!=0xe8||memcmp(call+5,finish,sizeof finish))return false;
+  memcpy(&displacement,call+1,4);
+  position_query_fn=door_potential_fn+0x240+displacement;
+ }
  position_resize_fn=(uintptr_t)api->ResolveSymbol("Waypoints::Resize");
  position_bounds_fn=(uintptr_t)api->ResolveSymbol("Path::UpdateWaypointsBounds");
  position_coarse_reserve_fn=(uintptr_t)api->ResolveSymbol("List<Vector2>::Reserve");
- return position_query_fn==image+(current?0x9f650:0xa0bb0)&&position_resize_fn==image+(current?0x2827d0:0x2627a0)&&
+ return position_query_fn==image+(current?0x9d170:0xa0bb0)&&position_resize_fn==image+(current?0x2827d0:0x2627a0)&&
   position_bounds_fn==image+(current?0x1a6ee0:0x19b760)&&position_coarse_reserve_fn==image+(current?0x25390:0x25a10)&&
   install_door_completion_sync();
 }

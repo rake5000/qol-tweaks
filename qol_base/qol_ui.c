@@ -28,7 +28,6 @@ static QolOption options[32];static size_t option_count;
 static const DK2ML_API *api;static wchar_t binding_path[MAX_PATH];
 static int capture=-1;static bool conflict_notice;
 static int scalar_float,scalar_int;
-static bool center_check_unavailable;
 typedef struct {float x,y;} Vec2;
 static bool (*button)(const char*,const Vec2*,int);
 static bool (*public_button)(const char*,const Vec2*);
@@ -140,7 +139,6 @@ static void reset_all(const DK2ML_Option *option,void *user){
  (void)option;(void)user;reset_settings(-1);
 }
 int qol_ui_prepare(const DK2ML_API *loader){
- center_check_unavailable=loader->GetGameVersion&&loader->GetGameVersion()==113;
  api=loader;const wchar_t *dir=api->GetConfigDir();if(!dir||wcslen(dir)+17>=MAX_PATH)return 1;
  swprintf(binding_path,MAX_PATH,L"%lsbindings.ini",dir);
  QolBinding *all=&bindings[COUNT(bindings)-1];
@@ -196,8 +194,7 @@ int qol_ui_register(void){
    if(is_default_slow_speed(&o))continue;
    if(api->AddOption(&o)!=DK2ML_OK)return 1;
   }
-  for(size_t i=0;i<COUNT(bindings);i++)if(bindings[i].section==group&&
-      !(center_check_unavailable&&bindings[i].action==257)){
+  for(size_t i=0;i<COUNT(bindings);i++)if(bindings[i].section==group){
    DK2ML_Option o={0};o.structSize=sizeof o;o.type=DK2ML_OPTION_KEY;o.label=bindings[i].label;
    o.value=&bindings[i].key;o.onChange=binding_changed;o.user=(void*)(uintptr_t)i;
    o.tooltip="Click to change the keyboard key; Backspace/Delete unbinds. Choose modifiers in the next row. Duplicate QOL combinations are refused.";
@@ -222,7 +219,6 @@ static void key_label(const QolBinding *b,char *label,size_t size){
  snprintf(label,size,"%s%s%s%s",(b->mods&QOL_CTRL)?"Ctrl+":"",(b->mods&QOL_ALT)?"Alt+":"",(b->mods&QOL_SHIFT)?"Shift+":"",key);
 }
 static void draw_binding(size_t i){
- if(center_check_unavailable&&bindings[i].action==257)return;
  float em=text_line_height ? text_line_height() : 18.0f;
  const Vec2 key_size={17.0f*em,0};
  char key[100],label[160];
@@ -252,7 +248,6 @@ void qol_draw_settings(int page,void (*heading)(const char *)){
  if(page<0||page>=(int)COUNT(sections))return;
  if(page!=0)heading(sections[page]);
  if(page==2){
-  if(center_check_unavailable)text("Open & Center-Check is unavailable on this game build.");
   text("The sequence only works on unlocked doors.");
   text("Sufficient space and unobstructed straight paths from the\ncurrent positions are required for automatic waypoint placement.");
  }

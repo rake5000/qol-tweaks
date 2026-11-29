@@ -936,7 +936,6 @@ static LRESULT CALLBACK hotkey_proc(HWND window, UINT message, WPARAM wp, LPARAM
         }
         unsigned binding = binding_for((unsigned)wp);
 #ifdef R5K_QOL_UI
-        if(basic_113&&binding==BIND_DOOR)binding=0;
         if(binding>=QOL_CLEAR_ALL)binding=0;
 #endif
         if(binding==BIND_DOOR&&!(lp&((LPARAM)1<<30)))memset(&door_clean,0,sizeof(door_clean));
@@ -1178,6 +1177,7 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
         if(configure(loader,"Enable additional hotkeys","Waypoint-wheel movement, reload, go-code and path shortcuts.",true)||
             !configure_door_settings()||
             !init_door_sequence()||
+            !init_position_only()||
             api->CreateSafeHook(auto_toggle,observe_go_code,NULL,NULL)!=DK2ML_OK||
             api->EnableHook(auto_toggle)!=DK2ML_OK||
             !hook_named("GameInput::CheckKeyboardEvents",0x134910,NULL,input_post)||
@@ -1188,7 +1188,7 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
             !install_window_bridge()||
             api->Subscribe(DK2ML_EVENT_FRAME,frame,NULL)!=DK2ML_OK||
             !configure_pie_right_drag())return 1;
-        api->Log("Cursor Hotkeys 1.13: waypoint shortcuts and Open Door Only ready; Center-Check unavailable.");
+        api->Log("Cursor Hotkeys 1.13: waypoint shortcuts, Open Door Only and Open & Center-Check ready.");
         return 0;
     }
 #endif
