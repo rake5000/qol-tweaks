@@ -28,7 +28,7 @@ static DK2ML_Status mock_add(const DK2ML_Option *option){
 static void observe_reset(const DK2ML_Option *option,void *user){
  (void)option;(void)user;callbacks++;
  assert(order_enabled&&replay_enabled&&name_always&&speed_enabled&&!name_hover);
- assert(name_size==13&&gap==0&&speed_default==50);
+ assert(name_size==13&&gap==10&&speed_default==50);
 }
 static void collect(const char *label,DK2ML_OptionType type,void *value){
  DK2ML_Option o={0};o.structSize=sizeof o;o.type=type;o.label=label;o.value=value;o.min=0;o.max=100;o.onChange=observe_reset;

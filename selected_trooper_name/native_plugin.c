@@ -15,7 +15,8 @@ static unsigned renderer_camera, camera_view, camera_projection, camera_left, cl
 static unsigned client_camera;
 static bool enabled=true;
 static bool hover_names=true,always_names=false;
-static int size=13,gap=0;
+enum { DEFAULT_NAME_SIZE=13, DEFAULT_FEET_GAP=10 };
+static int size=DEFAULT_NAME_SIZE,gap=DEFAULT_FEET_GAP;
 static wchar_t config[MAX_PATH];
 static void*(*selected_human)(void*);
 static void*(*hovered_human)(void);
@@ -36,26 +37,6 @@ static float name_hud_height;
 static void *(*viewport_draw_list)(void*,unsigned,const char*);
 static void *(*measure_overlay_text)(void*,NameVec2*,float,float,float,const char*,const char*,const char**);
 static void (*render_overlay_char)(void*,void*,float,NameVec2,unsigned,unsigned short);
-static struct {
-    unsigned status, valid, eligible, wanted, captured;
-    unsigned draw, empty, inactive, client_missing, font_missing, projection_rejected, submitted;
-} hover_trace;
-
-static void trace_hover_frame(const DK2ML_Event *event,void *user){
-    (void)event;(void)user;
-    static ULONGLONG last;
-    ULONGLONG now=GetTickCount64();
-    if(now-last<2000)return;
-    last=now;
-    if(enabled&&(hover_trace.status||hover_trace.draw)){
-        api->Log("Name hover sample (2s): status=%u valid=%u eligible=%u wanted=%u captured=%u draw=%u empty=%u inactive=%u client_missing=%u font_missing=%u projection_rejected=%u submitted=%u always=%d hover=%d",
-            hover_trace.status,hover_trace.valid,hover_trace.eligible,hover_trace.wanted,hover_trace.captured,
-            hover_trace.draw,hover_trace.empty,hover_trace.inactive,hover_trace.client_missing,hover_trace.font_missing,
-            hover_trace.projection_rejected,hover_trace.submitted,always_names,hover_names);
-    }
-    memset(&hover_trace,0,sizeof hover_trace);
-}
-
 static bool(*checkbox)(const char*,bool*);
 static bool(*slider)(const char*,int,void*,const void*,const void*,const char*,int);
 static void(*text)(const char*,...);
@@ -137,28 +118,27 @@ static bool modal_captures_input(void){
 }
 
 static void draw_name_overlay(const DK2ML_Event *event,void *user){
+    (void)event;(void)user;
     unsigned count=enabled?capture_count:0;
     capture_count=0;
-    ++hover_trace.draw;
-    if(!count){++hover_trace.empty;goto sample;}
-    if(modal_captures_input())goto sample;
+    if(!count)return;
+    if(modal_captures_input())return;
     uintptr_t client=pointer(image+0x105d3f0),context=pointer(imgui_context_slot);
-    if(!client||!context){++hover_trace.client_missing;goto sample;}
+    if(!client||!context)return;
     uintptr_t font=pointer(context+15248),viewports=pointer(context+16432);
     uintptr_t viewport=viewports?pointer(viewports):0;
-    if(!font||!viewport){++hover_trace.font_missing;goto sample;}
+    if(!font||!viewport)return;
     const float *area=(const float*)(viewport+4);
-    if(!isfinite(area[2])||!isfinite(area[3])||area[2]<=0||area[3]<=0)goto sample;
+    if(!isfinite(area[2])||!isfinite(area[3])||area[2]<=0||area[3]<=0)return;
     // Convert the saved native HUD-unit settings to overlay pixels.
     float scale=area[3]/(name_hud_height>0?name_hud_height:1440.0f);
     float font_size=size*scale,feet_gap=gap*area[3]/1440.0f;
     void *draw=viewport_draw_list((void*)viewport,1,"##Foreground");
-    if(!draw)goto sample;
+    if(!draw)return;
     for(unsigned i=0;i<count;i++){
         const CapturedLabel *label=&captures[i];
         float x,y;
         if(!project_trooper(client,label->position.world,&x,&y)){
-            ++hover_trace.projection_rejected;
             continue;
         }
         for(unsigned corner=0;corner<4;corner++){
@@ -187,24 +167,17 @@ static void draw_name_overlay(const DK2ML_Event *event,void *user){
                 pos.x+=advance.x;
             }
         }
-        ++hover_trace.submitted;
     }
-sample:
-    trace_hover_frame(event,user);
 }
 static int before_status(DK2ML_Regs*r,void*u){(void)u;r->scratch[0]=DK2ML_Arg(r,0);r->scratch[1]=DK2ML_Arg(r,5);return 0;}
 static void after_status(DK2ML_Regs*r,void*u){
     (void)u;if(!enabled)return;
     uintptr_t human=r->scratch[0],input=pointer(image+(names_113?0x1032e90:0xfe8a68));
     LabelList*list=(void*)r->scratch[1];
-    if(names_113)++hover_trace.status;
     if(!input||!human||!list_valid(list)||(!names_113&&!pointer(image+0xff0e98)))return;
-    if(names_113)++hover_trace.valid;
     uintptr_t client=pointer(image+(names_113?0x105d3f0:0xff0ea8));if(!client||!eligible_human(human,client))return;
-    if(names_113)++hover_trace.eligible;
     bool selected=(uintptr_t)selected_human((void*)input)==human;
     if(!wants_name(selected,!selected&&!always_names&&hover_names&&hover_target_matches(human)))return;
-    if(names_113)++hover_trace.wanted;
     for(unsigned i=0;i<capture_count;++i)if(captures[i].human==human)return;
     if(capture_count>=64)return;
     // Human_Client::m_id is the same inline UTF-8 name used by UpdateHumanProfile.
@@ -216,7 +189,6 @@ static void after_status(DK2ML_Regs*r,void*u){
     float x=0,y=0;
     if(!names_113&&!project_trooper(client,point,&x,&y))return;
     CapturedLabel*label=&captures[capture_count++];label->human=human;
-    if(names_113)++hover_trace.captured;
     memcpy(label->name,name,(size_t)length);label->name[length]=0;
     if(names_113){
         memcpy(label->position.world,point,sizeof point);
@@ -278,24 +250,22 @@ static void after_draw_labels(DK2ML_Regs *regs,void *user){
 static void draw_names(uintptr_t renderer){
     unsigned count_labels=enabled?capture_count:0;
     capture_count=0;
-    if(names_113)++hover_trace.draw;
-    if(!count_labels){if(names_113)++hover_trace.empty;return;}
-    if(!renderer||!*(bool*)(renderer+0x13)){if(names_113)++hover_trace.inactive;return;}
+    if(!count_labels)return;
+    if(!renderer||!*(bool*)(renderer+0x13))return;
     if(!names_113&&api->IsGameMenuOpen())return;
     uintptr_t client=0;
     if(names_113){
         client=pointer(image+0x105d3f0);
-        if(!client){++hover_trace.client_missing;return;}
+        if(!client)return;
     }
     void *font=get_font();
-    if(!font){if(names_113)++hover_trace.font_missing;return;}
+    if(!font)return;
     for(unsigned label_index=0;label_index<count_labels;++label_index){
     const CapturedLabel *label=&captures[label_index];
     const char *captured_name=label->name;
     float screen_x,screen_y;
     if(names_113){
         if(!project_trooper(client,label->position.world,&screen_x,&screen_y)){
-            ++hover_trace.projection_rejected;
             continue;
         }
     }else{
@@ -320,7 +290,6 @@ static void draw_names(uintptr_t renderer){
         model[7]=y-gap-top*scale+offsets[pass][1];
         print_text(model,(void*)(renderer+renderer_camera+camera_projection),(void*)(renderer+renderer_camera+camera_view),font,pass==4?0xffcce3f0:0xff080808,captured_name);
     }
-    if(names_113)++hover_trace.submitted;
     }
 }
 
@@ -376,7 +345,7 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API*loader,const DK2ML_PluginInfo*
     enabled=GetPrivateProfileIntW(L"Label",L"Enabled",1,config)!=0;
     hover_names=GetPrivateProfileIntW(L"Label",L"BodyHover",1,config)!=0;
     always_names=GetPrivateProfileIntW(L"Label",L"AlwaysShow",0,config)!=0;
-    int s=GetPrivateProfileIntW(L"Label",L"FontSize",13,config),g=GetPrivateProfileIntW(L"Label",L"FeetGap",0,config);
+    int s=GetPrivateProfileIntW(L"Label",L"FontSize",DEFAULT_NAME_SIZE,config),g=GetPrivateProfileIntW(L"Label",L"FeetGap",DEFAULT_FEET_GAP,config);
     if(s>=9&&s<=24)size=s;if(g>=0&&g<=40)gap=g;
     DK2ML_Option options[5]={0};
     const char*labels[]={"Enable trooper names","Name size","Gap below feet","Show names on trooper or path hover","Always show trooper names"};void*values[]={&enabled,&size,&gap,&hover_names,&always_names};
