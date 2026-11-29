@@ -16,7 +16,7 @@ static void position_cancel_user_clear(uint32_t owner,bool all) {
 }
 static bool position_build_plan(PositionPlan *plan,uintptr_t human,const DoorGeometry *g,const float body[3],uint32_t owner) {
  unsigned char *path=plan->path;void **arrays=plan->arrays;
- if(!clone_door_path(human+0xd90,path,arrays))return false;
+ if(!clone_door_path(human+0xd90,path,arrays)){O_DIAG("05 build: clone failed owner=%u",owner);return false;}
  memcpy(arrays[0],body,12);memset(arrays[1],0,12);
  float start[2]={body[0],body[2]};memcpy(arrays[2],start,8);
  int zero=0,one=1;memcpy(path+20,&zero,4);memcpy(path+56,&one,4);memcpy(path+80,&one,4);memcpy(path+112,&one,4);memcpy(path+120,start,8);
@@ -25,7 +25,9 @@ static bool position_build_plan(PositionPlan *plan,uintptr_t human,const DoorGeo
  ((add_fn)path_add_fn)(path,(void*)human,g->goal[0],g->goal[1],&modified,&added,generated_actions,32,&generated);
  typedef void(*end_fn)(void*);((end_fn)path_end_fn)(path);
  uintptr_t points=0;int count=0;memcpy(&points,path+48,8);memcpy(&count,path+56,4);
- if(!points||count<2||count>8192||generated||!door_route(g,(float*)points,(unsigned)count,start))return false;
+ O_DIAG("05 build: owner=%u points_present=%d count=%d modified=%d added=%d generated=%d",owner,points!=0,count,modified,added,generated);
+ if(!points||count<2||count>8192||generated){O_DIAG("06 build: native output rejected");return false;}
+ if(!door_route(g,(float*)points,(unsigned)count,start)){O_DIAG("06 build: route validation rejected");return false;}
  unsigned char *look=plan->look;uint32_t type=6;
  memset(look,0,84);memcpy(look,&type,4);float target[3]={g->center[0],0,g->center[1]};
  memcpy(look+8,target,12);memcpy(look+48,&owner,4);memcpy(look+60,body,12);
@@ -99,7 +101,9 @@ static bool position_append_retreat(uintptr_t human,const DoorGeometry *breach) 
  ((add_fn)path_add_fn)(segment,(void*)human,retreat.goal[0],retreat.goal[1],&modified,&added,actions,32,&generated);
  typedef void(*end_fn)(void*);((end_fn)path_end_fn)(segment);
  int count=0;memcpy(&count,segment+56,4);
- if(count<2||count>8192||opening+count>8192||generated||!door_route(&retreat,(float*)arrays[0],(unsigned)count,start))goto done;
+ O_DIAG("05 retreat: count=%d modified=%d added=%d generated=%d",count,modified,added,generated);
+ if(count<2||count>8192||opening+count>8192||generated){O_DIAG("06 retreat: native output rejected");goto done;}
+ if(!door_route(&retreat,(float*)arrays[0],(unsigned)count,start)){O_DIAG("06 retreat: route validation rejected");goto done;}
  memcpy(original+(opening+1)*3,(float*)arrays[0]+3,(SIZE_T)(count-1)*12);
  memcpy((float*)position_request.arrays[1]+(opening+1)*3,(float*)arrays[1]+3,(SIZE_T)(count-1)*12);
  position_request.count=opening+count;
@@ -114,21 +118,29 @@ static bool position_append_retreat(uintptr_t human,const DoorGeometry *breach) 
 }
 static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,uintptr_t door,uintptr_t wheel,const float anchor[3]) {
  position_discard();float body[3];uint32_t id=0,door_id=0;
- if(!read_at(human+108,body,12)||!friendly_human(human,client,&id)||!read_at(door+16,&door_id,4)){api->GuiShow((void*)wheel,0);return;}
+ if(!read_at(human+108,body,12)||!friendly_human(human,client,&id)||!read_at(door+16,&door_id,4)){O_DIAG("END attempt=%u rejected: body/owner/door ID",door_diag_attempt);api->GuiShow((void*)wheel,0);return;}
  float approach[2]={anchor[0],anchor[2]};DoorGeometry reference;
- if(!door_geometry(door,approach,&reference)){api->GuiShow((void*)wheel,0);return;}
+ if(!door_geometry(door,approach,&reference)){O_DIAG("END attempt=%u rejected: geometry",door_diag_attempt);api->GuiShow((void*)wheel,0);return;}
  typedef uint32_t(*query_fn)(void*,bool,float,float,float*,float*);
  bool found=false;DoorGeometry chosen={0};
  // Fixed along-wall distance. Only search body clearance from the wall.
  for(int step=3;step<=13;++step) {
   DoorGeometry candidate;float clearance=step*.05f,v1[3]={0},v2[3]={0};
-  if(!door_position_goal(&reference,anchor,door_breach_distance,clearance,&candidate))continue;
-  if(((query_fn)position_query_fn)((void*)human,false,candidate.goal[0],candidate.goal[1],v1,v2)!=door_id)continue;
-  if(position_build(human,&candidate,body,id)&&position_prepare_open(id,door_id,candidate.center,v1,v2)&&position_append_retreat(human,&candidate)) {found=true;chosen=candidate;api->Log("Door 1.4.2: destination %.3f,%.3f; wall clearance %.2f m.",candidate.goal[0],candidate.goal[1],clearance);break;}
+  if(!door_position_goal(&reference,anchor,door_breach_distance,clearance,&candidate)){O_DIAG("03 candidate=%d rejected: goal validation",step);continue;}
+  uint32_t detected=((query_fn)position_query_fn)((void*)human,false,candidate.goal[0],candidate.goal[1],v1,v2);
+  O_DIAG("04 candidate=%d target expected=%u returned=%u",step,door_id,detected);
+  if(detected!=door_id)continue;
+  const char *rejected=NULL;
+  if(!position_build(human,&candidate,body,id))rejected="build";
+  else if(!position_prepare_open(id,door_id,candidate.center,v1,v2))rejected="prepare open";
+  else if(!position_append_retreat(human,&candidate))rejected="append retreat";
+  if(!rejected) {found=true;chosen=candidate;api->Log("Door 1.4.2: destination %.3f,%.3f; wall clearance %.2f m.",candidate.goal[0],candidate.goal[1],clearance);break;}
+  O_DIAG("06 candidate=%d rejected: %s",step,rejected);
   position_discard();
  }
  api->GuiShow((void*)wheel,0);pending=0;
- if(!found){position_discard();api->Log("Door 1.4.2: no reachable opening-valid destination; existing orders preserved.");return;}
+ if(!found){O_DIAG("END attempt=%u rejected: all candidates",door_diag_attempt);position_discard();api->Log("Door 1.4.2: no reachable opening-valid destination; existing orders preserved.");return;}
+ O_DIAG("06 accepted: owner=%u door=%u points=%d",id,door_id,position_request.count);
  // Buddy selection uses current body distance, never a distant future waypoint.
  uint32_t buddy_id=nearest_door_buddy(human,client);uintptr_t buddy=0;uint32_t verified=0;
  if(buddy_id&&buddy_id<door_entity_limit&&read_at(client+0x2e8+buddy_id*8,&buddy,8)&&friendly_human(buddy,client,&verified)&&verified==buddy_id) {
@@ -138,26 +150,30 @@ static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,u
   }
  }
  // No orders are removed until the complete replacement has passed validation.
- clear_hovered_plan(id,client);
- if(position_buddy.active)clear_hovered_plan(position_buddy.owner,client);
+ bool clear_result=clear_hovered_plan(id,client);
+ O_DIAG("07 clear requested owner=%u returned=%d",id,clear_result);
+ if(position_buddy.active){clear_result=clear_hovered_plan(position_buddy.owner,client);O_DIAG("07 clear requested buddy=%u returned=%d",position_buddy.owner,clear_result);}
  position_request.client=client;position_request.map=map;position_request.owner=id;position_request.door=door_id;
  position_request.started=GetTickCount64();position_request.active=true;
  api->Log("Door 1.4.2: clear requested; waiting for old plan removal.");
 }
+static void position_log_clear_once(unsigned bit,const char *reason,uint32_t id,int count) {
+ if(!(door_diag_clear_seen&bit)){door_diag_clear_seen|=bit;O_DIAG("07 waiting: %s owner=%u count=%d",reason,id,count);}
+}
 static bool position_is_cleared(uintptr_t client,uintptr_t human,uint32_t id) {
- int count=0;if(!read_at(human+0xd90+56,&count,4)||count<0||count>1)return false;
- if(count==1){uintptr_t p=0;float point[3],body[3];if(!read_at(human+0xd90+48,&p,8)||!read_at(p,point,12)||!read_at(human+108,body,12)||hypotf(point[0]-body[0],point[2]-body[2])>.1f)return false;}
+ int count=0;if(!read_at(human+0xd90+56,&count,4)||count<0||count>1){position_log_clear_once(1,"path count",id,count);return false;}
+ if(count==1){uintptr_t p=0;float point[3],body[3];if(!read_at(human+0xd90+48,&p,8)||!read_at(p,point,12)||!read_at(human+108,body,12)||hypotf(point[0]-body[0],point[2]-body[2])>.1f){position_log_clear_once(2,"remaining point",id,count);return false;}}
  uintptr_t head=0,wp=0,node=0,potential=0;
- if(!read_at(door_potential_slot,&potential,8))return false;
+ if(!read_at(door_potential_slot,&potential,8)){position_log_clear_once(4,"potential slot unreadable",id,count);return false;}
 #ifdef R5K_QOL_UI
  if(basic_113){
   uintptr_t entities[waypoint_pool_limit_113];
-  if(!read_at(client+entity_pool_offset_113,entities,sizeof entities))return false;
+  if(!read_at(client+entity_pool_offset_113,entities,sizeof entities)){position_log_clear_once(8,"entity pool unreadable",id,count);return false;}
   for(unsigned i=1;i<waypoint_pool_limit_113;i++){
    uint32_t owner=0,type=0,code=0;uintptr_t table=0,kind=0,entity=entities[i];
    if(!entity||entity==potential||!read_at(entity,&table,8)||!read_at(table+8,&kind,8)||kind!=waypoint_type_113)continue;
    if(!read_at(entity+0x220,&owner,4)||!read_at(entity+0x1f0,&type,4)||!read_at(entity+0x228,&code,4))return false;
-   if(owner==id&&(type||code))return false;
+   if(owner==id&&(type||code)){position_log_clear_once(16,"remaining action",id,count);return false;}
   }
   return true;
  }
@@ -182,7 +198,7 @@ static bool position_commit_plan(uintptr_t human,const PositionPlan *plan) {
  ((resize_fn)position_coarse_reserve_fn)((void*)(live+96),2);
  int actual=0;
  if(!read_at(live+56,&actual,4)||actual!=count||!read_at(live+48,&points,8)||!points||
-    !read_at(live+72,&params,8)||!params||!read_at(live+104,&coarse,8)||!coarse)return false;
+    !read_at(live+72,&params,8)||!params||!read_at(live+104,&coarse,8)||!coarse){O_DIAG("08 commit rejected: expected=%d actual=%d points=%d params=%d coarse=%d",count,actual,points!=0,params!=0,coarse!=0);return false;}
  // Copy only values into native-owned lists. Keep live rendering objects,
  // allocation ownership and synchronization metadata owned by the engine.
  memcpy((void*)points,plan->arrays[0],(SIZE_T)count*12);
@@ -235,7 +251,7 @@ static void position_only_post(void) {
  if(!enabled||!game_foreground(&window)||window!=hooked_window||!get_state(&s)||!s.playing||s.other_panel||
     !read_at(door_client_slot,&client,8)||client!=position_request.client||!read_at(client+0x28,&map,8)||map!=position_request.map||
     GetTickCount64()-position_request.started>2000||!read_at(client+0x2e8+position_request.owner*8,&human,8)||
-    !friendly_human(human,client,&id)||id!=position_request.owner){api->Log("Door 1.4.2: cancelled/timed out; no new plan submitted.");position_discard();return;}
+    !friendly_human(human,client,&id)||id!=position_request.owner){O_DIAG("END attempt=%u cancelled/timed out: elapsed=%llu clear_flags=%u",door_diag_attempt,(unsigned long long)(GetTickCount64()-position_request.started),door_diag_clear_seen);api->Log("Door 1.4.2: cancelled/timed out; no new plan submitted.");position_discard();return;}
  if(GetTickCount64()-position_request.started<100||!position_is_cleared(client,human,id))return;
  uintptr_t buddy=0;uint32_t buddy_id=0;
  if(position_buddy.active) {
@@ -248,7 +264,7 @@ static void position_only_post(void) {
   api->Log("Door 1.4.2: buddy local path commit failed; solo opening retained.");position_free(&position_buddy);buddy=0;
  }
  position_prepare_sync();
- if(!position_commit_local(human)){api->Log("Door 1.4.2: local path commit failed; no notification sent.");position_discard();return;}
+ if(!position_commit_local(human)){O_DIAG("END attempt=%u rejected: local commit",door_diag_attempt);api->Log("Door 1.4.2: local path commit failed; no notification sent.");position_discard();return;}
  typedef void(*notify_fn)(void*,void*,int,int,int,void*,bool);
  unsigned char ordered[4*84];position_order_breacher_actions(ordered);
  float sync_target[3];memcpy(sync_target,position_request.look+168+8,12);
@@ -258,6 +274,7 @@ static void position_only_post(void) {
   ((notify_fn)path_notify_fn)((void*)buddy,(void*)(buddy+0xd90),0,position_buddy.count,5,position_buddy.look,false);
   api->Log("Door 1.4.2: buddy %u full staging/D, inset-apex movement and Wait-for-clear sequence submitted.",buddy_id);
  }
+ O_DIAG("END attempt=%u submitted: points=%d buddy=%d",door_diag_attempt,position_request.count,position_buddy.active);
  api->Log("Door 1.4.2: breacher sequence submitted; paired D at arrival pie/staging before Open when buddy available.");position_discard();
 }
 static bool init_position_only(void) {
