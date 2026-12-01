@@ -20,7 +20,7 @@ __attribute__((naked,used)) static void cycle(void){__asm__ volatile("movl $101,
 __attribute__((naked,used)) static void just_down(void){__asm__ volatile("movzbl native_pie_pressed(%rip),%eax; ret");}
 // At the actual native patch RSP is 16-byte aligned, with shadow space.
 // Preserve the caller's nonvolatile RSI and provide that exact stack contract.
-__attribute__((naked,noinline)) static unsigned invoke(unsigned action,unsigned clicks,unsigned strafe){
+__attribute__((naked,noinline)) static unsigned invoke(unsigned action __attribute__((unused)),unsigned clicks __attribute__((unused)),unsigned strafe __attribute__((unused))){
     __asm__ volatile(
         "pushq %rsi\n"
         "subq $40,%rsp\n"
