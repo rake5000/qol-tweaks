@@ -46,3 +46,51 @@ speed_done:
     pop rax
     popfq
     jmp QWORD PTR [rip + speed_resume]
+
+#if defined(R5K_QOL_NATIVE) && defined(R5K_QOL_UI)
+// DK2 1.14 loads the game-speed multiplier into XMM1, with R14 holding
+// the server and R15D counting remaining iterations after decrement.
+// Preserve flags and all other registers; vanilla MOVSS also clears the
+// upper lanes of XMM1. No mutation of the native game-speed field.
+.global speed_step_stub_114
+speed_step_stub_114:
+    pushfq
+    push rax
+    push rcx
+    xor eax, eax
+    xchg DWORD PTR [rip + speed_update_armed], eax
+    test eax, eax
+    je native_speed_114
+    cmp r14, QWORD PTR [rip + speed_server_owner]
+    jne native_speed_114
+    cmp r15d, 2
+    ja native_speed_114
+    cmp eax, -1
+    je speed_continue_114
+    lea ecx, [r15 + 1]
+    cmp eax, ecx
+    jne native_speed_114
+speed_continue_114:
+    cmp DWORD PTR [rip + speed_feature_enabled], 0
+    je native_speed_114
+    cmp DWORD PTR [rip + speed_replay_114], 0
+    jne native_speed_114
+    mov eax, r15d
+    xchg DWORD PTR [rip + speed_update_armed], eax
+    cmp DWORD PTR [r14 + 0x290], 1
+    jne native_speed_114
+    test DWORD PTR [r14 + 0x294], 0x20000
+    jne slow_speed_114
+    movss xmm1, DWORD PTR [rip + speed_selected_factor]
+    jmp speed_done_114
+slow_speed_114:
+    movss xmm1, DWORD PTR [rip + speed_slow_factor]
+    jmp speed_done_114
+native_speed_114:
+    movss xmm1, DWORD PTR [r14 + 0x7e210]
+speed_done_114:
+    pop rcx
+    pop rax
+    popfq
+    jmp QWORD PTR [rip + speed_resume]
+#endif
