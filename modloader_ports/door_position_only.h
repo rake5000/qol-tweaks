@@ -1,5 +1,6 @@
 #ifndef R5K_DOOR_POSITION_ONLY_H
 #define R5K_DOOR_POSITION_ONLY_H
+#include "door_query_114.h"
 static uintptr_t position_query_fn,position_resize_fn,position_bounds_fn,position_coarse_reserve_fn;
 typedef struct {
  bool active;uintptr_t client,map;uint32_t owner,door;ULONGLONG started;
@@ -127,7 +128,23 @@ static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,u
  for(int step=3;step<=13;++step) {
   DoorGeometry candidate;float clearance=step*.05f,v1[3]={0},v2[3]={0};
   if(!door_position_goal(&reference,anchor,door_breach_distance,clearance,&candidate)){O_DIAG("03 candidate=%d rejected: goal validation",step);continue;}
-  uint32_t detected=((query_fn)position_query_fn)((void*)human,false,candidate.goal[0],candidate.goal[1],v1,v2);
+  uint32_t detected=0;
+#ifdef R5K_QOL_UI
+   if(hotkeys_114){
+    DoorQuery114Result result={0};
+    detected=door_query_114_candidate((DoorQuery114Fn)position_query_fn,(void*)human,false,
+     candidate.goal[0],.11f,candidate.goal[1],&result);
+    O_DIAG("04 native query action=%u inventory=%u",result.action,result.inventory);
+    // Only the intended unlocked door, with a native normal-open action.
+    // Never substitute a kick or apply an unrelated interaction's vectors.
+    if(detected==door_id&&result.action==21){
+     bool finite=true;for(unsigned i=0;i<6;++i)if(!isfinite(result.vectors[i]))finite=false;
+     if(finite){memcpy(v1,result.vectors,12);memcpy(v2,result.vectors+3,12);}
+     else detected=0;
+    }else detected=0;
+   }else
+#endif
+   detected=((query_fn)position_query_fn)((void*)human,false,candidate.goal[0],candidate.goal[1],v1,v2);
   O_DIAG("04 candidate=%d target expected=%u returned=%u",step,door_id,detected);
   if(detected!=door_id)continue;
   const char *rejected=NULL;
@@ -281,6 +298,49 @@ static bool init_position_only(void) {
  bool current=false;
 #ifdef R5K_QOL_UI
  current=basic_113;
+#endif
+ #ifdef R5K_QOL_UI
+ if(hotkeys_114){
+  position_query_fn=(uintptr_t)api->ResolveSymbol("ActionWP_Client::GetClosestInteractibleTarget");
+  position_resize_fn=(uintptr_t)api->ResolveSymbol("Waypoints::Resize");
+  position_bounds_fn=(uintptr_t)api->ResolveSymbol("Path::UpdateWaypointsBounds");
+  position_coarse_reserve_fn=(uintptr_t)api->ResolveSymbol("List<Vector2>::Reserve");
+  if(position_query_fn!=image+0x9d5d0||position_resize_fn!=image+0x282ef0||
+     position_bounds_fn!=image+0x1a72b0||position_coarse_reserve_fn!=image+0x257c0||
+     (uintptr_t)api->ResolveSymbol("ActionWP_Client::GetDefaultAction")!=image+0x959b0)return false;
+  static const struct {const char *type,*field;int offset;} fields[]={
+   {"sActionWP","type",0},{"sActionWP","targetId",4},{"sActionWP","direction",8},
+   {"sActionWP","v1",20},{"sActionWP","v2",32},{"sActionWP","inventoryItem",44},
+   {"sActionWP","ownerId",48},{"sActionWP","flags",52},{"sActionWP","gocode",56},
+   {"sActionWP","origin",60},{"sActionWP","wpIndex",72},{"sActionWP","state",76},
+   {"sActionWP","waitForClearTime",80},{"ActionWP_Client","m_action",496},
+   {"Human_Client","m_pathEditMode",3460},{"Human_Client","m_path",3472},
+   {"Path","m_waypoints",0},{"Path","m_maxPoints",88},{"Path","m_coarseWaypoints",96},
+   {"Path","m_pathEndPoint",120},{"Path","m_pathBounds",128},{"Path","m_waypointsRenderObject",144},
+   {"Path","m_renderObjectDirtyIndex",160},{"Path","m_bPathRedrawUnconfirmed",168},
+   {"Waypoints","m_iCurrentIndex",20},{"Waypoints","m_vPoints",40},{"Waypoints","m_vParams",64},
+   {"List<Vector2>","m_size",0},{"List<Vector2>","m_list",8},{"List<Vector2>","m_elements",16},
+   {"List<Vector2>","m_bUserMemory",20},{"Entity_Common","m_origin",108},
+   {"Entity_Common","m_left",120},{"Entity_Common","m_forward",144},{"Entity_Common","m_scale",156},
+   {"Entity_Common","m_min",184},{"Entity_Common","m_max",196}
+  };
+  for(unsigned i=0;i<sizeof fields/sizeof fields[0];++i)
+   if(api->GetFieldOffset(fields[i].type,fields[i].field)!=fields[i].offset){
+    api->Log("O-DIAG layout guard rejected %s::%s",fields[i].type,fields[i].field);return false;
+   }
+  int64_t action=0;
+  if(api->GetTypeSize("Waypoints")!=88||api->GetTypeSize("List<Vector2>")!=24||
+     api->GetTypeSize("Vector3")!=12||
+     api->GetEnumValue("eActionType","ACTION_DOOR_OPEN",&action)!=DK2ML_OK||action!=21)return false;
+  if(image==(uintptr_t)GetModuleHandleW(NULL)){
+   static const unsigned char query_call[]={0xe8,0x10,0x50,0xf6,0xff};
+   static const unsigned char default_call[]={0xe8,0x90,0x7e,0xff,0xff};
+   unsigned char bytes[5];
+   if(!read_at(image+0x1385bb,bytes,sizeof bytes)||memcmp(bytes,query_call,sizeof bytes)||
+      !read_at(image+0x9db1b,bytes,sizeof bytes)||memcmp(bytes,default_call,sizeof bytes))return false;
+  }
+  return install_door_completion_sync();
+ }
 #endif
  position_query_fn=(uintptr_t)api->ResolveSymbol("ActionWP_Client::CheckForSurroundingTargets");
  position_resize_fn=(uintptr_t)api->ResolveSymbol("Waypoints::Resize");
