@@ -29,7 +29,11 @@ static const DK2ML_API *api;static wchar_t binding_path[MAX_PATH];
 static int capture=-1;static bool conflict_notice;
 static int scalar_float,scalar_int;
 typedef struct {float x,y;} Vec2;
-static bool (*button)(const char*,const Vec2*,int);
+static bool (*button_ex)(const char*,const Vec2*,int);
+static bool (*button_plain)(const char*,const Vec2*);
+static bool draw_button(const char *label,const Vec2 *size){
+ return button_plain?button_plain(label,size):(button_ex&&button_ex(label,size,0));
+}
 static bool (*checkbox)(const char*,bool*);
 static bool (*slider)(const char*,int,void*,const void*,const void*,const char*,int);
 static void (*text)(const char*,...);static void (*same_line)(float,float);
@@ -164,13 +168,14 @@ int qol_ui_prepare(const DK2ML_API *loader){
   bindings[i].last_key=bindings[i].key;bindings[i].last_mods=bindings[i].mods;
  }
  if(invalid)api->Log("QOL: invalid saved binding table; using defaults without overwriting the file.");
- button=(void*)api->ResolveSymbol("ImGui::ButtonEx");checkbox=(void*)api->ResolveSymbol("ImGui::Checkbox");
+ button_plain=(void*)api->ResolveSymbol("ImGui::Button");
+ button_ex=button_plain?NULL:(void*)api->ResolveSymbol("ImGui::ButtonEx");checkbox=(void*)api->ResolveSymbol("ImGui::Checkbox");
  slider=(void*)api->ResolveSymbol("ImGui::SliderScalar");text=(void*)api->ResolveSymbol("ImGui::Text");same_line=(void*)api->ResolveSymbol("ImGui::SameLine");
  align_text=(void*)api->ResolveSymbol("ImGui::AlignTextToFramePadding");
  text_line_height=(void*)api->ResolveSymbol("ImGui::GetTextLineHeight");
  int64_t t=0;if(api->GetEnumValue("ImGuiDataType_","ImGuiDataType_Float",&t)!=DK2ML_OK)return 1;scalar_float=(int)t;
  if(api->GetEnumValue("ImGuiDataType_","ImGuiDataType_S32",&t)!=DK2ML_OK)return 1;scalar_int=(int)t;
- return !(button&&checkbox&&slider&&text&&same_line);
+ return !((button_plain||button_ex)&&checkbox&&slider&&text&&same_line);
 }
 static bool is_default_slow_speed(const DK2ML_Option *option){
  return strcmp(option->label,"Default slow-motion speed")==0;
@@ -222,7 +227,7 @@ static void draw_binding(size_t i){
  // ImGui hides the text starting at ##, so separate a visible trailing #.
  const char *separator=length&&caption[length-1]=='#'?" ":"";
  snprintf(label,sizeof label,"%s%s##qbind%u",caption,separator,(unsigned)i);
- if(button(label,&key_size,0))capture=(int)i;
+ if(draw_button(label,&key_size))capture=(int)i;
 }
 
 static void draw_option(DK2ML_Option *o){
@@ -261,5 +266,5 @@ void qol_draw_settings(int page,void (*heading)(const char *)){
 }
 void qol_draw_reset(int page){
  const Vec2 automatic={0,0};
- if(button("Reset this tab",&automatic,0))reset_settings(page);
+ if(draw_button("Reset this tab",&automatic))reset_settings(page);
 }
