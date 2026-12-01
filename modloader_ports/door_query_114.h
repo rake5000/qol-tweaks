@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <string.h>
+#include <math.h>
 
 // The 1.14 native waypoint builder passes a Vector3 by reference and four
 // output pointers. The contiguous pair starts at sActionWP::v1; the other
@@ -24,5 +25,17 @@ static inline uint32_t door_query_114_candidate(DoorQuery114Fn query,void *human
         result.vectors,result.direction);
     *out=result;
     return id;
+}
+/* The native default is frequently Kick (20), even on unlocked doors.
+ * The dispatch layer separately verifies the intended closed/unlocked door
+ * and the presence of its normal Open button. This query only validates
+ * the candidate position; the existing plan builder explicitly emits Open.
+ */
+static inline bool door_query_114_open_candidate(uint32_t expected,uint32_t detected,
+    const DoorQuery114Result *result){
+    if(!expected||detected!=expected||!result)return false;
+    if(result->action!=20&&result->action!=21)return false;
+    for(unsigned i=0;i<6;++i)if(!isfinite(result->vectors[i]))return false;
+    return true;
 }
 #endif
