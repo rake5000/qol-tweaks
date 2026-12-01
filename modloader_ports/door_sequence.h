@@ -5,7 +5,12 @@ static uintptr_t door_type_fn,path_add_fn,path_end_fn,path_notify_fn,door_gocode
 static uintptr_t door_client_slot,door_gui_slot,door_input_slot,door_potential_slot;
 static unsigned door_entity_limit;
 static unsigned door_diag_attempt,door_diag_clear_seen;
+#ifdef R5K_QOL_DIAGNOSTICS
 #define O_DIAG(...) api->Log("O-DIAG " __VA_ARGS__)
+#else
+// Keep arguments type-checked without evaluating them in normal builds.
+#define O_DIAG(...) do { if (0) api->Log("O-DIAG " __VA_ARGS__); } while (0)
+#endif
 typedef struct {bool pending;uintptr_t client,map;uint32_t owner,door,buddy;ULONGLONG until;DoorGeometry geometry;} DoorRequest;
 static DoorRequest door_request;
 // A one-use continuation: close old wheel, clear the breacher, then reopen at
@@ -106,7 +111,7 @@ static void dispatch_door(unsigned binding) {
  float door_anchor[3]={0};
 #ifdef R5K_QOL_UI
  if(hotkeys_114&&binding==BIND_DOOR&&!position_only_available){
-  api->Log("Automated door opening unavailable: 1.14 native position query not verified. Existing orders preserved.");
+  api->Log("Automated door opening unavailable: 1.14 native binding or layout guard failed. Existing orders preserved.");
   return;
  }
 #endif
