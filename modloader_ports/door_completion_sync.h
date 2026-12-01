@@ -65,6 +65,12 @@ static void door_sync_post(DK2ML_Regs *regs,void *user) {
 }
 static bool install_door_completion_sync(void) {
 #ifdef R5K_QOL_UI
+ if(hotkeys_114)return api->GetFieldOffset("Human_Server","m_actionWaypoints")==0x1528&&
+  api->GetFieldOffset("ActionWP_Server","m_action")==0x13c&&
+  api->GetTypeSize("List<ActionWP_Server *>")==24&&
+  api->GetFieldOffset("List<ActionWP_Server *>","m_list")==8&&
+  api->GetFieldOffset("List<ActionWP_Server *>","m_elements")==16&&
+  hook_named("Human_Server::TryToSyncAfterWaypoint",0x2d46e0,door_sync_pre,door_sync_post);
  if(basic_113)return api->GetFieldOffset("Human_Server","m_actionWaypoints")==0x1528&&
   api->GetFieldOffset("ActionWP_Server","m_action")==0x13c&&
   hook_named("Human_Server::TryToSyncAfterWaypoint",0x2bc350,door_sync_pre,door_sync_post);
