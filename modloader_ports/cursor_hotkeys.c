@@ -1208,8 +1208,7 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
             (hotkeys_114&&auto_toggle_current!=image+0x1946f0)||
             (uintptr_t)api->ResolveSymbol("GameClient::ExecuteGoCode")!=image+(hotkeys_114?0x193640:0x188370)||
             (image==(uintptr_t)GetModuleHandleW(NULL)&&memcmp((void*)(image+(hotkeys_114?0x19365d:0x188391)),hotkeys_114?shift_branch_114:shift_branch,sizeof shift_branch)))return 1;
-        // The core and normal-open command do not require the experimental
-        // position query. Preserve its binding but refuse O if not verified.
+        // Keep the tested core usable even if an experimental binding fails.
         if(hotkeys_114)position_only_available=false;
         if(configure(loader,"Enable additional hotkeys","Waypoint-wheel movement, reload, go-code and path shortcuts.",true)||
             !configure_door_settings()||
@@ -1225,7 +1224,13 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
             !install_window_bridge()||
             api->Subscribe(DK2ML_EVENT_FRAME,frame,NULL)!=DK2ML_OK||
             !configure_pie_right_drag())return 1;
-        if(hotkeys_114)api->Log("Cursor Hotkeys 1.14: waypoint shortcuts and normal door opening ready; experimental automated sequence unavailable pending native query verification.");
+        if(hotkeys_114){
+            position_only_available=init_position_only();
+            api->Log(position_only_available?
+                "O-DIAG 1.14 automated door sequence ready: native query, path layouts and synchronization verified.":
+                "O-DIAG 1.14 automated door sequence unavailable: binding or layout guard failed.");
+            api->Log("Cursor Hotkeys 1.14: waypoint shortcuts and normal door opening ready.");
+        }
         else api->Log("Cursor Hotkeys 1.13: waypoint shortcuts and both door commands ready.");
         return 0;
     }
