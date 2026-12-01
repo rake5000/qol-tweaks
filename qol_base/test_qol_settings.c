@@ -24,7 +24,21 @@ static int callbacks;
 void qol_reset_speed_runtime(void){reset_speed_calls++;}
 static const wchar_t *mock_dir(void){return test_dir;}
 static void mock_log(const char *format,...){(void)format;}
-static void *mock_resolve(const char *name){(void)name;return (void*)(uintptr_t)1;}
+static bool use_plain_button=true;
+static unsigned plain_calls,ex_calls;
+static bool mock_button_plain(const char *label,const Vec2 *size){
+ assert(strcmp(label,"ABI fixture")==0&&size->x==12&&size->y==34);
+ plain_calls++;return true;
+}
+static bool mock_button_ex(const char *label,const Vec2 *size,int flags){
+ assert(strcmp(label,"ABI fixture")==0&&size->x==12&&size->y==34&&flags==0);
+ ex_calls++;return true;
+}
+static void *mock_resolve(const char *name){
+ if(strcmp(name,"ImGui::Button")==0)return use_plain_button?(void*)mock_button_plain:NULL;
+ if(strcmp(name,"ImGui::ButtonEx")==0)return use_plain_button?NULL:(void*)mock_button_ex;
+ return (void*)(uintptr_t)1;
+}
 static DK2ML_Status mock_enum(const char *type,const char *name,int64_t *value){(void)type;(void)name;*value=1;return DK2ML_OK;}
 static uint32_t mock_version_113(void){return 113;}
 static DK2ML_Status mock_add(const DK2ML_Option *option){
@@ -57,6 +71,14 @@ int main(void){
  simulated_hash_key=VK_OEM_2;
  assert(qol_ui_prepare(&loader)==0);
  assert(qol_resolve_key(VK_OEM_2,0)==QOL_AUTO_ALL);
+ const Vec2 test_size={12,34};
+ assert(draw_button("ABI fixture",&test_size)&&plain_calls==1&&ex_calls==0);
+ use_plain_button=false;
+ assert(qol_ui_prepare(&loader)==0);
+ assert(draw_button("ABI fixture",&test_size)&&plain_calls==1&&ex_calls==1);
+ use_plain_button=true;
+ assert(qol_ui_prepare(&loader)==0);
+ puts("PASS: ImGui Button and ButtonEx use the correct two- and three-argument ABIs.");
  for(size_t i=0;i<COUNT(bindings);i++){assert(!qol_conflicts(bindings,COUNT(bindings),i));assert(qol_resolve_key(bindings[i].key,bindings[i].mods)==(unsigned)bindings[i].action);}
  assert(qol_resolve_key('F',0)=='F');assert(qol_resolve_key('F',QOL_CTRL)==256);assert(qol_resolve_key('F',QOL_CTRL|QOL_SHIFT)==0);
  assert(qol_resolve_key('1',QOL_SHIFT)=='1');assert(qol_resolve_key('1',QOL_CTRL)==QOL_AUTO_A);
