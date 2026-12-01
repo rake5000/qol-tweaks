@@ -24,6 +24,11 @@ if ($RunTests) {
     if($LASTEXITCODE -ne 0){throw 'Grenade wheel test build failed'}
     & $grenadeTest
     if($LASTEXITCODE -ne 0){throw 'Grenade wheel tests failed'}
+    $replayTest=Join-Path $build 'test_replay_114.exe'
+    & $Zig cc -target x86_64-windows-gnu -O0 -Wall -Wextra -Werror (Join-Path $project 'modloader_ports/test_replay_114.c') -o $replayTest -luser32
+    if($LASTEXITCODE -ne 0){throw '1.14 replay fixture build failed'}
+    & $replayTest
+    if($LASTEXITCODE -ne 0){throw '1.14 replay fixture failed'}
     $speed=Join-Path $project 'speed_changer'
     & $Zig cc -DR5K_QOL_NATIVE -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror (Join-Path $speed 'test_speed_step.c') (Join-Path $speed 'test_speed_step.S') (Join-Path $speed 'speed_step.S') -o (Join-Path $build 'test_native_speed_step.exe')
     if($LASTEXITCODE -ne 0){throw 'Native speed test build failed'}
