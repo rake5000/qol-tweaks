@@ -16,4 +16,24 @@ static void speed_gate_post(DK2ML_Regs *regs,void *user){
     if(regs->scratch[0])InterlockedExchange(&speed_update_armed,
         native_enabled&&installed&&!rejected&&(!speed_113||!native_api->IsReplaying())?1:0);
 }
+#ifdef R5K_QOL_UI
+// In 1.14 polling is inlined into the bounded (max three normal steps)
+// server loop. A managed Update callback grants a bounded permission.
+// The bridge consumes it and can only rearm the next descending counter.
+uintptr_t speed_server_owner;
+volatile LONG speed_replay_114=1;
+static int speed_gate_114_pre(DK2ML_Regs *regs,void *user){
+    (void)user;
+    InterlockedExchange(&speed_update_armed,0);
+    speed_server_owner=(uintptr_t)DK2ML_Arg(regs,0);
+    if(speed_server_owner&&native_enabled&&installed&&!rejected&&!speed_replay_114)
+        InterlockedExchange(&speed_update_armed,-1);
+    return DK2ML_CALL_ORIGINAL;
+}
+static void speed_gate_114_post(DK2ML_Regs *regs,void *user){
+    (void)regs;(void)user;
+    InterlockedExchange(&speed_update_armed,0);
+    speed_server_owner=0;
+}
+#endif
 #endif
