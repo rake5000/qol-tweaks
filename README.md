@@ -1,6 +1,8 @@
 # Rake5000 QOL Tweaks
 
-Windows x64 native module for Door Kickers 2 game build 112 and DK2 Modloader API v3. It includes additional order hotkeys, replay speed, trooper names, game speed controls, and the shared mission settings menu.
+Windows x64 native module for Door Kickers 2 build 114 and Modloader 2.0.2 (API v3). It includes additional order hotkeys, replay speed, trooper names, game speed controls, and the shared mission settings menu.
+
+DK2 1.14 functionality was confirmed in-game across 0.2.43-dev and 0.2.44-dev. The earlier 1.12 code path is retained; the archived 1.13 executable did not initialize with the 0.2.43-dev baseline. See [regression requirements](REGRESSION_REQUIREMENTS.md) for verified behavior, build-specific caveats and release gates.
 
 ## Build and test
 
