@@ -6,6 +6,7 @@ The intended behavior is the last confirmed working behavior, not the native def
 
 - Core: 0.2.43-dev, commit `18fb83b4a16ae8115a37713669912b85c172491f`, private validation run 46747616656.
 - Automated opening: 0.2.44-dev, commit `76c1105977bbf5f35be2d1fa2bd84019c48ab5d7`, private validation run 46753626794.
+- Cleanup: 0.2.45-dev, commit `1603de481d0c4fdec8a6fde09213659ca1ffbaaf`, private validation run 46755449507. The maintainer confirmed paired opening and execution, Shift+O, trooper labels and absence of excessive diagnostic logging.
 - All entries below were reported PASS by the maintainer on December 1, 2026, across those two builds. These are in-game results, not claims that offline initialization proves gameplay.
 
 | Requirement | Test method |
