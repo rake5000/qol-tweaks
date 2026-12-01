@@ -135,12 +135,10 @@ static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,u
     detected=door_query_114_candidate((DoorQuery114Fn)position_query_fn,(void*)human,false,
      candidate.goal[0],.11f,candidate.goal[1],&result);
     O_DIAG("04 native query action=%u inventory=%u",result.action,result.inventory);
-    // Only the intended unlocked door, with a native normal-open action.
-    // Never substitute a kick or apply an unrelated interaction's vectors.
-    if(detected==door_id&&result.action==21){
-     bool finite=true;for(unsigned i=0;i<6;++i)if(!isfinite(result.vectors[i]))finite=false;
-     if(finite){memcpy(v1,result.vectors,12);memcpy(v2,result.vectors+3,12);}
-     else detected=0;
+    // Native default Kick is valid target detection, not a requested order.
+    // The dispatcher verified Open availability; position_prepare_open emits 21.
+    if(door_query_114_open_candidate(door_id,detected,&result)){
+     memcpy(v1,result.vectors,12);memcpy(v2,result.vectors+3,12);
     }else detected=0;
    }else
 #endif
