@@ -6,7 +6,7 @@
 #include "../enemy_autopause/sdk/include/dk2ml.h"
 #include "qol_ui.h"
 
-DK2ML_PLUGIN_MANIFEST(3,"QOL Tweaks","0.2.43-dev","Rake5000","",114);
+DK2ML_PLUGIN_MANIFEST(3,"QOL Tweaks","0.2.44-dev","Rake5000","",114);
 
 // Persistent per-feature API copies preserve the legacy configuration namespace.
 // Do not merge translation units: their private state intentionally stays isolated.
@@ -75,7 +75,7 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader,const DK2ML_PluginInfo
     if(qol_speed_init(&feature_api[3],info))return 1;
     if(qol_ui_register())return 1;
     if(version==114)
-        loader->Log("QOL Tweaks 1.14 ready: core hotkeys, normal door opening, go-code autoexecution, Speed Changer, normal-speed replays and trooper names. Experimental O sequence awaits native query verification.");
+        loader->Log("QOL Tweaks 1.14 ready: core hotkeys, normal door opening, go-code autoexecution, Speed Changer, normal-speed replays and trooper names. Experimental O sequence status reported separately.");
     else if(basic_113)
         loader->Log("QOL Tweaks 1.13 ready: waypoint hotkeys, door commands, go-code autoexecution, Speed Changer, normal-speed replays and trooper names.");
     else
