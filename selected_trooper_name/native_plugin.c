@@ -35,6 +35,7 @@ typedef struct {
 static NameTrace name_trace;
 
 static void trace_name_draw(NameTrace trace,unsigned captured,unsigned drawn,const char *reason){
+#ifdef R5K_QOL_DIAGNOSTICS
     static ULONGLONG last_log;
     static unsigned last_captured=~0u,last_drawn=~0u,log_count;
     static const char *last_reason;
@@ -49,6 +50,9 @@ static void trace_name_draw(NameTrace trace,unsigned captured,unsigned drawn,con
     ++log_count;
     api->Log("Trooper name trace: %s; status=%u inputs=%u eligible=%u wanted=%u projected=%u captured=%u submitted=%u",
         reason,trace.status_calls,trace.valid_inputs,trace.eligible,trace.wanted,trace.projected,captured,drawn);
+#else
+    (void)trace;(void)captured;(void)drawn;(void)reason;
+#endif
 }
 
 static bool(*checkbox)(const char*,bool*);
