@@ -6,7 +6,7 @@
 #include "../enemy_autopause/sdk/include/dk2ml.h"
 #include "qol_ui.h"
 
-DK2ML_PLUGIN_MANIFEST(3,"QOL Tweaks","0.2.42-dev","Rake5000","",112);
+DK2ML_PLUGIN_MANIFEST(3,"QOL Tweaks","0.2.43-dev","Rake5000","",114);
 
 // Persistent per-feature API copies preserve the legacy configuration namespace.
 // Do not merge translation units: their private state intentionally stays isolated.
@@ -24,7 +24,9 @@ extern int qol_speed_init(const DK2ML_API *,const DK2ML_PluginInfo *);
 
 DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader,const DK2ML_PluginInfo *info){
     if(!loader||loader->apiVersion<3)return 1;
-    const bool basic_113=loader->GetGameVersion()==113;
+    const unsigned version=loader->GetGameVersion();
+    if(version!=112&&version!=113&&version!=114)return 1;
+    const bool basic_113=version==113;
     if(qol_ui_prepare(loader))return 1;
     if(GetModuleHandleW(L"DK2SpeedChanger.addon64")){
         loader->Log("QOL Tweaks refused: legacy ReShade Speed Changer is loaded.");return 1;
@@ -72,7 +74,9 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader,const DK2ML_PluginInfo
     }
     if(qol_speed_init(&feature_api[3],info))return 1;
     if(qol_ui_register())return 1;
-    if(basic_113)
+    if(version==114)
+        loader->Log("QOL Tweaks 1.14 ready: core hotkeys, normal door opening, go-code autoexecution, Speed Changer, normal-speed replays and trooper names. Experimental O sequence awaits native query verification.");
+    else if(basic_113)
         loader->Log("QOL Tweaks 1.13 ready: waypoint hotkeys, door commands, go-code autoexecution, Speed Changer, normal-speed replays and trooper names.");
     else
         loader->Log("QOL Tweaks ready: hotkeys including breaching, native Speed Changer, normal-speed replays, names and shared settings.");
