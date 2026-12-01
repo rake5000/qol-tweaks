@@ -1,0 +1,50 @@
+# Compatibility and behavioral regression requirements
+
+The intended behavior is the last confirmed working behavior, not the native default selected by a new game build. Compatibility ports must preserve settings, hotkeys and action semantics unless an intentional change is approved.
+
+## Confirmed DK2 1.14 / Modloader 2.0.2 baseline
+
+- Core: 0.2.43-dev, commit `18fb83b4a16ae8115a37713669912b85c172491f`, private validation run 46747616656.
+- Automated opening: 0.2.44-dev, commit `76c1105977bbf5f35be2d1fa2bd84019c48ab5d7`, private validation run 46753626794.
+- All entries below were reported PASS by the maintainer on December 1, 2026, across those two builds. These are in-game results, not claims that offline initialization proves gameplay.
+
+| Requirement | Test method |
+| --- | --- |
+| Modloader settings and hotkey customization work | In-game |
+| Waypoint and order hotkeys work | In-game |
+| Go-code assignment and autoexecution work | In-game |
+| C, Shift+C and Alt+C clear the intended orders | In-game |
+| Shift+O opens normally | In-game, repeated on 0.2.44-dev |
+| Speed Changer includes native slow motion | In-game; native speed fixtures |
+| Normal-speed replays work | In-game; replay fixture |
+| Trooper name labels work | In-game |
+| Pie on right-drag works | In-game; bridge fixture |
+| Settings persist after restarting DK2 | In-game; settings fixture |
+| O works even if the native default is Kick | In-game; query fixture |
+| Solo O opens normally and retreats | In-game |
+| Paired O opens normally and center-checks | In-game |
+| Paired go-code synchronization works during execution | In-game |
+| Insufficient space preserves existing orders | In-game |
+| Locked door generates no sequence | In-game |
+| Shift+O remains normal opening after the O port | In-game |
+
+## Door-specific invariants
+
+- Target detection is separate from action selection. The native default may be Kick (20) for a valid unlocked door. Do not reject this solely because Open (21) was not the default.
+- Dispatch must verify the intended closed, unlocked door and availability of normal Open. The query must match the intended target and yield finite geometry.
+- The plan builder must explicitly emit normal Open, never the default Kick. Preserve existing settings, geometry, retreat, buddy staging, go-code and completion-sync behavior.
+- Validate a complete replacement route before clearing existing orders. Failed candidate search must leave orders intact. A failed buddy route must preserve the buddy's existing plan.
+- Keep Shift+O independent of the experimental sequence. Binding/layout rejection must not disable unrelated core hotkeys.
+- Test both native default actions, no target, incorrect target, unrelated actions and invalid output in `modloader_ports/test_door_query_114.c`.
+
+## Port and release gate
+
+1. Read these requirements and the existing implementation before modifying native compatibility bindings.
+2. Check exact executable identity, native call sites, register/argument contracts, structure offsets, enum values and continuation addresses. Do not infer a fixed relocation delta.
+3. Build and run existing regression fixtures; extend them for each discovered regression. Verify the exact source revision and binary hash.
+4. Require the core ready marker and the separate experimental door ready marker in private offline validation for supported 1.14 builds.
+5. In-game verification is required for gameplay claims. A prior working baseline stays available until the candidate passes.
+6. Disable temporary diagnostic traces for release; retain actionable failure and initialization logs.
+7. Do not claim compatibility with other game builds merely because their version is accepted in a manifest. The archived 1.13 executable did not initialize with the 0.2.43-dev baseline.
+
+Add newly discovered behavioral invariants and regression coverage here when fixing bugs.
