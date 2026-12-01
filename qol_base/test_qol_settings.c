@@ -7,6 +7,13 @@ static SHORT fake_key_state(int key){
  return ((key==VK_SHIFT&&(simulated_mods&1))||(key==VK_CONTROL&&(simulated_mods&2))||(key==VK_MENU&&(simulated_mods&4)))?(SHORT)0x8000:0;
 }
 #define GetKeyState fake_key_state
+// Never depend on the CI runner's active Windows keyboard layout.
+// The US # chord (Shift+3) is already reserved for go-code C.
+static SHORT simulated_hash_key;
+static SHORT fake_vk_key_scan(WCHAR c){
+ assert(c==L'#');return simulated_hash_key;
+}
+#define VkKeyScanW fake_vk_key_scan
 #include "qol_ui.c"
 static wchar_t test_dir[MAX_PATH];
 static int reset_speed_calls,registered,headers;static int section_seen[5];
@@ -38,7 +45,18 @@ int main(void){
  wchar_t temp[MAX_PATH],unique[MAX_PATH];assert(GetTempPathW(MAX_PATH,temp));assert(GetTempFileNameW(temp,L"r5q",0,unique));assert(DeleteFileW(unique));assert(CreateDirectoryW(unique,NULL));
  swprintf(test_dir,MAX_PATH,L"%ls\\",unique);
  DK2ML_API loader={0};loader.GetConfigDir=mock_dir;loader.Log=mock_log;loader.ResolveSymbol=mock_resolve;loader.GetEnumValue=mock_enum;loader.AddOption=mock_add;
+ // Missing # and a conflicting # chord must leave only the new default unbound.
+ simulated_hash_key=-1;
  assert(qol_ui_prepare(&loader)==0);
+ assert(bindings[COUNT(bindings)-1].key==0&&qol_resolve_key(0,0)==0);
+ simulated_hash_key=(SHORT)('3'|(QOL_SHIFT<<8));
+ assert(qol_ui_prepare(&loader)==0);
+ assert(bindings[COUNT(bindings)-1].key==0);
+ assert(qol_resolve_key('3',QOL_SHIFT)=='3');
+ // Non-conflicting German-style physical # key: all defaults are bindable.
+ simulated_hash_key=VK_OEM_2;
+ assert(qol_ui_prepare(&loader)==0);
+ assert(qol_resolve_key(VK_OEM_2,0)==QOL_AUTO_ALL);
  for(size_t i=0;i<COUNT(bindings);i++){assert(!qol_conflicts(bindings,COUNT(bindings),i));assert(qol_resolve_key(bindings[i].key,bindings[i].mods)==(unsigned)bindings[i].action);}
  assert(qol_resolve_key('F',0)=='F');assert(qol_resolve_key('F',QOL_CTRL)==256);assert(qol_resolve_key('F',QOL_CTRL|QOL_SHIFT)==0);
  assert(qol_resolve_key('1',QOL_SHIFT)=='1');assert(qol_resolve_key('1',QOL_CTRL)==QOL_AUTO_A);
