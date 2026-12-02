@@ -32,16 +32,30 @@ static CapturedLabel captures[64];
 static unsigned capture_count;
 typedef struct {
     unsigned status_calls, valid_inputs, eligible, wanted, projected;
+#ifdef R5K_QOL_NAME_HOVER_DIAGNOSTICS
+    uintptr_t selected, hovered;
+    unsigned captured_roles, submitted_roles, broad_menu;
+#endif
 } NameTrace;
 static NameTrace name_trace;
 
 static void trace_name_draw(NameTrace trace,unsigned captured,unsigned drawn,const char *reason){
-#ifdef R5K_QOL_DIAGNOSTICS
+#if defined(R5K_QOL_DIAGNOSTICS) || defined(R5K_QOL_NAME_HOVER_DIAGNOSTICS)
     static ULONGLONG last_log;
     static unsigned last_captured=~0u,last_drawn=~0u,log_count;
     static const char *last_reason;
     if(!names_113||log_count>=300)return;
+#ifdef R5K_QOL_NAME_HOVER_DIAGNOSTICS
+    static NameTrace last_trace;
+    if(captured==last_captured&&drawn==last_drawn&&reason==last_reason&&
+        trace.status_calls==last_trace.status_calls&&trace.valid_inputs==last_trace.valid_inputs&&
+        trace.eligible==last_trace.eligible&&trace.wanted==last_trace.wanted&&
+        trace.projected==last_trace.projected&&trace.selected==last_trace.selected&&
+        trace.hovered==last_trace.hovered&&trace.captured_roles==last_trace.captured_roles&&
+        trace.submitted_roles==last_trace.submitted_roles&&trace.broad_menu==last_trace.broad_menu)return;
+#else
     if(captured==last_captured&&drawn==last_drawn&&reason==last_reason)return;
+#endif
     ULONGLONG now=GetTickCount64();
     if(now-last_log<500)return;
     last_log=now;
@@ -49,8 +63,15 @@ static void trace_name_draw(NameTrace trace,unsigned captured,unsigned drawn,con
     last_drawn=drawn;
     last_reason=reason;
     ++log_count;
+#ifdef R5K_QOL_NAME_HOVER_DIAGNOSTICS
+    last_trace=trace;
+    api->Log("Name hover diagnostic: %s; status=%u valid=%u eligible=%u wanted=%u projected=%u captured=%u submitted=%u selected=%llx hovered=%llx capturedRoles=%u submittedRoles=%u menu=%u always=%d hoverOption=%d",
+        reason,trace.status_calls,trace.valid_inputs,trace.eligible,trace.wanted,trace.projected,captured,drawn,
+        (unsigned long long)trace.selected,(unsigned long long)trace.hovered,trace.captured_roles,trace.submitted_roles,trace.broad_menu,always_names,hover_names);
+#else
     api->Log("Trooper name trace: %s; status=%u inputs=%u eligible=%u wanted=%u projected=%u captured=%u submitted=%u",
         reason,trace.status_calls,trace.valid_inputs,trace.eligible,trace.wanted,trace.projected,captured,drawn);
+#endif
 #else
     (void)trace;(void)captured;(void)drawn;(void)reason;
 #endif
@@ -218,6 +239,23 @@ static int draw_label(DK2ML_Regs*r,void*u){
     name_trace=(NameTrace){0};
     uintptr_t renderer=DK2ML_Arg(r,0);
     if(!enabled||!renderer)return 0;
+#ifdef R5K_QOL_NAME_HOVER_DIAGNOSTICS
+    // Sample the same verified native getters during the actual HUD pass,
+    // including always-show mode. Read only on a live playing client.
+    if(names_114&&*(bool*)(renderer+0x13)){
+        uintptr_t diag_client=pointer(image+QOL114(0x105d400,0x1039c60));
+        uintptr_t diag_input=pointer(image+QOL114(0x1032ea0,0x100f700));
+        if(diag_client&&diag_input&&*(uint32_t*)(diag_client+0x7e208)==8){
+            trace.selected=(uintptr_t)selected_human((void*)diag_input);
+            trace.hovered=(uintptr_t)hovered_human();
+            trace.broad_menu=api->IsGameMenuOpen()!=0;
+            for(unsigned k=0;k<count_labels;k++){
+                if(captures[k].human==trace.selected)trace.captured_roles|=1u;
+                if(captures[k].human==trace.hovered)trace.captured_roles|=2u;
+            }
+        }
+    }
+#endif
     const char *blocked=NULL;
     if(!*(bool*)(renderer+0x13))blocked="renderer inactive";
     else if(!count_labels)blocked="no captures";
@@ -263,6 +301,10 @@ static int draw_label(DK2ML_Regs*r,void*u){
         print_text(model,(void*)(renderer+renderer_camera+camera_projection),(void*)(renderer+renderer_camera+camera_view),font,pass==4?0xffcce3f0:0xff080808,captured_name);
     }
     ++drawn;
+#ifdef R5K_QOL_NAME_HOVER_DIAGNOSTICS
+    if(label->human==trace.selected)trace.submitted_roles|=1u;
+    if(label->human==trace.hovered)trace.submitted_roles|=2u;
+#endif
     }
     trace_name_draw(trace,count_labels,drawn,"draw");
     return 0;
