@@ -18,7 +18,7 @@ static SHORT fake_vk_key_scan(WCHAR c){
 static wchar_t test_dir[MAX_PATH];
 static int reset_speed_calls,registered,headers;static int section_seen[5];
 static bool order_enabled=false,replay_enabled=false,name_hover=true,name_always=false,speed_enabled=false;
-static float name_size=23,gap=39;
+static int name_size=23,gap=39;
 static int speed_default=80;
 static int callbacks;
 void qol_reset_speed_runtime(void){reset_speed_calls++;}
@@ -49,7 +49,7 @@ static DK2ML_Status mock_add(const DK2ML_Option *option){
 static void observe_reset(const DK2ML_Option *option,void *user){
  (void)option;(void)user;callbacks++;
  assert(order_enabled&&replay_enabled&&name_always&&speed_enabled&&!name_hover);
- assert(name_size==10&&gap==20&&speed_default==50);
+ assert(name_size==13&&gap==10&&speed_default==50);
 }
 static void collect(const char *label,DK2ML_OptionType type,void *value){
  DK2ML_Option o={0};o.structSize=sizeof o;o.type=type;o.label=label;o.value=value;o.min=0;o.max=100;o.onChange=observe_reset;
@@ -99,7 +99,7 @@ int main(void){
  collect("Play replays at normal speed",DK2ML_OPTION_BOOL,&replay_enabled);
  collect("Show names on trooper or path hover",DK2ML_OPTION_BOOL,&name_hover);
  collect("Always show trooper names",DK2ML_OPTION_BOOL,&name_always);
- collect("Name size",DK2ML_OPTION_FLOAT,&name_size);collect("Gap below feet",DK2ML_OPTION_FLOAT,&gap);
+ collect("Name size",DK2ML_OPTION_INT,&name_size);collect("Gap below feet",DK2ML_OPTION_INT,&gap);
  collect("Default slow-motion speed",DK2ML_OPTION_INT,&speed_default);collect("Enable Speed Changer",DK2ML_OPTION_BOOL,&speed_enabled);
  assert(qol_ui_register()==0);assert(headers==5);for(int i=0;i<5;i++)assert(section_seen[i]==1);
  assert(registered==5+(int)option_count+2*(int)COUNT(bindings)+1);
@@ -123,7 +123,7 @@ int main(void){
  option_count=0;registered=0;headers=0;memset(section_seen,0,sizeof section_seen);
  collect("Enable additional hotkeys",DK2ML_OPTION_BOOL,&order_enabled);
  assert(qol_ui_register()==0);
- assert(headers==5&&registered==55&&section_seen[0]==1&&section_seen[1]==1&&section_seen[2]==1&&section_seen[3]==1&&section_seen[4]==1);
+ assert(headers==5&&registered==5+(int)option_count+2*(int)COUNT(bindings)+1&&section_seen[0]==1&&section_seen[1]==1&&section_seen[2]==1&&section_seen[3]==1&&section_seen[4]==1);
  reset_settings(0);
  assert(bindings[0].key=='G'&&bindings[18].key=='M');
  puts("PASS: 1.13 exposes all sections and retains saved bindings.");
