@@ -161,11 +161,11 @@ static const unsigned char pie_capture_original_114b[]={
     0xba,5,0,0,0,0xeb,0x52,0xb9,3,0,0,0,0xe8,0xc0,0xbc,0x0f,0,
     0x84,0xc0,0x74,7,0xba,6,0,0,0,0xeb,0x3d,0x45,0x84,0xd2,0x74,0x4b
 };
-_Static_assert(sizeof pie_capture_original_114b==sizeof pie_capture_original_114,"drag bridge lengths");
+_Static_assert(sizeof pie_capture_original_114b==sizeof pie_capture_original_113,"drag bridge lengths");
 static bool pie_capture_matches(void) {
     unsigned char bytes[sizeof pie_capture_original];
     const bool current=api->GetGameVersion()==114;
-    size_t length=current?sizeof pie_capture_original_114:basic_113?sizeof pie_capture_original_113:sizeof pie_capture_original;
+    size_t length=current?QOL114(sizeof pie_capture_original_114,sizeof pie_capture_original_114b):basic_113?sizeof pie_capture_original_113:sizeof pie_capture_original;
     if(current){
         static const unsigned char initial[]={0xb9,3,0,0,0,0xe8,0xf4,0x1e,0x10,0};
         static const unsigned char change[]={0x3b,0xd6,0x74,0x0e};
@@ -202,7 +202,7 @@ static void pie_install_frame(const DK2ML_Event *event,void *user) {
     }
     if(current){
         normal_offset=7;normal_entry[2]=11;
-        length=sizeof pie_capture_original_114;
+        length=QOL114(sizeof pie_capture_original_114,sizeof pie_capture_original_114b);
         strafe=QOL114((void*)pie_native_strafe_bridge_114,(void*)pie_native_strafe_bridge_114b);
         normal=QOL114((void*)pie_capture_bridge_114,(void*)pie_capture_bridge_114b);
     }
@@ -253,6 +253,8 @@ static bool configure_pie_right_drag(void) {
     option.tooltip="Right-drag starts in pie mode. Press Shift for a regular look or Ctrl for strafe with default bindings. Press the same key again to return to pie. Left-click cycles look modes.";
     option.value=&pie_right_drag;
     option.onChange=pie_save;
-    return api->AddOption(&option)==DK2ML_OK&&api->Subscribe(DK2ML_EVENT_FRAME,pie_install_frame,NULL)==DK2ML_OK;
+    bool ready=api->AddOption(&option)==DK2ML_OK&&api->Subscribe(DK2ML_EVENT_FRAME,pie_install_frame,NULL)==DK2ML_OK;
+    if(ready)api->Log("Pie on right-drag native binding ready.");
+    return ready;
 }
 #endif

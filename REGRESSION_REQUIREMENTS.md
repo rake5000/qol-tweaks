@@ -49,3 +49,7 @@ The intended behavior is the last confirmed working behavior, not the native def
 7. Do not claim compatibility with other game builds merely because their version is accepted in a manifest. The archived 1.13 executable did not initialize with the 0.2.43-dev baseline.
 
 Add newly discovered behavioral invariants and regression coverage here when fixing bugs.
+
+## 114-B silent update
+
+Both executables report version 114. Select the profile using the exact native symbol tuple and mapped PE identity. Preserve 114-A and earlier code paths; do not infer a relocation delta. B uses R11D/R10B in the captured right-drag decision and a 33-byte guarded overwrite; A uses ESI/R11B and 34 bytes. B restores the per-step Net_PollMessages gate and RCX=RDI timestep multiplier contract. Keep both assembly fixtures. Require independently verified EXE and PDB identities, committed guard bytes, relative destinations, regression tests and offline initialization before packaging. In-game verification must repeat the existing baseline matrix on B.

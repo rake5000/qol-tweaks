@@ -439,6 +439,7 @@ static bool resolve_go_code_toggle_113(void) {
     int64_t unchecked=0;
     // These layouts and the unchecked case were checked against the 1.13 handler.
     if(!global_client_113||!waypoint_type_113||!waypoint_event_113||
+        (hotkeys_114&&qol_build_114b&&(waypoint_type_113!=image+0x97740||(uintptr_t)waypoint_event_113!=image+0xe4c30))||
         user_data!=848||id!=8||action!=496||go_code!=56||owner!=48||entity_pool_offset_113!=744||
         api->GetTypeSize("GUI::sEventParams")!=24||
         api->GetEnumValue("GUI::Events::eEventType","GUI_GAME_WAYPOINT_GOCODE_UNCHECKED",&unchecked)!=DK2ML_OK||
@@ -455,6 +456,7 @@ static bool resolve_action_toggle_113(void) {
     int64_t remove=0,ignore=-1,none=-1;
     change_waypoint_action_113=(void*)api->ResolveSymbol("ActionWP_Client::OnChangeAction");
     if(!change_waypoint_action_113||
+        (hotkeys_114&&qol_build_114b&&(uintptr_t)change_waypoint_action_113!=image+0x9b0e0)||
         api->GetEnumValue("GUI::Events::eEventType","GUI_GAME_WAYPOINT_DELETE",&remove)!=DK2ML_OK||remove!=82||
         api->GetEnumValue("eActionType","ACTION_IGNORE",&ignore)!=DK2ML_OK||ignore!=0||
         api->GetEnumValue("Inventory::eType","NONE",&none)!=DK2ML_OK||none!=0)return false;
@@ -1124,6 +1126,9 @@ static int window_pre(DK2ML_Regs *regs, void *user) {
 static bool install_window_bridge(void) {
     native_window_proc = (WNDPROC)api->ResolveSymbol("WndProc");
     if (!native_window_proc) return false;
+#ifdef R5K_QOL_UI
+    if(hotkeys_114&&qol_build_114b&&(uintptr_t)native_window_proc!=image+0x241270)return false;
+#endif
     original_proc = bridge_forward;
     return api->CreateSafeHook((void *)native_window_proc, window_pre, NULL, NULL) == DK2ML_OK &&
         api->EnableHook((void *)native_window_proc) == DK2ML_OK;
@@ -1178,6 +1183,7 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
         }
         if(resolve_go_code_toggle_113()){
             if(resolve_action_toggle_113())api->Log("Cursor Hotkeys 1.13: native waypoint toggles ready.");
+            else if(hotkeys_114)return 1;
             else api->Log("Cursor Hotkeys 1.13: go-code and Wait for Clear toggles ready; action removal unavailable.");
         }
         else return 1;
