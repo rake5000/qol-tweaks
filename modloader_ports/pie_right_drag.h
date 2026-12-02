@@ -100,7 +100,7 @@ static bool pie_override_active(void) {
 static int pie_initial_pre(DK2ML_Regs *r,void *user) {
     (void)user;
     // Button2_Drag checks strafe/locked look first, then the pie modifier.
-    r->scratch[0]=r->stack&&r->stack[0]==image+(api->GetGameVersion()==114?0x13abfc:basic_113?0x131d1f:0x133662)&&
+    r->scratch[0]=r->stack&&r->stack[0]==image+(api->GetGameVersion()==114?QOL114(0x13abfc,0x131e8f):basic_113?0x131d1f:0x133662)&&
         DK2ML_Arg(r,0)==3&&pie_override_active();
     return DK2ML_CALL_ORIGINAL;
 }
@@ -156,6 +156,11 @@ static const unsigned char pie_capture_original_114[]={
     0xba,5,0,0,0,0xeb,0x52,0xb9,3,0,0,0,0xe8,0xe7,0x0f,0x10,0,
     0x84,0xc0,0x74,7,0xba,6,0,0,0,0xeb,0x3d,0x41,0xf6,0xc3,1,0x74,0x49
 };
+static const unsigned char pie_capture_original_114b[]={
+    0xba,5,0,0,0,0xeb,0x52,0xb9,3,0,0,0,0xe8,0xc0,0xbc,0x0f,0,
+    0x84,0xc0,0x74,7,0xba,6,0,0,0,0xeb,0x3d,0x45,0x84,0xd2,0x74,0x4b
+};
+_Static_assert(sizeof pie_capture_original_114b==sizeof pie_capture_original_114,"drag bridge lengths");
 static bool pie_capture_matches(void) {
     unsigned char bytes[sizeof pie_capture_original];
     const bool current=api->GetGameVersion()==114;
@@ -163,12 +168,14 @@ static bool pie_capture_matches(void) {
     if(current){
         static const unsigned char initial[]={0xb9,3,0,0,0,0xe8,0xf4,0x1e,0x10,0};
         static const unsigned char change[]={0x3b,0xd6,0x74,0x0e};
+        static const unsigned char initial_b[]={0xb9,3,0,0,0,0xe8,0x71,0xd0,0x0f,0};
+        static const unsigned char change_b[]={0x41,0x3b,0xd3,0x74,0x0e};
         unsigned char check[sizeof initial];
-        if(!read_at(image+0x13abf2,check,sizeof initial)||memcmp(check,initial,sizeof initial)||
-           !read_at(image+0x13bbc1,check,sizeof change)||memcmp(check,change,sizeof change))return false;
+        if(!read_at(image+QOL114(0x13abf2,0x131e85),check,sizeof initial)||memcmp(check,QOL114(initial,initial_b),sizeof initial)||
+           !read_at(image+QOL114(0x13bbc1,0x1332f8),check,QOL114(sizeof change,sizeof change_b))||memcmp(check,QOL114(change,change_b),QOL114(sizeof change,sizeof change_b)))return false;
     }
-    return read_at(image+(current?0x13bb68:basic_113?0x13312f:0x134ce8),bytes,length)&&
-        !memcmp(bytes,current?pie_capture_original_114:basic_113?pie_capture_original_113:pie_capture_original,length);
+    return read_at(image+(current?QOL114(0x13bb68,0x13329f):basic_113?0x13312f:0x134ce8),bytes,length)&&
+        !memcmp(bytes,current?QOL114(pie_capture_original_114,pie_capture_original_114b):basic_113?pie_capture_original_113:pie_capture_original,length);
 }
 
 static void pie_install_frame(const DK2ML_Event *event,void *user) {
@@ -195,21 +202,22 @@ static void pie_install_frame(const DK2ML_Event *event,void *user) {
     if(current){
         normal_offset=7;normal_entry[2]=11;
         length=sizeof pie_capture_original_114;
-        strafe=(void*)pie_native_strafe_bridge_114;normal=(void*)pie_capture_bridge_114;
+        strafe=QOL114((void*)pie_native_strafe_bridge_114,(void*)pie_native_strafe_bridge_113);
+        normal=QOL114((void*)pie_capture_bridge_114,(void*)pie_capture_bridge_113);
     }
     memcpy(jump+normal_offset,normal_entry,sizeof normal_entry);
     memcpy(jump+16,&strafe,sizeof strafe);
     memcpy(jump+24,&normal,sizeof normal);
-    void *site=(void*)(image+(current?0x13bb68:basic_113?0x13312f:0x134ce8));
+    void *site=(void*)(image+(current?QOL114(0x13bb68,0x13329f):basic_113?0x13312f:0x134ce8));
     DWORD previous,ignored;
     if(!VirtualProtect(site,length,PAGE_EXECUTE_READWRITE,&previous)){
         api->Log("Pie on right-drag unavailable: cannot install drag decision.");
         return;
     }
     pie_capture_vanilla=image+0x134d0a;
-    pie_capture_change=image+(current?0x13bbc1:basic_113?0x133188:0x134da0);
-    pie_capture_look_update=image+(current?0x13bbd3:basic_113?0x13319b:0x134db2);
-    pie_capture_cycle_113=image+(current?0x13bb8a:0x133150);
+    pie_capture_change=image+(current?QOL114(0x13bbc1,0x1332f8):basic_113?0x133188:0x134da0);
+    pie_capture_look_update=image+(current?QOL114(0x13bbd3,0x13330b):basic_113?0x13319b:0x134db2);
+    pie_capture_cycle_113=image+(current?QOL114(0x13bb8a,0x1332c0):0x133150);
     memcpy(site,jump,length);
     VirtualProtect(site,length,previous,&ignored);
     FlushInstructionCache(GetCurrentProcess(),site,length);
@@ -218,14 +226,14 @@ static void pie_install_frame(const DK2ML_Event *event,void *user) {
 
 static bool configure_pie_right_drag(void) {
     const bool current=api->GetGameVersion()==114;
-    unsigned captured=current?0x13b950:basic_113?0x132f10:0x1349e0;
-    unsigned down=current?0x23caf0:basic_113?0x22e810:0x226100;
-    unsigned just_down=current?0x23cb60:basic_113?0x22e880:0x226170;
+    unsigned captured=current?QOL114(0x13b950,0x133080):basic_113?0x132f10:0x1349e0;
+    unsigned down=current?QOL114(0x23caf0,0x22ef00):basic_113?0x22e810:0x226100;
+    unsigned just_down=current?QOL114(0x23cb60,0x22ef70):basic_113?0x22e880:0x226170;
     if((uintptr_t)api->ResolveSymbol("GameInput::Captured_RClickDrag")!=image+captured||
-       (uintptr_t)api->ResolveSymbol("GameInput::Button2_Drag")!=image+(current?0x13a810:basic_113?0x1319b0:0x1332e0)||
+       (uintptr_t)api->ResolveSymbol("GameInput::Button2_Drag")!=image+(current?QOL114(0x13a810,0x131b20):basic_113?0x1319b0:0x1332e0)||
        (image==(uintptr_t)GetModuleHandleW(NULL)&&!pie_capture_matches())){
         api->Log("Pie on right-drag unavailable: unsupported drag code.");
-        return true;
+        return !current;
     }
     pie_modifier_down=(void*)api->ResolveSymbol("InputMap::IsDown");
     pie_just_down=(uintptr_t)api->ResolveSymbol("InputMap::JustDown");
@@ -234,7 +242,7 @@ static bool configure_pie_right_drag(void) {
        !hook_named("InputMap::IsDown",down,pie_initial_pre,pie_initial_post)||
        !hook_named("GameInput::Captured_RClickDrag",captured,pie_capture_pre,current?pie_capture_post_114:NULL)){
         api->Log("Pie on right-drag unavailable: could not hook the native modifiers.");
-        return true;
+        return !current;
     }
     if(settings_path[0])pie_right_drag=GetPrivateProfileIntW(L"Orders",L"PieOnRightDrag",1,settings_path)!=0;
     DK2ML_Option option={0};

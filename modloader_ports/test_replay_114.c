@@ -3,7 +3,7 @@
 #include "normal_speed_replays.c"
 
 static unsigned version=114, hooked, subscribed;
-static bool bad_layout,bad_symbol;
+static bool bad_layout,bad_symbol,build_b,bad_tuple;
 static int playing_replay=1;
 static unsigned char client[0x1072a0];
 static uint32_t version_fn(void){return version;}
@@ -21,17 +21,20 @@ static int32_t field_fn(const char *type,const char *field){
     return -1;
 }
 static void *resolve_fn(const char *name){
-    if(!strcmp(name,"GameClient::UpdateCamera"))return (void*)(uintptr_t)0x1401924d0ULL;
-    if(!strcmp(name,"GameClient::AdvanceSnapshot"))return (void*)(uintptr_t)(bad_symbol?0x14018de60ULL:0x14018de50ULL);
+    if(!strcmp(name,"GameClient::UpdateCamera"))return (void*)(uintptr_t)(build_b?0x140187f60ULL:0x1401924d0ULL);
+    if(!strcmp(name,"g_pGameClient"))return (void*)(uintptr_t)(build_b?0x141039c60ULL:0x14105d400ULL);
+    if(!strcmp(name,"g_pGameInput"))return (void*)(uintptr_t)(bad_tuple?0:build_b?0x14100f700ULL:0x141032ea0ULL);
+    if(!strcmp(name,"g_pRenderer"))return (void*)(uintptr_t)(build_b?0x141039c50ULL:0x14105d3f0ULL);
+    if(!strcmp(name,"GameClient::AdvanceSnapshot"))return (void*)(uintptr_t)(bad_symbol?0x14018de60ULL:build_b?0x1401839c0ULL:0x14018de50ULL);
     if(!strcmp(name,"ImGui::Checkbox")||!strcmp(name,"ImGui::Text"))return (void*)(uintptr_t)1;
     return NULL;
 }
 static DK2ML_Status create_fn(void *target,DK2ML_PreFn pre,DK2ML_PostFn post,void *user){
     (void)user;
-    assert(target==(void*)(uintptr_t)0x14018de50ULL&&pre==advance_pre&&post==advance_post);
+    assert(target==(void*)(uintptr_t)(build_b?0x1401839c0ULL:0x14018de50ULL)&&pre==advance_pre&&post==advance_post);
     ++hooked;return DK2ML_OK;
 }
-static DK2ML_Status enable_fn(void *target){assert(target==(void*)(uintptr_t)0x14018de50ULL);return DK2ML_OK;}
+static DK2ML_Status enable_fn(void *target){assert(target==(void*)(uintptr_t)(build_b?0x1401839c0ULL:0x14018de50ULL));return DK2ML_OK;}
 static DK2ML_Status add_fn(const DK2ML_Option *o){assert(o->structSize==sizeof *o);return DK2ML_OK;}
 static DK2ML_Status publish_fn(const char *name,uint32_t v,const void *table){
     (void)v;assert(!strcmp(name,"Rake5000.Settings.NormalSpeedReplays")&&table);return DK2ML_OK;
@@ -61,6 +64,12 @@ int main(void){
     // Do not touch the end-of-mission slowdown or non-replay state.
     put(0x290,2);put(0x107284,3200);advance_post(&regs,NULL);assert(get(0x107284)==3200);
     put(0x290,1);playing_replay=0;advance_post(&regs,NULL);assert(get(0x107284)==3200);
-    puts("PASS: 1.14 replay binding and layout rejection, snapshot normalization, no-lookahead pacing, end-state and live-game preservation.");
+    build_b=true;playing_replay=1;bad_tuple=true;
+    assert(DK2ML_PluginInit(&loader,NULL)!=0&&hooked==1);
+    bad_tuple=false;assert(DK2ML_PluginInit(&loader,NULL)==0&&hooked==2&&qol_build_114b);
+    put(0x107288,1200);advance_pre(&regs,NULL);
+    put(0x107280,4000);put(0x107284,4200);put(0x107288,1250);put(0x10728c,1300);
+    advance_post(&regs,NULL);assert(get(0x107284)==4050);
+    puts("PASS: 114-A and 114-B replay binding and layout rejection, snapshot normalization, no-lookahead pacing, end-state and live-game preservation.");
     return 0;
 }

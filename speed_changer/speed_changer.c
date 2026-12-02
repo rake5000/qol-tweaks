@@ -10,6 +10,7 @@
 #include "speed_toggle.h"
 #ifdef R5K_QOL_UI
 #include "../qol_base/qol_ui.h"
+#include "../native/build_114.h"
 #endif
 #ifdef R5K_QOL_NATIVE
 #include "../enemy_autopause/sdk/include/dk2ml.h"
@@ -91,6 +92,7 @@ static void update_speed_hud(HWND owner, bool active){
 // physics consume the converted result immediately following this site.
 static const unsigned char expected_112[8] = {0xf3,0x0f,0x59,0x83,0x10,0xe2,0x07,0x00};
 static const unsigned char expected_113[8] = {0xf3,0x0f,0x59,0x87,0x10,0xe2,0x07,0x00};
+static const unsigned char expected_114b[8]={0xf3,0x0f,0x59,0x87,0x10,0xe2,0x07,0x00};
 static const unsigned char expected_114[9]={0xf3,0x41,0x0f,0x10,0x8e,0x10,0xe2,0x07,0x00};
 static const unsigned char *original_instruction=expected_112;
 static size_t original_length=sizeof expected_112;
@@ -141,24 +143,34 @@ static bool install(void) {
     IMAGE_DOS_HEADER dos;
     IMAGE_NT_HEADERS64 nt;
     unsigned char bytes[9];
-    bool current=false,v114=false;
+    bool current=false,v114=false,v114b=false;
 #ifdef R5K_QOL_UI
     current=speed_113;
     v114=speed_114;
+    v114b=v114&&qol_build_114b;
 #endif
     image = (uintptr_t)GetModuleHandleW(NULL);
     if (!read_at(image, &dos, sizeof(dos)) || dos.e_magic != IMAGE_DOS_SIGNATURE ||
         !read_at(image + dos.e_lfanew, &nt, sizeof(nt)) ||
         nt.Signature != IMAGE_NT_SIGNATURE ||
         nt.FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64 ||
-        nt.FileHeader.TimeDateStamp != (v114?0x6b0f18c3:current?0x6b0a766b:0x68cb9cfb) ||
-        nt.OptionalHeader.SizeOfImage != (v114?0x14c6000:current?0x14a4000:0x1476000)) return false;
-    target = (unsigned char *)(image + (v114?0x2ec6a7:current?0x2d2d36:0x2c3059));
-    original_instruction=v114?expected_114:current?expected_113:expected_112;
-    original_length=v114?sizeof expected_114:sizeof expected_112;
+        nt.FileHeader.TimeDateStamp != (v114b?0x6b0fe9fc:v114?0x6b0f18c3:current?0x6b0a766b:0x68cb9cfb) ||
+        nt.OptionalHeader.SizeOfImage != (v114b?0x14a5000:v114?0x14c6000:current?0x14a4000:0x1476000)) return false;
+    target = (unsigned char *)(image + (v114b?0x2d3516:v114?0x2ec6a7:current?0x2d2d36:0x2c3059));
+    original_instruction=v114b?expected_114b:v114?expected_114:current?expected_113:expected_112;
+    original_length=v114&&!v114b?sizeof expected_114:sizeof expected_112;
     if (!read_at((uintptr_t)target, bytes, original_length) ||
         memcmp(bytes, original_instruction, original_length)) return false;
-    if(v114){
+    if(v114b){
+        // B restores the one-use polling gate. RCX is copied from RDI just
+        // before MULSS, so the existing consolidated bridge's RCX contract
+        // is equivalent without a new register-writing assembly path.
+        static const unsigned char prelude_b[]={0xe8,0x00,0x5d,0xf4,0xff,0x0f,0x28,0xc7,0x48,0x8b,0xcf};
+        static const unsigned char continuation_b[]={0xf3,0x0f,0x2c,0xe8,0x41,0x3b,0xee,0x41,0x0f,0x4c,0xee,0x8b,0xd5,0xe8,0xb0,0,0,0};
+        unsigned char check[sizeof continuation_b];
+        if(!read_at(image+0x2d350b,check,sizeof prelude_b)||memcmp(check,prelude_b,sizeof prelude_b)||
+           !read_at(image+0x2d351e,check,sizeof continuation_b)||memcmp(check,continuation_b,sizeof continuation_b))return false;
+    }else if(v114){
         static const unsigned char continuation[]={0x41,0x8b,0x9e,0x90,2,0,0,0x0f,0x28,0xc1,0xf3,0x0f,0x59,0xc7};
         static const unsigned char counter[]={0x41,0xff,0xcf};
         unsigned char check[sizeof continuation];
@@ -170,7 +182,7 @@ static bool install(void) {
     speed_replay_slot = current?0:image + 0x137cdb8;
     speed_resume = (uintptr_t)(target + original_length);
 #if defined(R5K_QOL_NATIVE) && defined(R5K_QOL_UI)
-    jump_to(trampoline, v114?(const void *)&speed_step_stub_114:(const void *)&speed_step_stub);
+    jump_to(trampoline, v114&&!v114b?(const void *)&speed_step_stub_114:(const void *)&speed_step_stub);
 #else
     jump_to(trampoline, (const void *)&speed_step_stub);
 #endif
@@ -244,7 +256,7 @@ static void on_present(void *runtime) {
         native_api->GetGameState()==speed_running_state&&!native_api->IsGameMenuOpen()&&
         read_at(image+
 #ifdef R5K_QOL_UI
-            (speed_114?0x105d400:0x1038c40)
+            (speed_114?QOL114(0x105d400,0x1039c60):0x1038c40)
 #else
             0x1038c40
 #endif
@@ -372,10 +384,19 @@ int qol_speed_init(const DK2ML_API *loader,const DK2ML_PluginInfo *info){
 #ifdef R5K_QOL_UI
     v114=speed_114;
 #endif
-    image=(uintptr_t)symbol-(v114?0x1924d0:speed_113?0x187c20:0x187f70);
+#ifdef R5K_QOL_UI
+    if(v114){if(!qol_select_114(loader,&image))return 1;}
+    else
+#endif
+    image=(uintptr_t)symbol-(speed_113?0x187c20:0x187f70);
+    uintptr_t update_rva=v114?0x2ec270:0x2d2a80;
+    uintptr_t client_rva=v114?0x105d400:0x1038c40;
+#ifdef R5K_QOL_UI
+    if(v114&&qol_build_114b){update_rva=0x2d3260;client_rva=0x1039c60;}
+#endif
     if(speed_113&&(!loader->IsReplaying||!loader->IsGameMenuOpen||!loader->GetGameState||
-        (uintptr_t)loader->ResolveSymbol("GameServer::Update")!=image+(v114?0x2ec270:0x2d2a80)||
-        (uintptr_t)loader->ResolveSymbol("g_pGameClient")!=image+(v114?0x105d400:0x1038c40)||
+        (uintptr_t)loader->ResolveSymbol("GameServer::Update")!=image+update_rva||
+        (uintptr_t)loader->ResolveSymbol("g_pGameClient")!=image+client_rva||
         loader->GetEnumValue("GameClient::eCGameState","CGAMESTATE_RUNNING",&speed_running_state)!=DK2ML_OK))return 1;
     if(v114&&(loader->GetFieldOffset("GameServer","m_gameSpeed")!=0x7e210||
        loader->GetFieldOffset("GameCommon","m_gameState")!=0x290||
@@ -393,7 +414,7 @@ int qol_speed_init(const DK2ML_API *loader,const DK2ML_PluginInfo *info){
     option.label="Enable Speed Changer";option.value=&native_enabled;option.onChange=native_speed_changed;
     if(loader->AddOption(&option)!=DK2ML_OK)return 1;
 #ifdef R5K_QOL_UI
-    if(v114){
+    if(v114&&!qol_build_114b){
         void *update=loader->ResolveSymbol("GameServer::Update");
         if((uintptr_t)update!=image+0x2ec270||
            loader->CreateSafeHook(update,speed_gate_114_pre,speed_gate_114_post,NULL)!=DK2ML_OK||
@@ -401,9 +422,13 @@ int qol_speed_init(const DK2ML_API *loader,const DK2ML_PluginInfo *info){
     }else
 #endif
     {
+        uintptr_t poll_rva=speed_113?0x218b70:0x211f10;
         speed_gate_return=image+(speed_113?0x2d2d30:0x2c3052);
+#ifdef R5K_QOL_UI
+        if(v114&&qol_build_114b){poll_rva=0x219210;speed_gate_return=image+0x2d3510;}
+#endif
         void *update=loader->ResolveSymbol("GameCommon::Net_PollMessages");
-        if((uintptr_t)update!=image+(speed_113?0x218b70:0x211f10)||loader->CreateSafeHook(update,speed_gate_pre,speed_gate_post,NULL)!=DK2ML_OK||
+        if((uintptr_t)update!=image+poll_rva||loader->CreateSafeHook(update,speed_gate_pre,speed_gate_post,NULL)!=DK2ML_OK||
             loader->EnableHook(update)!=DK2ML_OK)return 1;
     }
     if(loader->Subscribe(DK2ML_EVENT_FRAME,native_frame,NULL)!=DK2ML_OK)return 1;
