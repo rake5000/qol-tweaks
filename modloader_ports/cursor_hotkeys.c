@@ -15,6 +15,13 @@
 #include "grenade_hotkeys.h"
 #include "body_hover.h"
 #include "saved_plan_guard.h"
+// Detailed routine diagnostics remain available in explicitly diagnostic builds.
+#ifdef R5K_QOL_DIAGNOSTICS
+#define QOL_TRACE(...) api->Log(__VA_ARGS__)
+#else
+#define QOL_TRACE(...) do { if (0) api->Log(__VA_ARGS__); } while (0)
+#endif
+
 
 __declspec(dllexport) const char *DESCRIPTION = "Ctrl+S suppressive fire, F Flash/9-bang, Ctrl+F Frag, G Sprint, R Reload, T movement/contact mode, V wait for clear, Shift+1-4 go codes; Ctrl+1-4 autoexecution, C clears a hovered trooper's full plan; elsewhere C/Shift+C use existing wheel cancellation.";
 
@@ -280,7 +287,7 @@ static uint32_t body_under_cursor(void) {
     // body test. The independent camera ray still rejects path-only hover.
     uintptr_t human=((hover_fn)hovered_human_fn)();
     if(!friendly_human(human,client,&id)||!cursor_hits_body(client,human))return 0;
-    api->Log("Cursor Hotkeys 1.4.4: C body target owner=%u raw-hover=%u.",id,slot);
+    QOL_TRACE("Cursor Hotkeys 1.4.4: C body target owner=%u raw-hover=%u.",id,slot);
     return id;
 }
 static bool queue_empty_plan(uintptr_t human) {
@@ -353,7 +360,7 @@ static bool clear_hovered_plan(uint32_t id,uintptr_t client) {
     // Native helper returns without sending anything for point counts0/1.
     // Always clear authoritative owner orders in that case, even unseen late pies.
     bool empty_sent=false;if(!have_count||points<=1)empty_sent=queue_empty_plan(human);
-    api->Log("Cursor Hotkeys 1.4.4: full clear owner=%u actions=%u points=%d snapshot=%d empty-request=%d.",id,count,points,snapshot_ok,empty_sent);
+    QOL_TRACE("Cursor Hotkeys 1.4.4: full clear owner=%u actions=%u points=%d snapshot=%d empty-request=%d.",id,count,points,snapshot_ok,empty_sent);
     return removed||(have_count&&points>1);
 }
 static bool clear_every_plan(uintptr_t client,uintptr_t map) {
@@ -508,19 +515,19 @@ static bool try_toggle_order(unsigned binding) {
         !read_at(wp+0x220,&owner,4)||owner>100000||
         !read_at(client+0x2e8+owner*8,&human,8)||!friendly_human(human,client,&checked_id)||
         !read_at(wp+0x1f0,&action,4)||!read_at(wp+0x228,&gocode,4)) {
-        if(toggle_trace_count++<24)api->Log("Cursor toggle: key=%c context rejected; waypoint=%u owner=%u type=%llx.",binding,id,owner,(unsigned long long)(type_fn?type_fn-image:0));
+        if(toggle_trace_count++<24)QOL_TRACE("Cursor toggle: key=%c context rejected; waypoint=%u owner=%u type=%llx.",binding,id,owner,(unsigned long long)(type_fn?type_fn-image:0));
         return false;
     }
     unsigned replacement=toggle_wheel_event(binding,event,requested,action,gocode);
     bool preserve_code=event==73&&gocode&&action==requested;
-    if(toggle_trace_count++<24)api->Log("Cursor toggle: key=%c waypoint=%u action=%u code=%u event=%u replacement=%u.",binding,id,action,gocode,event,replacement);
+    if(toggle_trace_count++<24)QOL_TRACE("Cursor toggle: key=%c waypoint=%u action=%u code=%u event=%u replacement=%u.",binding,id,action,gocode,event,replacement);
     if(replacement==event&&!preserve_code)return false;
     // Native clear-code/delete-action need no item parameter. Changing an action
     // to IGNORE with a retained code uses iParam1=iParam2=0.
     unsigned char params[128]={0};
     typedef bool (*event_fn)(void*,unsigned,void*);
     ((event_fn)waypoint_event_fn)((void*)gui,replacement,params);
-    api->Log("Cursor Hotkeys: toggled off %c on waypoint %u (retained code=%u).",binding,id,preserve_code?gocode:0);
+    QOL_TRACE("Cursor Hotkeys: toggled off %c on waypoint %u (retained code=%u).",binding,id,preserve_code?gocode:0);
     return true;
 }
 typedef struct {
@@ -638,7 +645,7 @@ static void dispatch_grenade(unsigned binding) {
     uint32_t before=0,after=0;read_at(wp+0x1f0,&before,4);
     DK2ML_Status result=api->GuiClick(best.button);
     read_at(wp+0x1f0,&after,4);
-    api->Log("Grenade hotkey: native click %s slot=%d trooper=%u status=%d action before=%u after=%u.",best.name,best.slot,context.human_id,result,before,after);
+    QOL_TRACE("Grenade hotkey: native click %s slot=%d trooper=%u status=%d action before=%u after=%u.",best.name,best.slot,context.human_id,result,before,after);
 }
 
 #include "suppression_hotkey.h"
@@ -675,7 +682,7 @@ static void button_input_post(DK2ML_Regs *regs,void *user) {
     if(now-native_button_since<100||native_button_updates<3)return;
     // Never repeat a native click: that could toggle or confirm an order twice.
     atomic_store(&native_button_request,0);
-    api->Log("Cursor native button: stable waypoint=%u after %llu ms / %u input updates; dispatch key=%u.",
+    QOL_TRACE("Cursor native button: stable waypoint=%u after %llu ms / %u input updates; dispatch key=%u.",
         wp,(unsigned long long)(now-native_button_since),native_button_updates,binding);
     native_button_since=0;native_button_updates=0;
     if(binding==BIND_FLASH||binding==BIND_FRAG)dispatch_grenade(binding);

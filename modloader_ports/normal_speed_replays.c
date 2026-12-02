@@ -20,7 +20,12 @@ static uintptr_t interpolation_offset=0x107260;
 
 
 static void log_text(int level, const char *message) {
-    (void)level; api->Log("%s", message);
+    (void)level;
+#ifdef R5K_QOL_DIAGNOSTICS
+    api->Log("%s", message);
+#else
+    (void)message;
+#endif
 }
 static bool read_at(uintptr_t address, void *out, SIZE_T count) {
     SIZE_T actual = 0;
@@ -62,7 +67,7 @@ static void advance_post(DK2ML_Regs *regs, void *user) {
     ++normalized;
     if (normalized <= 3) {
         char message[180];
-        snprintf(message, sizeof(message), "DK2 Replay POC: interval %lu -> %lu ms (game delta %lu); snapshot state retained.",
+        snprintf(message, sizeof(message), "DK2 Replay: interval %lu -> %lu ms (game delta %lu); snapshot state retained.",
             (unsigned long)(t[1] - t[0]), (unsigned long)(adjusted - t[0]),
             (unsigned long)(game_target - game_source));
         log_text(3, message);

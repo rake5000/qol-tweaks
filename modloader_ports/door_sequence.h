@@ -130,7 +130,7 @@ static void dispatch_door(unsigned binding) {
    O_DIAG("END attempt=%u rejected: cursor context or body menu",door_diag_attempt);
    api->GuiShow((void*)wheel,0);api->Log("Door 1.3.6: invalid cursor body/path context; existing orders preserved.");return;
   }
-  api->Log("Door 1.3.6: availability from %s at %.3f,%.3f for trooper %u.",body?"body":"native path point",door_anchor[0],door_anchor[2],context.human_id);
+  QOL_TRACE("Door 1.3.6: availability from %s at %.3f,%.3f for trooper %u.",body?"body":"native path point",door_anchor[0],door_anchor[2],context.human_id);
  }
  ActionWheelContext context;
  if(!read_action_wheel(&context)){
@@ -175,7 +175,7 @@ static void dispatch_door(unsigned binding) {
    AcquireSRWLockExclusive(&queue_lock);
    queued_point=point;queued_key=BIND_DOOR;pending=0;
    ReleaseSRWLockExclusive(&queue_lock);
-   api->Log("Door hotkey: cleared breacher %u; rebuilding the door wheel before issuing O.",id);
+   QOL_TRACE("Door hotkey: cleared breacher %u; rebuilding the door wheel before issuing O.",id);
    return;
   }
   memset(&door_clean,0,sizeof(door_clean));
@@ -196,16 +196,16 @@ static void dispatch_door(unsigned binding) {
   facing[0]=dx/length;facing[1]=0;facing[2]=dz/length;
   if(!WriteProcessMemory(GetCurrentProcess(),(void*)(wp+0x22c),body,12,&written)||written!=12||
      !WriteProcessMemory(GetCurrentProcess(),(void*)(wp+0x1f8),facing,12,&written)||written!=12)return;
-  api->Log("Door 1.1.6: body-based opening at %.3f,%.3f facing %.3f,%.3f.",body[0],body[2],facing[0],facing[2]);
+  QOL_TRACE("Door 1.1.6: body-based opening at %.3f,%.3f facing %.3f,%.3f.",body[0],body[2],facing[0],facing[2]);
  }
  uint32_t before=0,after=0;read_at(wp+0x1f0,&before,4);
  DK2ML_Status result=api->GuiClick(button);read_at(wp+0x1f0,&after,4);
- api->Log("Door hotkey: native button click status=%d door=%u waypoint=%u action before=%u after=%u.",result,door_id,wp_id,before,after);
+ QOL_TRACE("Door hotkey: native button click status=%d door=%u waypoint=%u action before=%u after=%u.",result,door_id,wp_id,before,after);
  if(result!=DK2ML_OK)return;
  if(full) {
   door_request=(DoorRequest){.pending=true,.client=client,.map=map,.owner=id,.door=door_id,.buddy=nearest_door_buddy(human,client),.until=GetTickCount64()+3000,.geometry=geometry};
-  api->Log("Door hotkey: normal open queued; waiting to append sidestep and pie for trooper %u.",id);
- }else api->Log("Door hotkey: normal open queued%s.",binding==BIND_DOOR?"; doorway geometry unavailable, no extra movement":"");
+  QOL_TRACE("Door hotkey: normal open queued; waiting to append sidestep and pie for trooper %u.",id);
+ }else QOL_TRACE("Door hotkey: normal open queued%s.",binding==BIND_DOOR?"; doorway geometry unavailable, no extra movement":"");
 }
 static bool clone_door_path(uintptr_t source,unsigned char copy[184],void *arrays[3]) {
  const unsigned offsets[3]={40,64,96},strides[3]={12,12,8};
@@ -337,7 +337,7 @@ static bool prepare_optimal_door_plan(uintptr_t human,int index,const float body
  float center[3]={door->center[0],0,door->center[1]};
  if(!prepare_door_pie(human,index,body,&retreat,center,owner,false,candidate,plan))return false;
  memcpy(optimal,candidate,12);*chosen=retreat;
- api->Log("Door 1.2.3: geometric staging %.2f m beyond jamb at %.3f,%.3f.",door_breach_distance,candidate[0],candidate[2]);return true;
+ QOL_TRACE("Door 1.2.3: geometric staging %.2f m beyond jamb at %.3f,%.3f.",door_breach_distance,candidate[0],candidate[2]);return true;
 }
 static bool append_door_pair(uintptr_t human,uintptr_t wp,int index,const float origin[3],uintptr_t client) {
  DoorPlan breacher={0},buddy={0};
@@ -358,7 +358,7 @@ static bool append_door_pair(uintptr_t human,uintptr_t wp,int index,const float 
  SIZE_T moved=0;WriteProcessMemory(GetCurrentProcess(),(void*)(wp+0x1f8),opening_facing,12,&moved);
  WriteProcessMemory(GetCurrentProcess(),(void*)(wp+0x22c),optimal,12,&moved);
  WriteProcessMemory(GetCurrentProcess(),(void*)(wp+0x238),&breacher.opening_index,4,&moved);
- api->Log("Door 1.1.5: opening anchor corrected by %.3f m to current body position.",hypotf(origin[0]-body_anchor[0],origin[2]-body_anchor[2]));
+ QOL_TRACE("Door 1.1.5: opening anchor corrected by %.3f m to current body position.",hypotf(origin[0]-body_anchor[0],origin[2]-body_anchor[2]));
  uintptr_t partner=0;uint32_t id=0;float position[3],breacher_position[3],health=0;
  int mode=-1;DoorGeometry geometry;float target[3],stage[3];
  bool paired=door_request.buddy&&read_at(client+0x2e8+door_request.buddy*8,&partner,8)&&
@@ -377,7 +377,7 @@ static bool append_door_pair(uintptr_t human,uintptr_t wp,int index,const float 
   uint32_t sync_code=4;memcpy(breacher.look+56,&sync_code,4);
   ((code_fn)door_gocode_fn)((void*)wp,4);
   publish_door_plan(partner,&buddy);
-  api->Log("Door pair: breacher=%u buddy=%u, D at open/ready position; buddy ready %.2f,%.2f goal %.2f,%.2f apex %.2f,%.2f.",
+  QOL_TRACE("Door pair: breacher=%u buddy=%u, D at open/ready position; buddy ready %.2f,%.2f goal %.2f,%.2f apex %.2f,%.2f.",
    door_request.owner,id,stage[0],stage[2],geometry.goal[0],geometry.goal[1],target[0],target[2]);
  }else {
   uint32_t code=0;memcpy(&code,breacher.look+56,4);

@@ -1,8 +1,10 @@
 # Rake5000 QOL Tweaks
 
-Windows x64 native module for Door Kickers 2 build 114 and Modloader 2.0.2 (API v3). It includes additional order hotkeys, replay speed, trooper names, game speed controls, and the shared mission settings menu.
+Windows x64 native module for Door Kickers 2 builds 114-A and 114-B (silent update) and Modloader 2.0.2 (API v3). It includes additional order hotkeys, replay speed, trooper names, game speed controls, and the shared mission settings menu.
 
-Version 0.3.0 targets DK2 1.14. Core features, the automated door sequence and the diagnostic cleanup were confirmed in-game across development builds 0.2.43-dev through 0.2.45-dev. The earlier 1.12 code path is retained; the archived 1.13 executable did not initialize with the 0.2.43-dev baseline. See [regression requirements](REGRESSION_REQUIREMENTS.md) for verified behavior, build-specific caveats and release gates.
+Version 0.3.1 restores compatibility with the DK2 1.14 silent update (114-B) while retaining the original 114-A profile. The maintainer confirmed the 0.3.1-dev port working in-game on December 2, 2026; the original 114-A behavior was confirmed across 0.2.43-dev through 0.2.45-dev. The archived 1.12 code path is retained but is not qualified for deployment by the current validation gate. The archived 1.13 executable fails offline initialization. See [regression requirements](REGRESSION_REQUIREMENTS.md) for verified behavior, build-specific caveats and release gates.
+
+The development deployment gate requires a successful private validation of the exact source revision, validation revision, DLL hash and installed executable/PDB pair. The reported game version alone is insufficient. Offline validation does not replace in-game testing.
 
 ## Build and test
 

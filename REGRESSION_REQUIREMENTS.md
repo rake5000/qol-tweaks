@@ -53,3 +53,7 @@ Add newly discovered behavioral invariants and regression coverage here when fix
 ## 114-B silent update
 
 Both executables report version 114. Select the profile using the exact native symbol tuple and mapped PE identity. Preserve 114-A and earlier code paths; do not infer a relocation delta. B uses R11D/R10B in the captured right-drag decision and a 33-byte guarded overwrite; A uses ESI/R11B and 34 bytes. B restores the per-step Net_PollMessages gate and RCX=RDI timestep multiplier contract. Keep both assembly fixtures. Require independently verified EXE and PDB identities, committed guard bytes, relative destinations, regression tests and offline initialization before packaging. In-game verification must repeat the existing baseline matrix on B.
+
+### 114-B maintainer confirmation
+
+On December 2, 2026 the maintainer reported that 0.3.1-dev works in-game after installation and manifest recovery. Source `a116e585fe4f89e9df470474235db4895651ef0a`, private validation `a3f6c183d8fd739d5494f7697c8f3df7db638a4b`, run `46906252576`. This is a general confirmation, not a separately recorded PASS for every checklist item. Release preparation is limited to version, documentation and routine diagnostic suppression. Re-run regression fixtures and exact A/B validation, and smoke-test the final binary before publishing. Retain all initialization and failure markers.

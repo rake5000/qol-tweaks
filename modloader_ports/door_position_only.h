@@ -149,7 +149,7 @@ static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,u
   if(!position_build(human,&candidate,body,id))rejected="build";
   else if(!position_prepare_open(id,door_id,candidate.center,v1,v2))rejected="prepare open";
   else if(!position_append_retreat(human,&candidate))rejected="append retreat";
-  if(!rejected) {found=true;chosen=candidate;api->Log("Door 1.4.2: destination %.3f,%.3f; wall clearance %.2f m.",candidate.goal[0],candidate.goal[1],clearance);break;}
+  if(!rejected) {found=true;chosen=candidate;QOL_TRACE("Door 1.4.2: destination %.3f,%.3f; wall clearance %.2f m.",candidate.goal[0],candidate.goal[1],clearance);break;}
   O_DIAG("06 candidate=%d rejected: %s",step,rejected);
   position_discard();
  }
@@ -170,7 +170,7 @@ static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,u
  if(position_buddy.active){clear_result=clear_hovered_plan(position_buddy.owner,client);O_DIAG("07 clear requested buddy=%u returned=%d",position_buddy.owner,clear_result);}
  position_request.client=client;position_request.map=map;position_request.owner=id;position_request.door=door_id;
  position_request.started=GetTickCount64();position_request.active=true;
- api->Log("Door 1.4.2: clear requested; waiting for old plan removal.");
+ QOL_TRACE("Door 1.4.2: clear requested; waiting for old plan removal.");
 }
 static void position_log_clear_once(unsigned bit,const char *reason,uint32_t id,int count) {
  if(!(door_diag_clear_seen&bit)){door_diag_clear_seen|=bit;O_DIAG("07 waiting: %s owner=%u count=%d",reason,id,count);}
@@ -287,10 +287,10 @@ static void position_only_post(void) {
  ((notify_fn)path_notify_fn)((void*)human,(void*)(human+0xd90),0,position_request.count,4,ordered,false);
  if(buddy&&position_buddy.active) {
   ((notify_fn)path_notify_fn)((void*)buddy,(void*)(buddy+0xd90),0,position_buddy.count,5,position_buddy.look,false);
-  api->Log("Door 1.4.2: buddy %u full staging/D, inset-apex movement and Wait-for-clear sequence submitted.",buddy_id);
+  QOL_TRACE("Door 1.4.2: buddy %u full staging/D, inset-apex movement and Wait-for-clear sequence submitted.",buddy_id);
  }
  O_DIAG("END attempt=%u submitted: points=%d buddy=%d",door_diag_attempt,position_request.count,position_buddy.active);
- api->Log("Door 1.4.2: breacher sequence submitted; paired D at arrival pie/staging before Open when buddy available.");position_discard();
+ QOL_TRACE("Door 1.4.2: breacher sequence submitted; paired D at arrival pie/staging before Open when buddy available.");position_discard();
 }
 static bool init_position_only(void) {
  bool current=false;
