@@ -16,3 +16,15 @@ test_step_114:
     ret
 test_return_114:
     ret
+
+.global test_step_114b
+test_step_114b:
+    push rdi
+    sub rsp, 32
+    mov rdi, rcx
+    movaps xmm0, xmm1
+    mov rcx, rdi
+    call speed_step_stub
+    add rsp, 32
+    pop rdi
+    ret

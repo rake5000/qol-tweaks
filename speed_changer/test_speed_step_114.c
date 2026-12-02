@@ -6,6 +6,7 @@
 #include <math.h>
 extern float test_step_114(void *server,unsigned remaining);
 extern void test_return_114(void);
+extern float test_step_114b(void *server,float timestep);
 uintptr_t speed_replay_slot,speed_resume,speed_server_owner;
 volatile long speed_update_armed,speed_replay_114;
 int speed_feature_enabled=1;
@@ -41,6 +42,22 @@ int main(void){
     speed_update_armed=-1;speed_feature_enabled=0;expect(0,.42f);assert(!speed_update_armed);
     speed_feature_enabled=1;speed_update_armed=-1;*phase=2;expect(0,.42f);
     *phase=1;speed_update_armed=-1;speed_selected_factor=3.0f;expect(0,3.0f);
+    // B restores the per-step poll hook and consolidated RCX multiplier bridge.
+    // The native prelude establishes RCX=RDI. No replay slot is needed.
+    speed_replay_slot=0;speed_selected_factor=.7f;*phase=1;*flags=0;*native=.42f;
+    for(int i=0;i<10000;i++){
+        speed_update_armed=1;
+        assert(fabsf(test_step_114b(server,100.f)-70.f)<.0001f&&!speed_update_armed);
+        assert(fabsf(test_step_114b(server,100.f)-42.f)<.0001f);
+        *flags=0x20000;speed_update_armed=1;
+        assert(fabsf(test_step_114b(server,100.f)-30.f)<.0001f&&!speed_update_armed);
+        *flags=0;assert(*native==.42f);
+    }
+    *phase=2;speed_update_armed=1;
+    assert(fabsf(test_step_114b(server,100.f)-42.f)<.0001f&&!speed_update_armed);
+    *phase=1;speed_feature_enabled=0;speed_update_armed=1;
+    assert(fabsf(test_step_114b(server,100.f)-42.f)<.0001f&&!speed_update_armed);
+    puts("PASS: actual 114-B RCX=RDI timestep bridge, 10,000 one-use cycles, native speed, slowmo, ending and disabled guards.");
     free(server);
     puts("PASS: actual 1.14 speed bridge, 10,000 bounded-loop cycles, native speed preservation, slowmo, replay, disabled, owner and counter guards.");
     return 0;

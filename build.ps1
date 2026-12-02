@@ -34,6 +34,11 @@ if ($RunTests) {
     if($LASTEXITCODE -ne 0){throw '1.14 pie bridge fixture build failed'}
     & $pieTest
     if($LASTEXITCODE -ne 0){throw '1.14 pie bridge fixture failed'}
+    $pieBTest=Join-Path $build 'test_pie_bridge_114b.exe'
+    & $Zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror (Join-Path $project 'modloader_ports/test_pie_bridge_114b.c') -o $pieBTest
+    if($LASTEXITCODE -ne 0){throw '114-B pie bridge fixture build failed'}
+    & $pieBTest
+    if($LASTEXITCODE -ne 0){throw '114-B pie bridge fixture failed'}
     $doorQueryTest=Join-Path $build 'test_door_query_114.exe'
     & $Zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror (Join-Path $project 'modloader_ports/test_door_query_114.c') -o $doorQueryTest
     if($LASTEXITCODE -ne 0){throw '1.14 door query fixture build failed'}

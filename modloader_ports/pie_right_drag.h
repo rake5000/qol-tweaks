@@ -84,6 +84,7 @@ __attribute__((naked)) static void pie_native_strafe_bridge_113(void) {
 }
 
 #include "pie_right_drag_bridge_114.h"
+#include "pie_right_drag_bridge_114b.h"
 
 static void pie_input_message(UINT message) {
     if(message==WM_RBUTTONDOWN||message==WM_RBUTTONDBLCLK||message==WM_RBUTTONUP||
@@ -202,8 +203,8 @@ static void pie_install_frame(const DK2ML_Event *event,void *user) {
     if(current){
         normal_offset=7;normal_entry[2]=11;
         length=sizeof pie_capture_original_114;
-        strafe=QOL114((void*)pie_native_strafe_bridge_114,(void*)pie_native_strafe_bridge_113);
-        normal=QOL114((void*)pie_capture_bridge_114,(void*)pie_capture_bridge_113);
+        strafe=QOL114((void*)pie_native_strafe_bridge_114,(void*)pie_native_strafe_bridge_114b);
+        normal=QOL114((void*)pie_capture_bridge_114,(void*)pie_capture_bridge_114b);
     }
     memcpy(jump+normal_offset,normal_entry,sizeof normal_entry);
     memcpy(jump+16,&strafe,sizeof strafe);
