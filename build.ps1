@@ -19,6 +19,11 @@ if ($RunTests) {
     if($LASTEXITCODE -ne 0){throw 'QOL settings tests build failed'}
     & (Join-Path $build 'test_qol_settings.exe')
     if($LASTEXITCODE -ne 0){throw 'QOL settings tests failed'}
+    $namesTest=Join-Path $build 'test_name_hover.exe'
+    & $Zig cc -target x86_64-windows-gnu -O0 -Wall -Wextra -Werror (Join-Path $project 'selected_trooper_name/test_name_hover.c') -o $namesTest -luser32
+    if($LASTEXITCODE -ne 0){throw 'Trooper name hover fixture build failed'}
+    & $namesTest
+    if($LASTEXITCODE -ne 0){throw 'Trooper name hover fixture failed'}
     $grenadeTest=Join-Path $build 'test_grenade_wheel.exe'
     & $Zig cc -target x86_64-windows-gnu -O0 -Wall -Wextra -Werror (Join-Path $project 'modloader_ports/test_grenade_wheel.c') -o $grenadeTest -luser32 -lgdi32
     if($LASTEXITCODE -ne 0){throw 'Grenade wheel test build failed'}

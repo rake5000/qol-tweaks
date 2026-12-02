@@ -57,3 +57,9 @@ Both executables report version 114. Select the profile using the exact native s
 ### 114-B maintainer confirmation
 
 On December 2, 2026 the maintainer reported that 0.3.1-dev works in-game after installation and manifest recovery. Source `a116e585fe4f89e9df470474235db4895651ef0a`, private validation `a3f6c183d8fd739d5494f7697c8f3df7db638a4b`, run `46906252576`. This is a general confirmation, not a separately recorded PASS for every checklist item. Release preparation is limited to version, documentation and routine diagnostic suppression. Re-run regression fixtures and exact A/B validation, and smoke-test the final binary before publishing. Retain all initialization and failure markers.
+
+## Trooper name mouseover release gate
+
+Regression reported on 114-B / 0.3.1. Do not equate loader initialization or a general label check with mouseover coverage. Prior fixes: 365820800615c4dd90a9c4b7cb617784af72d97a (hover), 89732fbdde065da00a0a6d107013265d84380602 (waypoint UI), 354766fe411a1ff30387c8cf661484749836290b (draw-time camera projection).
+
+Required executable production-callback fixture: selected names stay visible during mouseover; body/path/waypoint hover can add a friendly name without hiding the selected name; broad menu flags and waypoint wheel do not suppress labels; always-show and hover settings remain independent; enemy/dead/non-controllable humans never get friendly labels; actual pause menus suppress labels and resuming restores them. Test both 114 profiles. In-game reproduce selected, hover-only and always-show modes, body/path/waypoint mouseover, mouse leaving the target, actual pause/resume, camera movement, and replay if applicable. These are individually required, not implied by general confirmation. No production promotion until the reported symptom is fixed and its test passes.
