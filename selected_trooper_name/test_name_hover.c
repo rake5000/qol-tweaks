@@ -92,6 +92,8 @@ static void exercise(bool build_b){
     hovered=units[3];frame((uintptr_t)ren,units,1);
     hovered=units[1];hover_names=false;frame((uintptr_t)ren,units,1);
     always_names=true;frame((uintptr_t)ren,units,3);
+    *(unsigned char*)(units[1]+0x333)=0;frame((uintptr_t)ren,units,1);
+    *(unsigned char*)(units[1]+0x333)=1;frame((uintptr_t)ren,units,3);
     for(pause_index=0;pause_index<4;pause_index++){
         pause_visible=true;frame((uintptr_t)ren,units,0);
         pause_visible=false;frame((uintptr_t)ren,units,3);
