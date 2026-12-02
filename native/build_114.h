@@ -27,7 +27,7 @@ static inline bool qol114_mapped_identity(uintptr_t image,const Qol114Profile *p
     IMAGE_DOS_HEADER dos; IMAGE_NT_HEADERS64 nt; SIZE_T actual=0;
     HANDLE process=GetCurrentProcess();
     return ReadProcessMemory(process,(void*)image,&dos,sizeof dos,&actual)&&actual==sizeof dos&&
-        dos.e_magic==IMAGE_DOS_SIGNATURE&&dos.e_lfanew>=sizeof dos&&dos.e_lfanew<0x1000&&
+        dos.e_magic==IMAGE_DOS_SIGNATURE&&dos.e_lfanew>=(LONG)sizeof dos&&dos.e_lfanew<0x1000&&
         ReadProcessMemory(process,(void*)(image+dos.e_lfanew),&nt,sizeof nt,&actual)&&actual==sizeof nt&&
         nt.Signature==IMAGE_NT_SIGNATURE&&nt.FileHeader.Machine==IMAGE_FILE_MACHINE_AMD64&&
         nt.OptionalHeader.Magic==IMAGE_NT_OPTIONAL_HDR64_MAGIC&&nt.FileHeader.TimeDateStamp==p->timestamp&&

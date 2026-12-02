@@ -303,9 +303,9 @@ static bool init_position_only(void) {
   position_resize_fn=(uintptr_t)api->ResolveSymbol("Waypoints::Resize");
   position_bounds_fn=(uintptr_t)api->ResolveSymbol("Path::UpdateWaypointsBounds");
   position_coarse_reserve_fn=(uintptr_t)api->ResolveSymbol("List<Vector2>::Reserve");
-  if(position_query_fn!=image+0x9d5d0||position_resize_fn!=image+0x282ef0||
-     position_bounds_fn!=image+0x1a72b0||position_coarse_reserve_fn!=image+0x257c0||
-     (uintptr_t)api->ResolveSymbol("ActionWP_Client::GetDefaultAction")!=image+0x959b0)return false;
+  if(position_query_fn!=image+QOL114(0x9d5d0,0x9ffe0)||position_resize_fn!=image+QOL114(0x282ef0,0x271e40)||
+     position_bounds_fn!=image+QOL114(0x1a72b0,0x19cc70)||position_coarse_reserve_fn!=image+QOL114(0x257c0,0x284a0)||
+     (uintptr_t)api->ResolveSymbol("ActionWP_Client::GetDefaultAction")!=image+QOL114(0x959b0,0x997c0))return false;
   static const struct {const char *type,*field;int offset;} fields[]={
    {"sActionWP","type",0},{"sActionWP","targetId",4},{"sActionWP","direction",8},
    {"sActionWP","v1",20},{"sActionWP","v2",32},{"sActionWP","inventoryItem",44},
@@ -333,9 +333,11 @@ static bool init_position_only(void) {
   if(image==(uintptr_t)GetModuleHandleW(NULL)){
    static const unsigned char query_call[]={0xe8,0x10,0x50,0xf6,0xff};
    static const unsigned char default_call[]={0xe8,0x90,0x7e,0xff,0xff};
+   static const unsigned char query_call_b[]={0xe8,0xba,0xf9,0xf6,0xff};
+   static const unsigned char default_call_b[]={0xe8,0x40,0x97,0xff,0xff};
    unsigned char bytes[5];
-   if(!read_at(image+0x1385bb,bytes,sizeof bytes)||memcmp(bytes,query_call,sizeof bytes)||
-      !read_at(image+0x9db1b,bytes,sizeof bytes)||memcmp(bytes,default_call,sizeof bytes))return false;
+   if(!read_at(image+QOL114(0x1385bb,0x130621),bytes,sizeof bytes)||memcmp(bytes,QOL114(query_call,query_call_b),sizeof bytes)||
+      !read_at(image+QOL114(0x9db1b,0xa007b),bytes,sizeof bytes)||memcmp(bytes,QOL114(default_call,default_call_b),sizeof bytes))return false;
   }
   return install_door_completion_sync();
  }

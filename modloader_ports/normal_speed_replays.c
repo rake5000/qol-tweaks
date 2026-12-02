@@ -10,6 +10,7 @@ __declspec(dllexport) const char *DESCRIPTION = "Replay-only normalization of re
 
 static uintptr_t image;
 #include "port_common.h"
+#include "../native/build_114.h"
 DK2ML_PLUGIN_MANIFEST(3, "Normal Speed Replays", "1.0.1", "Rake5000", "", 112);
 static unsigned normalized;
 static bool previously_replaying;
@@ -102,19 +103,19 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
             loader->GetFieldOffset("GameClient","m_interpGameTimeTarget")!=0x10728c)return 1;
         interpolation_offset=0x107280;
         const uintptr_t camera=(uintptr_t)loader->ResolveSymbol("GameClient::UpdateCamera");
-        const uintptr_t camera_rva=replay_114?0x1924d0:0x187c20;
-        if(!camera||camera<camera_rva)return 1;
-        image=camera-camera_rva;
+        const uintptr_t camera_rva=0x187c20;
+        if(replay_114){if(!qol_select_114(loader,&image))return 1;}
+        else {if(!camera||camera<camera_rva)return 1;image=camera-camera_rva;}
         // Exact 1.14 executable and the snapshot interpolation field guards above.
         if(replay_114&&image==(uintptr_t)GetModuleHandleW(NULL)){
             IMAGE_DOS_HEADER dos;IMAGE_NT_HEADERS64 nt;
             if(!read_at(image,&dos,sizeof dos)||dos.e_magic!=IMAGE_DOS_SIGNATURE||
                !read_at(image+dos.e_lfanew,&nt,sizeof nt)||nt.Signature!=IMAGE_NT_SIGNATURE||
-               nt.FileHeader.TimeDateStamp!=0x6b0f18c3||nt.OptionalHeader.SizeOfImage!=0x14c6000)return 1;
+               nt.FileHeader.TimeDateStamp!=QOL114(0x6b0f18c3,0x6b0fe9fc)||nt.OptionalHeader.SizeOfImage!=QOL114(0x14c6000,0x14a5000))return 1;
         }
     }else image=(uintptr_t)loader->ResolveSymbol("GameClient::UpdateCamera")-0x187f70;
     if (configure(loader, "Play replays at normal speed", "Plays recorded action at 100% speed and keeps the mission-ending slowdown.", replay_113) ||
-        !hook_named("GameClient::AdvanceSnapshot", replay_114?0x18de50:replay_113?0x183510:0x183990, advance_pre, advance_post) ||
+        !hook_named("GameClient::AdvanceSnapshot", replay_114?QOL114(0x18de50,0x1839c0):replay_113?0x183510:0x183990, advance_pre, advance_post) ||
         api->Subscribe(DK2ML_EVENT_FRAME, frame, NULL) != DK2ML_OK) return 1;
     api->Log("Ready: normal-speed replay action and original mission-ending slowdown.");
     return 0;

@@ -417,10 +417,10 @@ static bool init_door_sequence(void) {
 #ifdef R5K_QOL_UI
  v114=hotkeys_114;
 #endif
- door_client_slot=image+(v114?0x105d400:current?0x1038c40:0xff0ea8);
- door_gui_slot=image+(v114?0x10315d8:current?0x100ce18:0xfe71a8);
- door_input_slot=image+(v114?0x1032ea0:current?0x100e6e0:0xfe8a68);
- door_potential_slot=image+(v114?0x10306f8:current?0x100bf38:0xfe6f38);
+ door_client_slot=image+(v114?QOL114(0x105d400,0x1039c60):current?0x1038c40:0xff0ea8);
+ door_gui_slot=image+(v114?QOL114(0x10315d8,0x100de38):current?0x100ce18:0xfe71a8);
+ door_input_slot=image+(v114?QOL114(0x1032ea0,0x100f700):current?0x100e6e0:0xfe8a68);
+ door_potential_slot=image+(v114?QOL114(0x10306f8,0x100cf58):current?0x100bf38:0xfe6f38);
  door_entity_limit=current?12000:100001;
  door_selected_fn=(uintptr_t)api->ResolveSymbol("GameInput::GetSelectedHuman");
  door_potential_fn=(uintptr_t)api->ResolveSymbol("GameInput::UpdatePotentialActionWaypoint");
@@ -431,10 +431,10 @@ static bool init_door_sequence(void) {
  path_end_fn=(uintptr_t)api->ResolveSymbol("Path::AddToPath_End");
  path_notify_fn=(uintptr_t)api->ResolveSymbol("Human_Client::NotifyServerOfPathModification");
  if(v114&&((uintptr_t)api->ResolveSymbol("ActionWP_Client::s_potential")!=door_potential_slot||api->GetFieldOffset("Door_Client","m_bOpened")!=496||api->GetFieldOffset("Door_Client","m_bLocked")!=497))return false;
- return door_selected_fn==image+(v114?0x13e290:current?0x135dc0:0x137090)&&door_potential_fn==image+(v114?0x138380:current?0x1302b0:0x131d40)&&
- door_open_wheel_fn==image+(v114?0x10a740:current?0xfdaf0:0xfd3f0)&&door_gocode_fn==image+(v114?0x98c40:current?0x9ba00:0x9c9d0)&&
- (current?door_type_fn==image+(v114?0xa1290:0xa3000):door_type_fn!=0)&&path_add_fn==image+(v114?0x1a45a0:current?0x199f70:0x198fa0)&&
- path_end_fn==image+(v114?0x1a3ca0:current?0x199730:0x198800)&&path_notify_fn==image+(v114?0xb93d0:current?0xb7920:0xb9a50)&&
+ return door_selected_fn==image+(v114?QOL114(0x13e290,0x135f30):current?0x135dc0:0x137090)&&door_potential_fn==image+(v114?QOL114(0x138380,0x130420):current?0x1302b0:0x131d40)&&
+ door_open_wheel_fn==image+(v114?QOL114(0x10a740,0xfde60):current?0xfdaf0:0xfd3f0)&&door_gocode_fn==image+(v114?QOL114(0x98c40,0x9bd60):current?0x9ba00:0x9c9d0)&&
+ (current?door_type_fn==image+(v114?QOL114(0xa1290,0xa3360):0xa3000):door_type_fn!=0)&&path_add_fn==image+(v114?QOL114(0x1a45a0,0x19a2d0):current?0x199f70:0x198fa0)&&
+ path_end_fn==image+(v114?QOL114(0x1a3ca0,0x199a90):current?0x199730:0x198800)&&path_notify_fn==image+(v114?QOL114(0xb93d0,0xb7c90):current?0xb7920:0xb9a50)&&
  api->GetTypeSize("Path")==184&&api->GetTypeSize("sActionWP")==84&&api->GetTypeSize("Waypoints::sPointParams")==12;
 }
 #endif
