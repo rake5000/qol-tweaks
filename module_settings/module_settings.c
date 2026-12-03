@@ -162,7 +162,7 @@ static void draw_shared_menu(void) {
                 end_tab_bar();
             }
         }
-        if((npc_available||combat_available||contact_available)&&menu_tab("Gameplay Tweaks")){
+        if((npc_available||combat_available||contact_available)&&menu_tab("Rake5000 Gameplay Tweaks###Gameplay Tweaks")){
             if(begin_tab_bar("##gameplay_pages",tab_scroll)){
                 if(npc_available&&menu_tab("NPC Control")){
                     reset_modules=npc_reset;
