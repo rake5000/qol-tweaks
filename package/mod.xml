@@ -1,0 +1,74 @@
+<Mod title="QOL Tweaks" gameVersion="114" author="Rake5000" description="[h1]Less clicking. More playing.[/h1]
+After spending thousands of hours playing Door Kickers 2, there are a few things I wish were a little less tedious.
+
+This is my personal collection of quality-of-life improvements designed to remove unnecessary clicks, make complex plans easier to manage and give you more control over how you play.
+
+[b]Spend less time navigating the UI and more time kicking doors.[/b]
+
+[hr][/hr]
+
+[h1]What it does[/h1]
+[h2]Customizable hotkeys[/h2]
+[b]23 configurable hotkeys[/b] for issuing orders, editing plans and managing go-codes without constantly opening the action wheel.
+
+[b]Quick orders:[/b] Sprint, reload, hold on contact, wait for clear, throw grenades and order suppressive fire.
+
+[b]Quick plan editing:[/b] Delete individual waypoints, clear a trooper&apos;s remaining orders or reset the entire squad&apos;s plan with a single keypress.
+
+[img]https://i.imgur.com/SIZqFVDm.png[/img]
+
+
+[b]Go-code shortcuts:[/b] Assign go-codes A through D and toggle their auto-execution directly from your keyboard.
+
+[img]https://i.imgur.com/XL6bMICm.png[/img]
+
+
+[h2]Game-speed controls[/h2]
+Slow down the action when things get hectic, adjust game speed on the fly and switch between normal speed and your last custom speed.
+Watch your slow-motion gameplay at normal speed in replays.
+
+[img]https://i.imgur.com/y0cDB7qm.png[/img]
+
+
+[h2]Trooper name labels[/h2]
+See who&apos;s who at a glance. Display trooper names on hover or permanently, with adjustable text size and spacing.
+
+[img]https://i.imgur.com/33M5xhdm.png[/img]
+
+
+[h2]Automated door-opening sequence (experimental)[/h2]
+Queue a coordinated door-opening sequence with a single keypress.
+The selected trooper opens the door from a position that minimizes his exposure, then steps back into the narrow angle without turning around.
+If a second trooper is nearby, he automatically moves into position to provide close security and performs a center-check as soon as the door opens.
+
+[img]https://i.imgur.com/0d3HH5tm.png[/img]
+
+[img]https://i.imgur.com/QihneJam.png[/img]
+
+
+[h2]Make it your own[/h2]
+Customize hotkeys and tweak module settings directly in-game without having to leave your mission.
+
+[hr][/hr]
+
+[h1]Requirements[/h1]
+⚠️ [b]Door Kickers 2 Modloader is required.[/b] QOL Tweaks includes a native module that makes these features possible.
+
+[b]1. Download Modloader and follow the installation instructions:[/b] https://github.com/gabrweu/doorkickers-modloader/#installation-steps-for-players
+
+[b]2. After enabling the mod, fully quit and reopen the game[/b] so Modloader can load the module.
+
+Tested with Door Kickers 2 [b]v1.14 on Windows[/b].
+
+[hr][/hr]
+
+[h1]Source code[/h1]
+The source code is publicly available on GitHub:
+https://github.com/rake5000/qol-tweaks/
+
+[hr][/hr]
+
+[h1]Credits[/h1]
+Special thanks to gabrweu for creating Door Kickers 2 Modloader.
+
+[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="Restored native Alt waypoint and path deletion behavior. Removed the legacy waypoints.xml override for better compatibility with other mods." languageMod="" tags="UI,Other" ugcId="3846437095"/>

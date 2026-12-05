@@ -27,3 +27,9 @@ GitHub is source control and the public source-code reference; routine builds, t
 ## License
 
 Rake5000 source, tests and build scripts use PolyForm Noncommercial 1.0.0. The bundled DK2 Modloader SDK header retains its MIT license.
+
+### Local build-and-deploy installer
+
+Run `Install QOL Tweaks.cmd` from the repository root, or `powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy-local.ps1`. The installer compiles and runs the existing regression suite locally using Zig 0.16.0, identifies the exact supported game build, stages the complete source package, retains a verified backup and installs the DLL and package assets together. It does not invoke GitHub Actions. Optional `-GameFolder`, `-Zig` and `-Symtest` parameters select explicit local paths. The executable and PDB are only read for identification; `-Symtest` is optional and its use is recorded in the deployment receipt. If Zig is unavailable, the installer may acquire the pinned tool via Python/pip into the ignored `build/` directory, without changing global tools.
+
+The repository's `package/` contains the complete mod-specific non-generated payload supplied by the maintainer, including the Workshop artwork, textures, marker and metadata. No `gui/waypoints.xml` or prebuilt module is included. Backups and deployment receipts are under `%LOCALAPPDATA%\KillHouseGames\DoorKickers2\qol-deployments`, outside the uploaded mod directory. A receipt records the Git revision, source dirty status, game and DLL hashes, and local test status. Review the Workshop changelog and smoke-test before manually publishing. Routine Git pushes should include only source, assets and instructions; do not upload DLLs or launch Actions.
