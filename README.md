@@ -23,3 +23,5 @@ The existing QOL Tweaks package supplies the game UI XML and artwork. For in-gam
 Rake5000 source, tests, and build scripts use PolyForm Noncommercial 1.0.0. The bundled DK2 Modloader SDK header retains its MIT license.
 
 0.3.4-dev changes only the visible Gameplay Tweaks tab label in the shared settings window to Rake5000 Gameplay Tweaks. The 0.3.3 functionality, configuration and native bindings remain unchanged.
+
+Version 0.3.5 restores outside-click dismissal of the trooper action wheel while retaining its normal placement. The maintainer confirmed 0.3.5-dev working in game on 114-B. The shared Gameplay Tweaks settings tab uses its current display name.
