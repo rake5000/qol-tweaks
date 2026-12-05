@@ -73,7 +73,11 @@ static bool read_at(uintptr_t address, void *out, SIZE_T count) {
 
 
 
-typedef struct { bool wheel_open, playing, other_panel; int captures; } state;
+typedef struct {
+    bool wheel_open, playing, other_panel;
+    int captures;
+    uintptr_t wheel, manager;
+} state;
 #ifdef R5K_QOL_UI
 static bool basic_113,hotkeys_114;
 static uintptr_t auto_toggle_current;
@@ -84,6 +88,8 @@ enum { waypoint_pool_limit_113=12000 };
 static int wheel_id_offset_113,entity_pool_offset_113,action_offset_113,go_code_offset_113,owner_offset_113;
 static int wheel_offset,hidden_offset,list_offset,count_offset;
 static int64_t running_state;
+static const void *(*find_wheel_item_under_cursor)(const void *manager, void *wheel);
+static unsigned wheel_dismiss_buttons;
 
 static bool resolve_basic_hotkeys(void) {
     global_gui=(uintptr_t)api->ResolveSymbol("g_pGameGUI");
@@ -98,6 +104,10 @@ static bool resolve_basic_hotkeys(void) {
         capture!=112||items!=8||count!=16)return false;
     list_offset=capture+items;
     count_offset=capture+count;
+    find_wheel_item_under_cursor=(void*)api->ResolveSymbol(
+        "?FindItemUnderCursor@GUIManager@@QEBAPEBVItem@GUI@@PEAV23@@Z");
+    if(!find_wheel_item_under_cursor||!api->GuiShow)
+        api->Log("Cursor Hotkeys: outside-click wheel dismissal unavailable.");
     return api->GetGameState&&api->IsReplaying&&api->IsGameMenuOpen&&
         api->GetEnumValue("GameClient::eCGameState","CGAMESTATE_RUNNING",&running_state)==DK2ML_OK;
 }
@@ -112,6 +122,8 @@ static bool get_basic_state(state *s) {
         !read_at(gui+wheel_offset,&wheel,sizeof wheel)||!wheel||
         !read_at(wheel+hidden_offset,&hidden,sizeof hidden)||hidden>1)return false;
     s->wheel_open=!hidden;
+    s->wheel=wheel;
+    s->manager=manager;
     if(!s->wheel_open){
         s->other_panel=api->IsGameMenuOpen()!=0;
         return true;
@@ -865,8 +877,49 @@ static void input_post(DK2ML_Regs *regs, void *user) {
 
 #include "window_bridge.h"
 
+#ifdef R5K_QOL_UI
+static bool dismiss_wheel_on_mouse(HWND window, UINT message) {
+    if(message==WM_KILLFOCUS || message==WM_CANCELMODE || message==WM_CAPTURECHANGED){
+        wheel_dismiss_buttons=0;
+        return false;
+    }
+
+    unsigned button;
+    switch(message){
+    case WM_LBUTTONUP:
+    case WM_RBUTTONUP:
+        button=message==WM_LBUTTONUP?1u:2u;
+        if(!(wheel_dismiss_buttons&button))return false;
+        wheel_dismiss_buttons&=~button;
+        return true;
+    case WM_LBUTTONDOWN:
+    case WM_LBUTTONDBLCLK: button=1u; break;
+    case WM_RBUTTONDOWN:
+    case WM_RBUTTONDBLCLK: button=2u; break;
+    default: return false;
+    }
+    wheel_dismiss_buttons&=~button;
+    HWND active;
+    state s={0};
+    if(!basic_113 || !find_wheel_item_under_cursor || !api->GuiShow ||
+        !game_foreground(&active) || active!=window || !get_basic_state(&s) ||
+        !s.playing || !s.wheel_open || s.other_panel ||
+        find_wheel_item_under_cursor((const void*)s.manager,(void*)s.wheel))
+        return false;
+
+    // Let the game run the wheel's normal OnClose handlers. Consume the pair
+    // so the dismissal does not also select a trooper or start a map order.
+    wheel_dismiss_buttons|=button;
+    api->GuiShow((void*)s.wheel,0);
+    return true;
+}
+#endif
+
 static LRESULT CALLBACK hotkey_proc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
     WNDPROC forward = original_proc;
+#ifdef R5K_QOL_UI
+    if(dismiss_wheel_on_mouse(window,message))return 0;
+#endif
     if (message == autoexec_message) {
         HWND active;
         state s = {0};

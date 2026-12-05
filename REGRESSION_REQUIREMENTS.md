@@ -71,3 +71,8 @@ Release-blocking name contract: 114-A/B names are rendered by the ImGui foregrou
 ### Recovered foreground renderer: maintainer confirmation
 
 The maintainer reported that 0.3.3-dev works following the specific mouseover regression repair. Tested source `1d23c3b2d2157c169335e7ff5b5832c614845512`, validation `81ac64244e82eaaa22cf6e9d55b4a6122f1f1811`, successful run [46980572706](https://github.com/rake5000/dk2-symbol-checks/actions/runs/46980572706). The production callback fixture, all other regression fixtures, native guards and offline initialization passed for 114-A/B. This is confirmation of the reported mouseover repair, not a separately recorded PASS for every manual subcase. The 0.3.3 release changes only the plugin version string and documentation. No functional cleanup or renderer changes are permitted as part of this release. Validate the exact release artifact with the same gate before promotion; final installed binary requires a short smoke test before Workshop publication.
+
+
+## Action wheel mouse dismissal
+
+With QOL enabled, click an empty area outside the trooper action wheel using each mouse button separately. Each click must close the wheel and release input through its normal close handler without issuing a map order. Reopen the wheel and confirm its action buttons, alternate pages, Escape and configured shortcuts still work. QOL's packaged layout must keep its dismiss area behind the native wheel controls and keep keyboard capture paired with release on close.
