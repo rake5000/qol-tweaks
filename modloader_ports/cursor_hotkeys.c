@@ -492,7 +492,8 @@ static bool resolve_go_code_toggle_113(void) {
     int64_t unchecked=0;
     // These layouts and the unchecked case were checked against the 1.13 handler.
     if(!global_client_113||!waypoint_type_113||!waypoint_event_113||
-        (hotkeys_114&&qol_build_114b&&(waypoint_type_113!=image+0x97740||(uintptr_t)waypoint_event_113!=image+0xe4c30))||
+        (hotkeys_114&&(uintptr_t)waypoint_event_113!=image+QOL114(0xf0b10,0xe4c30))||
+        (hotkeys_114&&qol_build_114b&&waypoint_type_113!=image+0x97740)||
         user_data!=848||id!=8||action!=496||go_code!=56||owner!=48||entity_pool_offset_113!=744||
         api->GetTypeSize("GUI::sEventParams")!=24||
         api->GetEnumValue("GUI::Events::eEventType","GUI_GAME_WAYPOINT_GOCODE_UNCHECKED",&unchecked)!=DK2ML_OK||
