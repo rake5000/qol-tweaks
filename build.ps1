@@ -29,6 +29,11 @@ if ($RunTests) {
     if($LASTEXITCODE -ne 0){throw 'Grenade wheel test build failed'}
     & $grenadeTest
     if($LASTEXITCODE -ne 0){throw 'Grenade wheel tests failed'}
+    $wheelTest=Join-Path $build 'test_native_wheel_input.exe'
+    & $Zig cc -target x86_64-windows-gnu -O0 -Wall -Wextra -Werror (Join-Path $project 'modloader_ports/test_native_wheel_input.c') -o $wheelTest -luser32 -lgdi32
+    if($LASTEXITCODE -ne 0){throw 'XML-free wheel fixture build failed'}
+    & $wheelTest
+    if($LASTEXITCODE -ne 0){throw 'XML-free wheel fixture failed'}
     $replayTest=Join-Path $build 'test_replay_114.exe'
     & $Zig cc -target x86_64-windows-gnu -O0 -Wall -Wextra -Werror (Join-Path $project 'modloader_ports/test_replay_114.c') -o $replayTest -luser32
     if($LASTEXITCODE -ne 0){throw '1.14 replay fixture build failed'}
