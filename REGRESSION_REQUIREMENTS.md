@@ -76,3 +76,16 @@ The maintainer reported that 0.3.3-dev works following the specific mouseover re
 ## Action wheel mouse dismissal
 
 With QOL enabled, click an empty area outside the trooper action wheel using each mouse button separately. Each click must close the wheel and release input through its normal close handler without issuing a map order. Reopen the wheel and confirm its action buttons, alternate pages, Escape and configured shortcuts still work. Open the wheel at several screen positions and confirm its normal placement relative to the click, including near the viewport edges. Keep the original wheel geometry and pair keyboard capture with release on close. Use the native wheel hit test to dismiss outside clicks.
+
+## XML-free action wheel and native Alt behavior
+
+Baseline: 0.3.5 release ec7ecde8bf0dff926f90797fa9145d351d609928. Compare the maintainer-supplied vanilla and packaged waypoints.xml: QOL adds 49 lines (11 OnKeyDown handlers, capture/release events, comments and spacing), with no original lines removed or changed. The capture dependency is a hypothesis for the Alt regression, not a confirmed in-game root cause. Do not copy vanilla game XML into the source repository.
+
+- Remove the packaged gui/waypoints.xml override only after native dispatch is independent of it. Retain all other package assets and metadata.
+- Preserve native Alt+click deletion and native Alt while the action menu is open, including its correct deletion scope and closure. Keep Alt+C clear-all distinct.
+- Migrate G/R/T/V, C, Shift+C, Shift+1-4 and their remapped bindings from XML key injection to verified native actions. Preserve toggles, action/go-code retention, disabled actions, ownership checks and current menu pages. No unverified event enum, ABI or layout assumptions.
+- Action menu visibility must not depend on QOL's exclusive input capture; keep real modal UI/replay exclusion, outside-click dismissal, Escape, and native wheel placement. Do not consume native Alt inputs to implement generic dismissal.
+- Preserve all existing 0.3.5 regression requirements. Verify both exact 114 profiles offline and test the complete XML-free mod in-game, including unmodified vanilla wheel and a compatible third-party wheel mod. Do not publish until the original reported Alt regression and all migrated shortcuts pass.
+- Update packaging and deployment to remove only QOL's legacy XML override safely (no modification to game files or another mod's package); verify complete package provenance and rollback.
+
+Focused native evidence: https://github.com/rake5000/dk2-symbol-checks/actions/runs/47518873033 (pending at creation).
