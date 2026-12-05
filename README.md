@@ -1,29 +1,29 @@
 # Rake5000 QOL Tweaks
 
-Windows x64 native module for Door Kickers 2 builds 114-A and 114-B (silent update) and Modloader 2.0.2 (API v3). It includes additional order hotkeys, replay speed, trooper names, game speed controls, and the shared mission settings menu.
+Windows x64 native module for Door Kickers 2 114-A and 114-B (silent update), with Modloader 2.0.2 (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game speed controls and shared settings.
 
-Version 0.3.3 supports the two verified DK2 1.14 executables (114-A and 114-B, the silent update). It restores the tested 0.2.58-dev foreground name renderer, including visibility during trooper/path hover and waypoint UI, localized names, footprint positioning, modal handling, and integer name size/gap defaults (13/10). The maintainer confirmed the repaired 0.3.3-dev build working in-game on 114-B. All regression fixtures and offline initialization checks passed on both exact 114 profiles for the tested candidate. Earlier game builds are not qualified for deployment by the current validation gate. See [regression requirements](REGRESSION_REQUIREMENTS.md) and [baseline reconciliation](PORT_BASELINE_RECONCILIATION.md).
+## Version 0.3.6
 
-The development deployment gate requires a successful private validation of the exact source revision, validation revision, DLL hash and installed executable/PDB pair. The reported game version alone is insufficient. Offline validation does not replace in-game testing.
+The legacy `gui/waypoints.xml` replacement has been eliminated from QOL's 1.14 implementation. The DLL invokes the original native action-menu events; no game XML override is needed. Native Alt+left-click deletes an action waypoint, Alt+right-click deletes the remaining path, and Alt with the menu open invokes the vanilla delete/close behavior. The maintainer confirmed the XML-free candidate's complete submitted regression checklist on 114-B.
 
-## Build and test
+The functionally identical 0.3.6-dev source `cc2e59e79850baedcf56ac21e26e23a5f97b157c` passed compilation, all regression fixtures and offline initialization/native guards for the exact 114-A/B profiles. Private validation run [47520343816](https://github.com/rake5000/dk2-symbol-checks/actions/runs/47520343816). Release native-code changes are limited to the version string. No claim is made that the final versioned DLL has already been compiled or smoke-tested.
 
-Install Zig 0.16.0 and put it on PATH. From PowerShell, run:
+## Local build and test
+
+Install Zig 0.16.0 and put it on PATH (or pass the exact executable as `-Zig`). In PowerShell:
 
 ```powershell
 .\build.ps1 -RunTests
 ```
 
-The build produces `build/Rake5000QOLBase.dll`. The offline tests require no game installation. To also validate Modloader initialization, supply `-GameFolder` and `-Symtest` with the game directory and the SDK validation executable.
+This compiles `build/Rake5000QOLBase.dll` and runs the existing Windows regression fixtures locally. Supply `-GameFolder` and `-Symtest` together if a local SDK validator is available. The release installer also checks the installed EXE/PDB hash pair against the already validated 114-A/B identities before deploying. Earlier game builds are not qualified for the XML-free package.
 
-The existing QOL Tweaks package supplies the game UI XML and artwork. For in-game testing, use its existing deployment workflow and restart the game. The DLL name and configuration identities are retained for existing installations.
+## Packaging and publishing
+
+The complete package is to be staged from the repository's `package/` folder (mod-specific assets, Workshop metadata and the marker file), plus the locally built DLL at `native/Rake5000QOLBase.dll`. The 0.3.6 release preparation imports the maintainer-supplied non-generated package files. Never copy vanilla game XML, proprietary game binaries/PDBs, or a compiled DLL into source control. Retire only QOL's known legacy `gui/waypoints.xml`, backing it up outside the mod tree. Keep the Workshop identity, native filename, configuration identities and unrelated mods unchanged.
+
+GitHub is source control and the public source-code reference; routine builds, tests, packaging and deployment execute locally, not through Actions. Reuse the established exact-build evidence for version-only releases; when new native contracts or game builds require investigation, collect targeted evidence locally. Smoke-test the actual final deployed DLL before Workshop publication. See [regression requirements](REGRESSION_REQUIREMENTS.md) and [baseline reconciliation](PORT_BASELINE_RECONCILIATION.md).
 
 ## License
 
-Rake5000 source, tests, and build scripts use PolyForm Noncommercial 1.0.0. The bundled DK2 Modloader SDK header retains its MIT license.
-
-0.3.4-dev changes only the visible Gameplay Tweaks tab label in the shared settings window to Rake5000 Gameplay Tweaks. The 0.3.3 functionality, configuration and native bindings remain unchanged.
-
-Version 0.3.5 restores outside-click dismissal of the trooper action wheel while retaining its normal placement. The maintainer confirmed 0.3.5-dev working in game on 114-B. The shared Gameplay Tweaks settings tab uses its current display name.
-
-0.3.6-dev migrates 1.14 action wheel hotkeys from the legacy `gui/waypoints.xml` replacement to the original native waypoint events. For the XML-free candidate, retire **only QOL's** former override after verified DLL deployment, backing it up outside the mod tree. Do not copy vanilla XML into the mod or touch any other mod's XML. Earlier builds are not qualified for this migration. In-game verification is pending.
+Rake5000 source, tests and build scripts use PolyForm Noncommercial 1.0.0. The bundled DK2 Modloader SDK header retains its MIT license.
