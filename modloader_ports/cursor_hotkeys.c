@@ -11,6 +11,7 @@
 #include "../qol_base/qol_ui.h"
 #endif
 #include "toggle_actions.h"
+#include "native_wheel_input.h"
 #include "autoexec_defaults.h"
 #include "grenade_hotkeys.h"
 #include "body_hover.h"
@@ -129,10 +130,18 @@ static bool get_basic_state(state *s) {
         return true;
     }
     uintptr_t list=0,top=0;
-    if(!read_at(manager+count_offset,&s->captures,sizeof s->captures)||s->captures<1||s->captures>=100||
-        !read_at(manager+list_offset,&list,sizeof list)||!list||
-        !read_at(list+(s->captures-1)*sizeof top,&top,sizeof top))return false;
-    s->other_panel=top!=wheel;
+    if(!read_at(manager+count_offset,&s->captures,sizeof s->captures)||s->captures<0||s->captures>=100)return false;
+    if(s->captures&&(!read_at(manager+list_offset,&list,sizeof list)||!list||
+        !read_at(list+(s->captures-1)*sizeof top,&top,sizeof top)))return false;
+    if(hotkeys_114){
+        // Verified in IsAnyMenuOpened for both A/B: +0xf8 is the gameplay panel.
+        uintptr_t base_panel=0;
+        if(!read_at(gui+0xf8,&base_panel,sizeof base_panel)||!base_panel)return false;
+        s->other_panel=native_wheel_other_panel(top,wheel,base_panel);
+    }else{
+        if(!s->captures)return false;
+        s->other_panel=top!=wheel;
+    }
     return true;
 }
 #endif
@@ -225,12 +234,16 @@ static LRESULT send_toggle_key(WNDPROC forward,HWND window,UINT message,WPARAM k
     bool suppression=binding==BIND_SUPPRESSION;
     bool door=binding==BIND_DOOR||binding==BIND_DOOR_ONLY;
 #ifdef R5K_QOL_UI
-    if(basic_113&&!grenade&&!suppression&&!door){
+    if(basic_113&&!hotkeys_114&&!grenade&&!suppression&&!door){
         if(message==WM_KEYDOWN&&try_toggle_order_113(binding))return close_waypoint_wheel(forward,window);
         return CallWindowProcW(forward,window,message,key,data);
     }
 #endif
-    if(message==WM_KEYDOWN&&(grenade||door||suppression)) {
+    if(message==WM_KEYDOWN&&(grenade||door||suppression
+#ifdef R5K_QOL_UI
+        ||hotkeys_114
+#endif
+        )) {
         // Do not mutate temporary native waypoints between input updates.
         // GameInput::Update refreshes them before GUIManager::UpdateInput.
         #ifdef R5K_QOL_DIAGNOSTICS
@@ -444,6 +457,27 @@ static int preserve_plan_save(DK2ML_Regs *regs,void *user) {
 static bool (*waypoint_event_113)(void*,unsigned,const void*);
 static void (*change_waypoint_action_113)(void*,unsigned,unsigned,uint32_t);
 static unsigned go_code_unchecked_113,delete_waypoint_113;
+static NativeWheelEvents xml_free_events;
+static bool resolve_xml_free_wheel(void){
+    if(!api->GuiShow||!api->GuiIsShown||
+       api->GetFieldOffset("GUI::sEventParams","owner")!=0||
+       api->GetFieldOffset("GUI::sEventParams","cursor")!=8||
+       api->GetFieldOffset("GUI::sEventParams","iParam1")!=16||
+       api->GetFieldOffset("GUI::sEventParams","iParam2")!=20)return false;
+    const char *names[]={"GUI_GAME_WAYPOINT_CLICKED","GUI_GAME_WAYPOINT_ALWAYS_WAIT_TOGGLE",
+        "GUI_GAME_WAYPOINT_GOCODE_CHECKED","GUI_GAME_WAYPOINT_PATH_DELETE","GUI_GAME_WAYPOINT_DELETE"};
+    unsigned values[5];
+    for(unsigned i=0;i<5;++i){
+        int64_t event=0;
+        if(api->GetEnumValue("GUI::Events::eEventType",names[i],&event)!=DK2ML_OK||
+           event<=0||event>UINT32_MAX)return false;
+        values[i]=(unsigned)event;
+        for(unsigned j=0;j<i;++j)if(values[j]==values[i])return false;
+    }
+    if(values[0]!=81||values[4]!=delete_waypoint_113)return false;
+    xml_free_events=(NativeWheelEvents){values[0],values[1],values[2],values[3],values[4]};
+    return true;
+}
 
 static bool resolve_go_code_toggle_113(void) {
     global_client_113=(uintptr_t)api->ResolveSymbol("g_pGameClient");
@@ -615,6 +649,25 @@ static bool read_action_wheel(ActionWheelContext *context) {
     return true;
 }
 
+#ifdef R5K_QOL_UI
+static void dispatch_xml_free_wheel(unsigned binding){
+    NativeWheelCommand command=native_wheel_command(&xml_free_events,binding);
+    ActionWheelContext context;
+    uintptr_t gui=0;
+    if(!command.event||!read_action_wheel(&context)||
+       !read_at(global_gui,&gui,sizeof gui)||!gui)return;
+    // Keep the tested order/go-code toggle behavior, including retained go-codes.
+    if(!try_toggle_order_113(binding)){
+        NativeWheelParams parameters={.owner=context.wheel,.iParam1=command.param};
+        // The old XML ran exactly this event then Hide on the same wheel.
+        waypoint_event_113((void*)gui,command.event,&parameters);
+    }
+    uintptr_t current=0;
+    if(read_at(gui+wheel_offset,&current,sizeof current)&&current==context.wheel&&
+       api->GuiIsShown((void*)current))api->GuiShow((void*)current,0);
+}
+#endif
+
 static bool switch_action_wheel(uintptr_t wheel) {
     static const char *const switches[]={"#switch_to_path_options","#switch_to_target_options"};
     for(unsigned i=0;i<sizeof(switches)/sizeof(switches[0]);++i) {
@@ -677,6 +730,9 @@ static void button_input_post(DK2ML_Regs *regs,void *user) {
 #endif
     if(!enabled||!game_foreground(&window)||window!=hooked_window||
        !get_state(&s)||!s.playing||!s.wheel_open||
+#ifdef R5K_QOL_UI
+       (hotkeys_114&&s.other_panel)||
+#endif
        !read_at(gui_slot,&gui,8)||!read_at(gui+8,&wheel,8)||
        !read_at(wheel+wheel_id,&wp,4)||!wp) {
         #ifdef R5K_QOL_DIAGNOSTICS
@@ -699,6 +755,10 @@ static void button_input_post(DK2ML_Regs *regs,void *user) {
     native_button_since=0;native_button_updates=0;
     if(binding==BIND_FLASH||binding==BIND_FRAG)dispatch_grenade(binding);
     else if(binding==BIND_SUPPRESSION)dispatch_suppression();
+#ifdef R5K_QOL_UI
+    else if(hotkeys_114&&native_wheel_command(&xml_free_events,binding).event)
+        dispatch_xml_free_wheel(binding);
+#endif
     else dispatch_door(binding);
     // The button's own OnClick owns Hide/OnClose, just as a manual click does.
     // Do not inject Escape or perform additional input cleanup here.
@@ -899,6 +959,8 @@ static bool dismiss_wheel_on_mouse(HWND window, UINT message) {
     default: return false;
     }
     wheel_dismiss_buttons&=~button;
+    // Native Alt+click is not a generic outside-click dismissal.
+    if(hotkeys_114&&button==1u&&(GetKeyState(VK_MENU)&0x8000))return false;
     HWND active;
     state s={0};
     if(!basic_113 || !find_wheel_item_under_cursor || !api->GuiShow ||
@@ -944,7 +1006,11 @@ static LRESULT CALLBACK hotkey_proc(HWND window, UINT message, WPARAM wp, LPARAM
         ) {
             LPARAM scan = (LPARAM)MapVirtualKeyW((UINT)wp, MAPVK_VK_TO_VSC) << 16;
             send_toggle_key(forward, window, WM_KEYDOWN, wp, scan | 1,(unsigned)wp);
-            if(wp!=BIND_FLASH&&wp!=BIND_FRAG&&wp!=BIND_DOOR&&wp!=BIND_DOOR_ONLY&&wp!=BIND_SUPPRESSION)
+            if(
+#ifdef R5K_QOL_UI
+                !hotkeys_114&&
+#endif
+                wp!=BIND_FLASH&&wp!=BIND_FRAG&&wp!=BIND_DOOR&&wp!=BIND_DOOR_ONLY&&wp!=BIND_SUPPRESSION)
                 CallWindowProcW(forward, window, WM_KEYUP, wp, scan | 0xc0000001u);
         }
         return 0;
@@ -1029,7 +1095,7 @@ static LRESULT CALLBACK hotkey_proc(HWND window, UINT message, WPARAM wp, LPARAM
 #ifdef R5K_QOL_UI
                 LPARAM scan=(LPARAM)MapVirtualKeyW(binding,MAPVK_VK_TO_VSC)<<16;
                 send_toggle_key(bridge_direct,window,WM_KEYDOWN,binding,scan|1,binding);
-                if(binding<256)bridge_direct(window,WM_KEYUP,binding,scan|0xc0000001u);
+                if(!hotkeys_114&&binding<256)bridge_direct(window,WM_KEYUP,binding,scan|0xc0000001u);
                 swallowed[wp]=true;return 0;
 #else
                 return send_toggle_key(forward,window,message,wp,lp,binding);
@@ -1247,6 +1313,10 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
             else api->Log("Cursor Hotkeys 1.13: go-code and Wait for Clear toggles ready; action removal unavailable.");
         }
         else return 1;
+        if(hotkeys_114&&!resolve_xml_free_wheel()){
+            api->Log("Cursor Hotkeys: XML-free wheel event contract unavailable.");
+            return 1;
+        }
         int64_t clicked=0;
         if(api->GetEnumValue("GUI::Events::eEventType","GUI_GAME_WAYPOINT_CLICKED",&clicked)!=DK2ML_OK||clicked!=81||
             api->GetFieldOffset("GUI::Item","m_eventProperties")!=168||
@@ -1304,6 +1374,7 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
                 "O-DIAG 1.14 automated door sequence ready: native query, path layouts and synchronization verified.":
                 "O-DIAG 1.14 automated door sequence unavailable: binding or layout guard failed.");
             api->Log("Cursor Hotkeys 1.14: waypoint shortcuts and normal door opening ready.");
+            api->Log("Cursor Hotkeys 1.14: XML-free wheel events ready.");
         }
         else api->Log("Cursor Hotkeys 1.13: waypoint shortcuts and both door commands ready.");
         return 0;
