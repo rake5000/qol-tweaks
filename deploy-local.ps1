@@ -47,8 +47,27 @@ function Find-Zig([string]$Requested) {
     $pyArgs = @('-3')
     if (!$python) { $python = Get-Command python.exe -ErrorAction SilentlyContinue; $pyArgs = @() }
     if (!$python) { throw 'Install Zig 0.16.0 or Python, or pass -Zig with the full executable path.' }
-    $existing = @(& $python.Source @pyArgs -c 'import importlib.util, pathlib; s=importlib.util.find_spec("ziglang"); print(pathlib.Path(s.origin).parent / "zig.exe" if s and s.origin else "")' 2>$null)
-    if ($LASTEXITCODE -eq 0 -and $existing.Count -eq 1 -and (Test-Path -LiteralPath $existing[0] -PathType Leaf)) {
+    # Windows PowerShell 5.1 can strip quotes inside Python -c arguments.
+    # Use a real script file in the ignored build directory instead.
+    $buildFolder = Join-Path $root 'build'
+    New-Item -ItemType Directory -Force -Path $buildFolder | Out-Null
+    $probe = Join-Path $buildFolder 'find-zig.py'
+    @'
+import importlib.util
+import pathlib
+spec = importlib.util.find_spec("ziglang")
+if spec and spec.origin:
+    print(pathlib.Path(spec.origin).parent / "zig.exe")
+'@ | Set-Content -LiteralPath $probe -Encoding ASCII
+    $existing = @()
+    $probeExit = 1
+    try {
+        $existing = @(& $python.Source @pyArgs $probe)
+        $probeExit = $LASTEXITCODE
+    } catch {
+        Write-Host ('Existing Zig lookup failed; trying local pinned tool: ' + $_.Exception.Message)
+    }
+    if ($probeExit -eq 0 -and $existing.Count -eq 1 -and $existing[0] -and (Test-Path -LiteralPath $existing[0] -PathType Leaf)) {
         $version = (& $existing[0] version | Out-String).Trim()
         if ($LASTEXITCODE -eq 0 -and $version -ceq '0.16.0') { return $existing[0] }
     }
