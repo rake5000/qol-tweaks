@@ -1,0 +1,92 @@
+// Exercise the real 1.14 state reader and dispatch function without a game.
+#define R5K_QOL_UI
+#include <assert.h>
+#include <stdio.h>
+#include "cursor_hotkeys.c"
+
+unsigned qol_resolve_key(unsigned key,unsigned mods){(void)key;(void)mods;return 0;}
+unsigned qol_current_modifiers(void){return 0;}
+int qol_capture_key(unsigned message,unsigned key){(void)message;(void)key;return 0;}
+
+static unsigned char gui[0x100],manager[0x90],wheel[864],base_panel[8],modal_panel[8];
+static unsigned char client[0x105840],waypoint[600],human[1200],vtable[16];
+static uintptr_t gui_ptr,manager_ptr,client_ptr,captures[2];
+static unsigned event_seen,param_seen,events,changes,hides;
+static bool replay;
+static int64_t mock_state(void){return 1;}
+static int mock_replay(void){return replay;}
+static int mock_menu(void){return 0;}
+static int mock_shown(void *item){return item==wheel&&!wheel[128];}
+static void mock_show(void *item,int show){assert(item==wheel&&!show);wheel[128]=1;++hides;}
+static bool mock_event(void *gamegui,unsigned event,const void *parameters){
+    assert(gamegui==gui&&parameters);
+    const NativeWheelParams *p=parameters;
+    event_seen=event;param_seen=(unsigned)p->iParam1;++events;
+    assert(!p->iParam2);return true;
+}
+static void mock_change(void *wp,unsigned action,unsigned item,uint32_t target){
+    assert(wp==waypoint&&!action&&!item&&!target);++changes;
+}
+static void ptr(void *p,size_t off,const void *value){memcpy((unsigned char*)p+off,&value,8);}
+static void number(void *p,size_t off,uint32_t value){memcpy((unsigned char*)p+off,&value,4);}
+static void reset(void){
+    wheel[128]=0;human[0x333]=1;number(wheel,856,1);
+    number(waypoint,496,0);number(waypoint,552,0);
+    event_seen=param_seen=events=changes=hides=0;
+}
+int main(void){
+    static const DK2ML_API loader={.GetGameState=mock_state,.IsReplaying=mock_replay,
+        .IsGameMenuOpen=mock_menu,.GuiShow=mock_show,.GuiIsShown=mock_shown};
+    api=&loader;basic_113=hotkeys_114=true;running_state=1;
+    gui_ptr=(uintptr_t)gui;manager_ptr=(uintptr_t)manager;client_ptr=(uintptr_t)client;
+    global_gui=(uintptr_t)&gui_ptr;global_manager=(uintptr_t)&manager_ptr;
+    global_client_113=(uintptr_t)&client_ptr;
+    wheel_offset=8;hidden_offset=128;list_offset=120;count_offset=128;
+    wheel_id_offset_113=856;entity_pool_offset_113=744;action_offset_113=496;
+    go_code_offset_113=552;owner_offset_113=544;waypoint_type_113=1;
+    waypoint_event_113=mock_event;change_waypoint_action_113=mock_change;
+    go_code_unchecked_113=86;delete_waypoint_113=82;
+    // Fixture enum values; production resolves each named event from the exact PDB.
+    xml_free_events=(NativeWheelEvents){81,89,85,83,82};
+    ptr(gui,8,wheel);ptr(gui,0xf8,base_panel);ptr(manager,120,captures);
+    ptr(client,744+8,waypoint);ptr(client,744+16,human);
+    ptr(waypoint,0,vtable);ptr(vtable,8,(void*)1);number(waypoint,544,2);
+    number(human,0x10,2);number(human,0x32c,1);
+    for(unsigned profile=0;profile<2;++profile){
+        qol_build_114b=profile!=0;
+        reset();
+        state s={0};
+        number(manager,128,0);assert(get_basic_state(&s)&&s.wheel_open&&!s.other_panel);
+        captures[0]=(uintptr_t)base_panel;number(manager,128,1);
+        assert(get_basic_state(&s)&&!s.other_panel);
+        captures[0]=(uintptr_t)wheel;assert(get_basic_state(&s)&&!s.other_panel);
+        captures[1]=(uintptr_t)modal_panel;number(manager,128,2);
+        assert(get_basic_state(&s)&&s.other_panel);
+        number(manager,128,100);assert(!get_basic_state(&s));
+        number(manager,128,0);
+        replay=true;memset(&s,0,sizeof s);assert(get_basic_state(&s)&&!s.playing);replay=false;
+        const unsigned keys[]={'G','R','T','V','C','J','1','2','3','4'};
+        const unsigned expected[]={81,81,89,85,83,82,85,85,85,85};
+        const unsigned params[]={8,1,0,5,0,0,1,2,3,4};
+        for(unsigned i=0;i<sizeof keys/sizeof keys[0];++i){
+            reset();dispatch_xml_free_wheel(keys[i]);
+            assert(events==1&&event_seen==expected[i]&&param_seen==params[i]&&hides==1);
+        }
+        reset();number(waypoint,552,1);dispatch_xml_free_wheel('1');
+        assert(events==1&&event_seen==86&&!param_seen&&hides==1);
+        reset();number(waypoint,496,8);dispatch_xml_free_wheel('G');
+        assert(events==1&&event_seen==82&&hides==1);
+        reset();number(waypoint,496,8);number(waypoint,552,2);dispatch_xml_free_wheel('G');
+        assert(!events&&changes==1&&hides==1);
+        reset();human[0x333]=0;dispatch_xml_free_wheel('C');assert(!events&&!hides);
+        reset();number(wheel,856,3);dispatch_xml_free_wheel('R');assert(!events&&!hides);
+        reset();dispatch_xml_free_wheel(VK_MENU);assert(!events&&!hides);
+        reset();dispatch_xml_free_wheel(VK_ESCAPE);assert(!events&&!hides);
+        atomic_store(&native_button_request,0);
+        send_toggle_key(NULL,NULL,WM_KEYDOWN,'G',0,'G');
+        assert(atomic_load(&native_button_request)=='G');
+        atomic_store(&native_button_request,0);
+    }
+    puts("PASS: XML-free native wheel dispatch, all ten migrated events, toggle retention and capture-independent scope on both 114 profiles.");
+    return 0;
+}
