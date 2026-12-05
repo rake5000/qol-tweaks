@@ -25,3 +25,5 @@ Rake5000 source, tests, and build scripts use PolyForm Noncommercial 1.0.0. The 
 0.3.4-dev changes only the visible Gameplay Tweaks tab label in the shared settings window to Rake5000 Gameplay Tweaks. The 0.3.3 functionality, configuration and native bindings remain unchanged.
 
 Version 0.3.5 restores outside-click dismissal of the trooper action wheel while retaining its normal placement. The maintainer confirmed 0.3.5-dev working in game on 114-B. The shared Gameplay Tweaks settings tab uses its current display name.
+
+0.3.6-dev migrates 1.14 action wheel hotkeys from the legacy `gui/waypoints.xml` replacement to the original native waypoint events. For the XML-free candidate, retire **only QOL's** former override after verified DLL deployment, backing it up outside the mod tree. Do not copy vanilla XML into the mod or touch any other mod's XML. Earlier builds are not qualified for this migration. In-game verification is pending.
