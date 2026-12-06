@@ -628,7 +628,7 @@ typedef struct {
     uint32_t waypoint_id,human_id;
 } ActionWheelContext;
 
-static bool read_action_wheel(ActionWheelContext *context,bool allow_shared) {
+static bool read_action_wheel_owned(ActionWheelContext *context,bool allow_shared) {
     uintptr_t gui=0,table=0,fn=0;
     uint32_t owner=0;
     ActionWheelContext c={0};
@@ -655,6 +655,10 @@ static bool read_action_wheel(ActionWheelContext *context,bool allow_shared) {
     return true;
 }
 
+static bool read_action_wheel(ActionWheelContext *context) {
+    return read_action_wheel_owned(context,false);
+}
+
 #ifdef R5K_QOL_UI
 static void dispatch_xml_free_wheel(unsigned binding){
     NativeWheelCommand command=native_wheel_command(&xml_free_events,binding);
@@ -664,7 +668,7 @@ static void dispatch_xml_free_wheel(unsigned binding){
     // Run and go-codes use native shared ownership; destructive plan edits and
     // other actions retain their original exclusive-owner checks.
     bool allow_shared=binding=='G'||waypoint_order_code(binding)!=0;
-    if(!command.event||!read_action_wheel(&context,allow_shared)||
+    if(!command.event||!read_action_wheel_owned(&context,allow_shared)||
        !read_at(global_gui,&gui,sizeof gui)||!gui)return;
     // Keep the tested order/go-code toggle behavior, including retained go-codes.
     if(!try_toggle_order_113(binding)){
@@ -692,7 +696,7 @@ static bool switch_action_wheel(uintptr_t wheel) {
 static bool refresh_action_wheel(ActionWheelContext *context) {
     // Switching pages can rebuild the GUI tree. Keep the original order target.
     ActionWheelContext next;
-    if(!read_action_wheel(&next,false)||next.client!=context->client||
+    if(!read_action_wheel(&next)||next.client!=context->client||
         next.waypoint_id!=context->waypoint_id||next.waypoint!=context->waypoint||
         next.human!=context->human||next.human_id!=context->human_id)return false;
     *context=next;
@@ -701,7 +705,7 @@ static bool refresh_action_wheel(ActionWheelContext *context) {
 
 static void dispatch_grenade(unsigned binding) {
     ActionWheelContext context;
-    if(!read_action_wheel(&context,false)) {
+    if(!read_action_wheel(&context)) {
         api->Log("Grenade hotkey: no valid friendly trooper context; no order placed.");return;
     }
     GrenadeChoice best={.human=context.human,.slot=27,.desired=binding==BIND_FRAG?2:1};

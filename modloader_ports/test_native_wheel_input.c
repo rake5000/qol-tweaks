@@ -107,7 +107,7 @@ int main(void){
             }
             reset();number(human,0x32c,masks[m]);uint32_t id=0;
             assert(!friendly_human((uintptr_t)human,(uintptr_t)client,&id));
-            ActionWheelContext context;assert(!read_action_wheel(&context,false));
+            ActionWheelContext context;assert(!read_action_wheel(&context));
         }
         reset();number(client,0x10583c,2);number(human,0x32c,12);
         dispatch_xml_free_wheel('G');assert(events==1&&event_seen==81&&hides==1);
