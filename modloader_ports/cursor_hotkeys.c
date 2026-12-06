@@ -649,7 +649,8 @@ static bool read_action_wheel_owned(ActionWheelContext *context,bool allow_share
         !read_at(c.waypoint,&table,8)||!table||!read_at(table+8,&fn,8)||fn!=type||
         !read_at(c.waypoint+owner_offset,&owner,4)||owner>=limit||
         !read_at(c.client+pool+owner*8,&c.human,8)||
-        !owned_human(c.human,c.client,&c.human_id,allow_shared)||c.human_id!=owner)
+        !owned_human(c.human,c.client,&c.human_id,allow_shared)||
+        (allow_shared&&c.human_id!=owner))
         return false;
     *context=c;
     return true;

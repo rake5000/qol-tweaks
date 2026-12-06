@@ -119,6 +119,16 @@ int main(void){
             reset();number(human,0x32c,9);number(human,0x10,3);dispatch_xml_free_wheel(shared_keys[k]);
             assert(!events&&!changes&&!hides);
         }
+        // Preserve the pre-NPC-fix strict wheel reader contract. The native
+        // door/suppression/grenade callers did not compare the pool slot to
+        // the resolved human ID. The additional NPC guard must not leak there.
+        reset();number(human,0x10,3);
+        ActionWheelContext legacy_context={0};
+        assert(read_action_wheel(&legacy_context));
+        assert(legacy_context.human==(uintptr_t)human&&legacy_context.human_id==3);
+        assert(!read_action_wheel_owned(&legacy_context,true));
+        reset();human[0x333]=0;assert(!read_action_wheel(&legacy_context));
+        reset();number(human,0x32c,8);assert(!read_action_wheel(&legacy_context));
         reset();human[0x333]=0;dispatch_xml_free_wheel('C');assert(!events&&!hides);
         reset();number(wheel,856,3);dispatch_xml_free_wheel('R');assert(!events&&!hides);
         reset();dispatch_xml_free_wheel(VK_MENU);assert(!events&&!hides);
