@@ -2,7 +2,13 @@
 
 Windows x64 native module for Door Kickers 2 114-A and 114-B (silent update), with Modloader 2.0.2 (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game speed controls and shared settings.
 
-## Version 0.3.6
+## Version 0.3.8
+
+Fixed QOL hotkey compatibility with Gameplay Tweaks NPC Control. Run, Wait for Clear and go-code hotkeys accept a valid local ownership bit on controlled NPCs even when other ownership bits are retained. The exclusive ownership checks for other shortcuts, including plan deletion, are unchanged. Existing native wheel callers retain the original strict reader.
+
+The maintainer confirmed 0.3.8-dev (source `18397d37fa2e6819fed79b926fe983276a811faa`) works in-game after local deployment. The release preserves the tested native behavior; only the plugin version, release notes and documentation change. Build, validate and deploy the stable artifact locally, then smoke-test it before publishing.
+
+## Version 0.3.6 (previous release)
 
 The legacy `gui/waypoints.xml` replacement has been eliminated from QOL's 1.14 implementation. The DLL invokes the original native action-menu events; no game XML override is needed. Native Alt+left-click deletes an action waypoint, Alt+right-click deletes the remaining path, and Alt with the menu open invokes the vanilla delete/close behavior. The maintainer confirmed the XML-free candidate's complete submitted regression checklist on 114-B.
 
@@ -29,6 +35,8 @@ GitHub is source control and the public source-code reference; routine builds, t
 Rake5000 source, tests and build scripts use PolyForm Noncommercial 1.0.0. The bundled DK2 Modloader SDK header retains its MIT license.
 
 ### Local build-and-deploy installer
+
+For maintainer development in the unified local-first workspace, use `"Update DK2 Mods.cmd" -Module QOLBase`. The standalone installer below is a fallback for independent source checkouts, not the routine maintainer workflow.
 
 Run `Install QOL Tweaks.cmd` from the repository root, or `powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy-local.ps1`. The installer compiles and runs the existing regression suite locally using Zig 0.16.0, identifies the exact supported game build, stages the complete source package, retains a verified backup and installs the DLL and package assets together. It does not invoke GitHub Actions. Optional `-GameFolder`, `-Zig` and `-Symtest` parameters select explicit local paths. The executable and PDB are only read for identification; `-Symtest` is optional and its use is recorded in the deployment receipt. If Zig is unavailable, the installer may acquire the pinned tool via Python/pip into the ignored `build/` directory, without changing global tools.
 

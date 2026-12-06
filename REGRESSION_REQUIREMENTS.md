@@ -99,8 +99,14 @@ Focused native evidence: https://github.com/rake5000/dk2-symbol-checks/actions/r
 - A separate third-party action-menu XML compatibility test was not reported. Removing QOL's override eliminates the file replacement conflict, not a guarantee of compatibility with arbitrary third-party UI modifications.
 - 0.3.6 release: no functional C changes beyond the manifest version. Retain the tested source as the ancestor. Build and execute the full regression suite locally on Windows, verify the existing exact game identity, archive the previous package, and smoke-test the final binary. No new GitHub Actions run or broad symbol scan is required for this version-only release. No Workshop publication until the installed release is smoke-tested.
 
-## NPC Control shared-ownership hotkeys (0.3.7-dev candidate)
+## NPC Control shared-ownership hotkeys (0.3.8)
 
 - Gameplay Tweaks preserves existing owner bits when granting local NPC control. Run and go-code hotkeys (including Wait for Clear) must accept the local bit in a shared ownership mask, not require exclusive ownership. Keep the command-enabled flag, valid waypoint and matching owner entity ID checks. No change to native NPC control, faction, wheel layout, Alt input or ownership itself.
 - Keep exclusive ownership for other wheel hotkeys, grenade actions and plan-deletion shortcuts until independently reviewed. Test local-only and shared masks, other-player-only masks, disabled control, mismatched entity ID, nonzero local player, Run toggles, all four code assignment/replacement/removal cases and code retention in the production XML-free fixture on both 114 profiles.
 - In-game test on freed hostages, controlled civilians and HVTs, including loss of control; verify ordinary trooper actions, native Alt and existing C/Shift+C/Alt+C behavior remain unchanged. Candidate requires local compilation, exact-build initialization and in-game acceptance before promotion. No GitHub Actions or Workshop publication.
+
+### 0.3.8-dev maintainer acceptance (2026-12-07)
+
+- Source `18397d37fa2e6819fed79b926fe983276a811faa` restores the strict one-argument wheel reader for suppression, grenade and door callers while the XML-free Run and go-code dispatcher uses the scoped shared-ownership reader. Supersedes the 0.3.7-dev candidate which failed compilation because three existing callers still expected the original signature.
+- The maintainer reported that 0.3.8-dev works following local deployment through the unified updater. This is general in-game acceptance of the reported issue, not individually recorded results for every manual subcase. No new native offsets or hooks were introduced.
+- Stable 0.3.8 changes the plugin version, release notes and documentation only. Build and validate the final artifact through the unified updater, smoke-test before manual Workshop publication, and retain the prior validated rollback. No Actions run.
