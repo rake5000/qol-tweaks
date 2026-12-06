@@ -31,6 +31,7 @@ static void ptr(void *p,size_t off,const void *value){memcpy((unsigned char*)p+o
 static void number(void *p,size_t off,uint32_t value){memcpy((unsigned char*)p+off,&value,4);}
 static void reset(void){
     wheel[128]=0;human[0x333]=1;number(wheel,856,1);
+    number(human,0x10,2);number(human,0x32c,1);number(client,0x10583c,0);
     number(waypoint,496,0);number(waypoint,552,0);
     event_seen=param_seen=events=changes=hides=0;
 }
@@ -78,6 +79,46 @@ int main(void){
         assert(events==1&&event_seen==82&&hides==1);
         reset();number(waypoint,496,8);number(waypoint,552,2);dispatch_xml_free_wheel('G');
         assert(!events&&changes==1&&hides==1);
+        // NPC Control ORs the local bit into existing owner masks. Test the
+        // actual production dispatch, not just the ownership helper.
+        const unsigned masks[]={9,15};
+        const unsigned shared_keys[]={'G','V','1','2','3','4'};
+        const unsigned shared_params[]={8,5,1,2,3,4};
+        for(unsigned m=0;m<sizeof masks/sizeof masks[0];++m){
+            for(unsigned k=0;k<sizeof shared_keys/sizeof shared_keys[0];++k){
+                reset();number(human,0x32c,masks[m]);
+                dispatch_xml_free_wheel(shared_keys[k]);
+                assert(events==1&&event_seen==(k?85u:81u)&&param_seen==shared_params[k]&&hides==1);
+            }
+            reset();number(human,0x32c,masks[m]);number(waypoint,496,8);
+            dispatch_xml_free_wheel('G');assert(events==1&&event_seen==82&&hides==1);
+            reset();number(human,0x32c,masks[m]);number(waypoint,496,8);number(waypoint,552,2);
+            dispatch_xml_free_wheel('G');assert(!events&&changes==1&&hides==1);
+            for(unsigned code=1;code<=4;++code){
+                reset();number(human,0x32c,masks[m]);number(waypoint,552,code);
+                dispatch_xml_free_wheel('0'+code);assert(events==1&&event_seen==86&&hides==1);
+                reset();number(human,0x32c,masks[m]);number(waypoint,552,code==4?1:code+1);
+                dispatch_xml_free_wheel('0'+code);assert(events==1&&event_seen==85&&param_seen==code&&hides==1);
+            }
+            const unsigned strict_keys[]={'C','J','R','T'};
+            for(unsigned k=0;k<sizeof strict_keys/sizeof strict_keys[0];++k){
+                reset();number(human,0x32c,masks[m]);dispatch_xml_free_wheel(strict_keys[k]);
+                assert(!events&&!changes&&!hides);
+            }
+            reset();number(human,0x32c,masks[m]);uint32_t id=0;
+            assert(!friendly_human((uintptr_t)human,(uintptr_t)client,&id));
+            ActionWheelContext context;assert(!read_action_wheel(&context,false));
+        }
+        reset();number(client,0x10583c,2);number(human,0x32c,12);
+        dispatch_xml_free_wheel('G');assert(events==1&&event_seen==81&&hides==1);
+        for(unsigned k=0;k<sizeof shared_keys/sizeof shared_keys[0];++k){
+            reset();number(human,0x32c,8);dispatch_xml_free_wheel(shared_keys[k]);
+            assert(!events&&!changes&&!hides);
+            reset();number(human,0x32c,9);human[0x333]=0;dispatch_xml_free_wheel(shared_keys[k]);
+            assert(!events&&!changes&&!hides);
+            reset();number(human,0x32c,9);number(human,0x10,3);dispatch_xml_free_wheel(shared_keys[k]);
+            assert(!events&&!changes&&!hides);
+        }
         reset();human[0x333]=0;dispatch_xml_free_wheel('C');assert(!events&&!hides);
         reset();number(wheel,856,3);dispatch_xml_free_wheel('R');assert(!events&&!hides);
         reset();dispatch_xml_free_wheel(VK_MENU);assert(!events&&!hides);
@@ -87,6 +128,6 @@ int main(void){
         assert(atomic_load(&native_button_request)=='G');
         atomic_store(&native_button_request,0);
     }
-    puts("PASS: XML-free native wheel dispatch, all ten migrated events, toggle retention and capture-independent scope on both 114 profiles.");
+    puts("PASS: XML-free native wheel dispatch, all ten migrated events, toggle retention, shared NPC ownership, exclusive plan-edit guards and capture-independent scope on both 114 profiles.");
     return 0;
 }

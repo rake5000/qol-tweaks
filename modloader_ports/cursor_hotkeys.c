@@ -264,16 +264,20 @@ static _Atomic bool clear_all_requested;
 static uintptr_t protected_plan_client,protected_plan_map;
 static _Atomic uint32_t clear_body_id;
 static uintptr_t hovered_human_fn,delete_path_fn,remove_visuals_fn,net_event_fn,write_bits_fn,write_varuint_fn;
-static bool friendly_human(uintptr_t human,uintptr_t client,uint32_t *id) {
+static bool owned_human(uintptr_t human,uintptr_t client,uint32_t *id,bool allow_shared) {
     uint32_t player=0,owners=0;unsigned char enabled_human=0;
     unsigned player_offset=0x10581c;
 #ifdef R5K_QOL_UI
     if(basic_113)player_offset=0x10583c;
 #endif
     return human&&read_at(client+player_offset,&player,4)&&player<32&&
-        read_at(human+0x32c,&owners,4)&&owners==(1u<<player)&&
+        read_at(human+0x32c,&owners,4)&&
+        (allow_shared?(owners&(1u<<player))!=0:owners==(1u<<player))&&
         read_at(human+0x333,&enabled_human,1)&&enabled_human!=0&&
         read_at(human+0x10,id,4)&&*id!=0;
+}
+static bool friendly_human(uintptr_t human,uintptr_t client,uint32_t *id) {
+    return owned_human(human,client,id,false);
 }
 static bool cursor_hits_body(uintptr_t client,uintptr_t human) {
     POINT mouse;RECT area;float eye[3],view[16],projection[16],low[3],high[3];
@@ -624,7 +628,7 @@ typedef struct {
     uint32_t waypoint_id,human_id;
 } ActionWheelContext;
 
-static bool read_action_wheel(ActionWheelContext *context) {
+static bool read_action_wheel(ActionWheelContext *context,bool allow_shared) {
     uintptr_t gui=0,table=0,fn=0;
     uint32_t owner=0;
     ActionWheelContext c={0};
@@ -644,7 +648,8 @@ static bool read_action_wheel(ActionWheelContext *context) {
         !read_at(c.client+pool+c.waypoint_id*8,&c.waypoint,8)||!c.waypoint||
         !read_at(c.waypoint,&table,8)||!table||!read_at(table+8,&fn,8)||fn!=type||
         !read_at(c.waypoint+owner_offset,&owner,4)||owner>=limit||
-        !read_at(c.client+pool+owner*8,&c.human,8)||!friendly_human(c.human,c.client,&c.human_id))
+        !read_at(c.client+pool+owner*8,&c.human,8)||
+        !owned_human(c.human,c.client,&c.human_id,allow_shared)||c.human_id!=owner)
         return false;
     *context=c;
     return true;
@@ -655,7 +660,11 @@ static void dispatch_xml_free_wheel(unsigned binding){
     NativeWheelCommand command=native_wheel_command(&xml_free_events,binding);
     ActionWheelContext context;
     uintptr_t gui=0;
-    if(!command.event||!read_action_wheel(&context)||
+    // NPC Control retains the original owner bits when granting local control.
+    // Run and go-codes use native shared ownership; destructive plan edits and
+    // other actions retain their original exclusive-owner checks.
+    bool allow_shared=binding=='G'||waypoint_order_code(binding)!=0;
+    if(!command.event||!read_action_wheel(&context,allow_shared)||
        !read_at(global_gui,&gui,sizeof gui)||!gui)return;
     // Keep the tested order/go-code toggle behavior, including retained go-codes.
     if(!try_toggle_order_113(binding)){
@@ -683,7 +692,7 @@ static bool switch_action_wheel(uintptr_t wheel) {
 static bool refresh_action_wheel(ActionWheelContext *context) {
     // Switching pages can rebuild the GUI tree. Keep the original order target.
     ActionWheelContext next;
-    if(!read_action_wheel(&next)||next.client!=context->client||
+    if(!read_action_wheel(&next,false)||next.client!=context->client||
         next.waypoint_id!=context->waypoint_id||next.waypoint!=context->waypoint||
         next.human!=context->human||next.human_id!=context->human_id)return false;
     *context=next;
@@ -692,7 +701,7 @@ static bool refresh_action_wheel(ActionWheelContext *context) {
 
 static void dispatch_grenade(unsigned binding) {
     ActionWheelContext context;
-    if(!read_action_wheel(&context)) {
+    if(!read_action_wheel(&context,false)) {
         api->Log("Grenade hotkey: no valid friendly trooper context; no order placed.");return;
     }
     GrenadeChoice best={.human=context.human,.slot=27,.desired=binding==BIND_FRAG?2:1};
