@@ -212,7 +212,9 @@ static void dispatch_grenade(unsigned binding);
 static void dispatch_door(unsigned binding);
 static void dispatch_suppression(void);
 static uintptr_t waypoint_event_fn;
+#ifdef R5K_QOL_DIAGNOSTICS
 static unsigned toggle_trace_count;
+#endif
 static uintptr_t actionwp_get_type;
 static void (*play_gui_click)(void);
 static bool clear_button_available(unsigned binding){
@@ -432,7 +434,7 @@ static bool clear_every_plan(uintptr_t client,uintptr_t map) {
     protected_plan_client=client;protected_plan_map=map;
     bool changed=false;
     for(unsigned i=0;i<count;++i)changed|=clear_hovered_plan(ids[i],client);
-    api->Log("Alt+C: cleared live orders for %u friendly troops; saved plan preserved (%d bytes).",count,saved_size);
+    QOL_TRACE("Alt+C: cleared live orders for %u friendly troops; saved plan preserved (%d bytes).",count,saved_size);
     return changed;
 }
 static int preserve_plan_save(DK2ML_Regs *regs,void *user) {
@@ -576,12 +578,16 @@ static bool try_toggle_order(unsigned binding) {
         !read_at(wp+0x220,&owner,4)||owner>100000||
         !read_at(client+0x2e8+owner*8,&human,8)||!friendly_human(human,client,&checked_id)||
         !read_at(wp+0x1f0,&action,4)||!read_at(wp+0x228,&gocode,4)) {
+#ifdef R5K_QOL_DIAGNOSTICS
         if(toggle_trace_count++<24)QOL_TRACE("Cursor toggle: key=%c context rejected; waypoint=%u owner=%u type=%llx.",binding,id,owner,(unsigned long long)(type_fn?type_fn-image:0));
+#endif
         return false;
     }
     unsigned replacement=toggle_wheel_event(binding,event,requested,action,gocode);
     bool preserve_code=event==73&&gocode&&action==requested;
+#ifdef R5K_QOL_DIAGNOSTICS
     if(toggle_trace_count++<24)QOL_TRACE("Cursor toggle: key=%c waypoint=%u action=%u code=%u event=%u replacement=%u.",binding,id,action,gocode,event,replacement);
+#endif
     if(replacement==event&&!preserve_code)return false;
     // Native clear-code/delete-action need no item parameter. Changing an action
     // to IGNORE with a retained code uses iParam1=iParam2=0.
@@ -857,19 +863,19 @@ static bool toggle_autoexecution(unsigned code) {
     ((execute_go_code_fn)(image + 0x188740))((void *)client, (int)code);
     own_autoexec=saved_own;
     *shift_state = saved_shift;
-    log_text(3, "Cursor Hotkeys: native go-code autoexecution toggled.");
+    QOL_TRACE("Cursor Hotkeys: native go-code autoexecution toggled.");
     return true;
 }
 
 static void defaults_loaded(const DK2ML_Event *event,void *user) {
     (void)event;(void)user;defaults_reset(&auto_defaults);door_request.pending=false;
     protected_plan_client=protected_plan_map=0;atomic_store(&clear_all_requested,false);
-    api->Log("Cursor Hotkeys: mission load; autoexecution defaults pending.");
+    QOL_TRACE("Cursor Hotkeys: mission load; autoexecution defaults pending.");
 }
 static void saved_plan_loaded(DK2ML_Regs *regs,void *user) {
     (void)regs;(void)user;defaults_reset(&auto_defaults);door_request.pending=false;
     protected_plan_client=protected_plan_map=0;atomic_store(&clear_all_requested,false);
-    api->Log("Cursor Hotkeys: saved plan loaded; autoexecution defaults pending.");
+    QOL_TRACE("Cursor Hotkeys: saved plan loaded; autoexecution defaults pending.");
 }
 static int observe_go_code(DK2ML_Regs *regs,void *user) {
     (void)user;unsigned char shift=0;
@@ -953,7 +959,7 @@ static void input_post(DK2ML_Regs *regs, void *user) {
         // Recheck on the next normal input update rather than counting a call as success.
         if(!missing) {
             defaults_observe_for(&auto_defaults,flags,target);
-            if(auto_defaults.initialized)api->Log("Cursor Hotkeys: mission autoexecution defaults verified (mask=%x, manual=%x).",flags,auto_defaults.manual);
+            if(auto_defaults.initialized)QOL_TRACE("Cursor Hotkeys: mission autoexecution defaults verified (mask=%x, manual=%x).",flags,auto_defaults.manual);
         }
     }
     for (unsigned code = 1; code <= 4; ++code)
@@ -1212,7 +1218,7 @@ static void on_present(void *runtime) {
             return;
         }
         if (pending == 2 && !s.wheel_open) {
-            log_text(3, "DK2 Hotkeys v4: wheel closed after action dispatch.");
+            QOL_TRACE("Cursor Hotkeys: wheel closed after action dispatch.");
             pending = 0;
             return;
         }
@@ -1245,9 +1251,7 @@ static void on_present(void *runtime) {
     request_window = window;
     pending = 1;
     deadline = now + 750;
-    char message[] = "DK2 Hotkeys v4: X at cursor; waiting for wheel.";
-    message[16] = key==BIND_SUPPRESSION?'S':key==BIND_FRAG?'F':(key==BIND_DOOR||key==BIND_DOOR_ONLY)?'O':(char)key;
-    log_text(3, message);
+    QOL_TRACE("Cursor Hotkeys: %c at cursor; waiting for wheel.",key==BIND_SUPPRESSION?'S':key==BIND_FRAG?'F':(key==BIND_DOOR||key==BIND_DOOR_ONLY)?'O':(char)key);
 }
 
 

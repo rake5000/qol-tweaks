@@ -138,7 +138,9 @@ static void dispatch_door(unsigned binding) {
 #endif
  door_request.pending=false;
  if(binding==BIND_DOOR) {
+#ifdef R5K_QOL_DIAGNOSTICS
   ++door_diag_attempt;door_diag_clear_seen=0;
+#endif
   O_DIAG("01 begin attempt=%u game=%u",door_diag_attempt,api->GetGameVersion());
   ActionWheelContext context;
   if(!read_action_wheel(&context)){O_DIAG("END attempt=%u rejected: initial action wheel",door_diag_attempt);return;}
@@ -149,7 +151,7 @@ static void dispatch_door(unsigned binding) {
   O_DIAG("02 anchor valid=%d",anchor_ok);
   if(!anchor_ok|| (body&&!door_wheel_at_body(client,human))) {
    O_DIAG("END attempt=%u rejected: cursor context or body menu",door_diag_attempt);
-   api->GuiShow((void*)wheel,0);api->Log("Door 1.3.6: invalid cursor body/path context; existing orders preserved.");return;
+   api->GuiShow((void*)wheel,0);api->Log("Door hotkey: invalid cursor body/path context; existing orders preserved.");return;
   }
   QOL_TRACE("Door 1.3.6: availability from %s at %.3f,%.3f for trooper %u.",body?"body":"native path point",door_anchor[0],door_anchor[2],context.human_id);
  }
@@ -403,7 +405,7 @@ static bool append_door_pair(uintptr_t human,uintptr_t wp,int index,const float 
  }else {
   uint32_t code=0;memcpy(&code,breacher.look+56,4);
   typedef void(*code_fn)(void*,int);((code_fn)door_gocode_fn)((void*)wp,(int)code);
-  api->Log("Door pair: no usable nearest buddy within 1.5 m; retaining solo sequence.");
+  QOL_TRACE("Door pair: no usable nearest buddy within 1.5 m; retaining solo sequence.");
  }
  publish_door_plan(human,&breacher);
  free_door_plan(&buddy);free_door_plan(&breacher);

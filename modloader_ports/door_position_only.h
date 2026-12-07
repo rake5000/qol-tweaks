@@ -154,14 +154,14 @@ static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,u
   position_discard();
  }
  api->GuiShow((void*)wheel,0);pending=0;
- if(!found){O_DIAG("END attempt=%u rejected: all candidates",door_diag_attempt);position_discard();api->Log("Door 1.4.2: no reachable opening-valid destination; existing orders preserved.");return;}
+ if(!found){O_DIAG("END attempt=%u rejected: all candidates",door_diag_attempt);position_discard();api->Log("Door hotkey: no reachable opening-valid destination; existing orders preserved.");return;}
  O_DIAG("06 accepted: owner=%u door=%u points=%d",id,door_id,position_request.count);
  // Buddy selection uses current body distance, never a distant future waypoint.
  uint32_t buddy_id=nearest_door_buddy(human,client);uintptr_t buddy=0;uint32_t verified=0;
  if(buddy_id&&buddy_id<door_entity_limit&&read_at(client+0x2e8+buddy_id*8,&buddy,8)&&friendly_human(buddy,client,&verified)&&verified==buddy_id) {
   float opening[3];memcpy(opening,position_request.look+84+60,12);
   if(!position_build_buddy(buddy,buddy_id,&chosen,opening)||!position_append_buddy(buddy,&chosen)) {
-   position_free(&position_buddy);api->Log("Door 1.4.2: full buddy route unavailable; buddy's existing plan preserved.");
+   position_free(&position_buddy);api->Log("Door hotkey: full buddy route unavailable; buddy's existing plan preserved.");
   }
  }
  // No orders are removed until the complete replacement has passed validation.
@@ -173,7 +173,11 @@ static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,u
  QOL_TRACE("Door 1.4.2: clear requested; waiting for old plan removal.");
 }
 static void position_log_clear_once(unsigned bit,const char *reason,uint32_t id,int count) {
+#ifdef R5K_QOL_DIAGNOSTICS
  if(!(door_diag_clear_seen&bit)){door_diag_clear_seen|=bit;O_DIAG("07 waiting: %s owner=%u count=%d",reason,id,count);}
+#else
+ (void)bit;(void)reason;(void)id;(void)count;
+#endif
 }
 static bool position_is_cleared(uintptr_t client,uintptr_t human,uint32_t id) {
  int count=0;if(!read_at(human+0xd90+56,&count,4)||count<0||count>1){position_log_clear_once(1,"path count",id,count);return false;}
@@ -266,7 +270,7 @@ static void position_only_post(void) {
  if(!enabled||!game_foreground(&window)||window!=hooked_window||!get_state(&s)||!s.playing||s.other_panel||
     !read_at(door_client_slot,&client,8)||client!=position_request.client||!read_at(client+0x28,&map,8)||map!=position_request.map||
     GetTickCount64()-position_request.started>2000||!read_at(client+0x2e8+position_request.owner*8,&human,8)||
-    !friendly_human(human,client,&id)||id!=position_request.owner){O_DIAG("END attempt=%u cancelled/timed out: elapsed=%llu clear_flags=%u",door_diag_attempt,(unsigned long long)(GetTickCount64()-position_request.started),door_diag_clear_seen);api->Log("Door 1.4.2: cancelled/timed out; no new plan submitted.");position_discard();return;}
+    !friendly_human(human,client,&id)||id!=position_request.owner){O_DIAG("END attempt=%u cancelled/timed out: elapsed=%llu clear_flags=%u",door_diag_attempt,(unsigned long long)(GetTickCount64()-position_request.started),door_diag_clear_seen);api->Log("Door hotkey: cancelled/timed out; no new plan submitted.");position_discard();return;}
  if(GetTickCount64()-position_request.started<100||!position_is_cleared(client,human,id))return;
  uintptr_t buddy=0;uint32_t buddy_id=0;
  if(position_buddy.active) {
@@ -276,10 +280,10 @@ static void position_only_post(void) {
  }
  // Verify both local commits before serializing paired D markers.
  if(buddy&&!position_commit_plan(buddy,&position_buddy)) {
-  api->Log("Door 1.4.2: buddy local path commit failed; solo opening retained.");position_free(&position_buddy);buddy=0;
+  api->Log("Door hotkey: buddy local path commit failed; solo opening retained.");position_free(&position_buddy);buddy=0;
  }
  position_prepare_sync();
- if(!position_commit_local(human)){O_DIAG("END attempt=%u rejected: local commit",door_diag_attempt);api->Log("Door 1.4.2: local path commit failed; no notification sent.");position_discard();return;}
+ if(!position_commit_local(human)){O_DIAG("END attempt=%u rejected: local commit",door_diag_attempt);api->Log("Door hotkey: local path commit failed; no notification sent.");position_discard();return;}
  typedef void(*notify_fn)(void*,void*,int,int,int,void*,bool);
  unsigned char ordered[4*84];position_order_breacher_actions(ordered);
  float sync_target[3];memcpy(sync_target,position_request.look+168+8,12);
@@ -324,7 +328,7 @@ static bool init_position_only(void) {
   };
   for(unsigned i=0;i<sizeof fields/sizeof fields[0];++i)
    if(api->GetFieldOffset(fields[i].type,fields[i].field)!=fields[i].offset){
-    api->Log("O-DIAG layout guard rejected %s::%s",fields[i].type,fields[i].field);return false;
+    api->Log("Automated door opening: layout guard rejected %s::%s",fields[i].type,fields[i].field);return false;
    }
   int64_t action=0;
   if(api->GetTypeSize("Waypoints")!=88||api->GetTypeSize("List<Vector2>")!=24||

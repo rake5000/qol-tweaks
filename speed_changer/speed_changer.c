@@ -293,9 +293,11 @@ static void on_present(void *runtime) {
             speed_selected_factor = percent / 100.0f;
             speed_changed_at = GetTickCount64();
             speed_was_changed = true;
+#if !defined(R5K_QOL_NATIVE) || defined(R5K_QOL_DIAGNOSTICS)
             char message[100];
             snprintf(message, sizeof(message), "DK2 Speed: simulation speed %d%%.", percent);
             log_text(3, message);
+#endif
         }
         held[i] = down;
     }
