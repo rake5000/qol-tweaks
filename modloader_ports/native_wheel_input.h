@@ -6,7 +6,7 @@
 
 // Same events and iParam1 values as the former Cursor Hotkeys v4 XML.
 typedef struct {
-    unsigned clicked,always_wait,code_checked,path_delete,waypoint_delete;
+    unsigned clicked,always_wait,code_checked,path_delete,waypoint_delete,crouch_action;
 } NativeWheelEvents;
 typedef struct { unsigned event; int32_t param; } NativeWheelCommand;
 typedef struct {
@@ -18,6 +18,7 @@ _Static_assert(sizeof(NativeWheelParams)==24,"native GUI event layout");
 static inline NativeWheelCommand native_wheel_command(const NativeWheelEvents *events,unsigned key){
     switch(key){
     case 'G':return (NativeWheelCommand){events->clicked,8};
+    case BIND_CROUCH:return (NativeWheelCommand){events->crouch_action?events->clicked:0,(int32_t)events->crouch_action};
     case 'R':return (NativeWheelCommand){events->clicked,1};
     case 'T':return (NativeWheelCommand){events->always_wait,0};
     case 'V':return (NativeWheelCommand){events->code_checked,5};

@@ -2,6 +2,10 @@
 
 Windows x64 native module for Door Kickers 2 114-A and 114-B (silent update), with Modloader 2.0.2 (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game speed controls and shared settings.
 
+## Version 0.3.9-dev
+
+Adds configurable Shift+G (Crouch / Stand) directly below Sprint in Orders & Shortcuts on 1.14. Reuses the existing XML-free native action and toggle dispatcher, resolving the crouch action enum from the matching PDB. Existing custom bindings take priority over the new default. If the enum is unavailable, only the crouch shortcut is disabled. Local build and in-game acceptance are pending.
+
 ## Version 0.3.8
 
 Fixed QOL hotkey compatibility with Gameplay Tweaks NPC Control. Run, Wait for Clear and go-code hotkeys accept a valid local ownership bit on controlled NPCs even when other ownership bits are retained. The exclusive ownership checks for other shortcuts, including plan deletion, are unchanged. Existing native wheel callers retain the original strict reader.

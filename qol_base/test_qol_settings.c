@@ -71,6 +71,14 @@ int main(void){
  simulated_hash_key=VK_OEM_2;
  assert(qol_ui_prepare(&loader)==0);
  assert(qol_resolve_key(VK_OEM_2,0)==QOL_AUTO_ALL);
+ assert(bindings[0].action=='G'&&bindings[1].action==BIND_CROUCH&&bindings[1].section==0);
+ assert(qol_resolve_key('G',QOL_SHIFT)==BIND_CROUCH&&qol_resolve_key('G',0)=='G');
+ // A previously saved Shift+G belongs to its original action, not the new default.
+ assert(WritePrivateProfileStringW(L"Bindings",L"Action82",L"327",binding_path));
+ assert(qol_ui_prepare(&loader)==0);
+ assert(qol_resolve_key('G',QOL_SHIFT)=='R'&&bindings[1].key==0&&bindings[0].key=='G');
+ assert(WritePrivateProfileStringW(L"Bindings",L"Action82",NULL,binding_path));
+ assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('G',QOL_SHIFT)==BIND_CROUCH);
  const Vec2 test_size={12,34};
  assert(draw_button("ABI fixture",&test_size)&&plain_calls==1&&ex_calls==0);
  use_plain_button=false;
@@ -108,16 +116,16 @@ int main(void){
  for(size_t i=0;i<COUNT(bindings);i++)assert(bindings[i].key==bindings[i].default_key&&bindings[i].mods==bindings[i].default_mods);
  assert(GetPrivateProfileIntW(L"Bindings",L"Action71",0,binding_path)=='G');
  bindings[0].key='K';binding_changed(NULL,0);
- bindings[18].key='M';binding_changed(NULL,(void*)(uintptr_t)18);
+ bindings[19].key='M';binding_changed(NULL,(void*)(uintptr_t)19);
  int before=callbacks;reset_settings(0);
- assert(bindings[0].key=='G'&&bindings[18].key=='M'&&reset_speed_calls==1&&callbacks==before+1);
+ assert(bindings[0].key=='G'&&bindings[19].key=='M'&&reset_speed_calls==1&&callbacks==before+1);
  bindings[0].key='K';binding_changed(NULL,0);
- bindings[18].key='G';binding_changed(NULL,(void*)(uintptr_t)18);
+ bindings[19].key='G';binding_changed(NULL,(void*)(uintptr_t)19);
  reset_settings(0);
- assert(conflict_notice&&bindings[0].key=='K'&&bindings[18].key=='G');
+ assert(conflict_notice&&bindings[0].key=='K'&&bindings[19].key=='G');
 
  // The 1.13 port exposes all five sections and retains saved key preferences.
- bindings[18].key='M';binding_changed(NULL,(void*)(uintptr_t)18);
+ bindings[19].key='M';binding_changed(NULL,(void*)(uintptr_t)19);
  loader.GetGameVersion=mock_version_113;
  assert(qol_ui_prepare(&loader)==0);
  option_count=0;registered=0;headers=0;memset(section_seen,0,sizeof section_seen);
@@ -125,9 +133,9 @@ int main(void){
  assert(qol_ui_register()==0);
  assert(headers==5&&registered==5+(int)option_count+2*(int)COUNT(bindings)+1&&section_seen[0]==1&&section_seen[1]==1&&section_seen[2]==1&&section_seen[3]==1&&section_seen[4]==1);
  reset_settings(0);
- assert(bindings[0].key=='G'&&bindings[18].key=='M');
+ assert(bindings[0].key=='G'&&bindings[19].key=='M');
  puts("PASS: 1.13 exposes all sections and retains saved bindings.");
  assert(DeleteFileW(binding_path));assert(RemoveDirectoryW(unique));
- puts("PASS: all 24 bindings, exact modifiers, cross-section conflict rejection, rebind persistence, capture/cancel/unbind, five groups and fixed reset defaults with callbacks after value restoration.");
+ puts("PASS: all 25 bindings, exact modifiers, cross-section conflict rejection, rebind persistence, capture/cancel/unbind, five groups and fixed reset defaults with callbacks after value restoration.");
  return 0;
 }
