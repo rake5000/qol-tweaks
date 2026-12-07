@@ -2,6 +2,10 @@
 
 Windows x64 native module for Door Kickers 2 114-A and 114-B (silent update), with Modloader 2.0.2 (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game speed controls and shared settings.
 
+## Version 0.3.12-dev
+
+Adds configurable Shift+G (Crouch / Stand) under Orders & Shortcuts and retains the 0.3.11 door-wheel fixes. Existing custom bindings take priority over the new default. If the matching game symbols cannot resolve the crouch action, only that shortcut is disabled.
+
 ## Version 0.3.11
 
 Fixed compatibility with era's UI Enhancements: the normal door-opening shortcut (Shift+O) and automated door-opening shortcut (O) preserve the vanilla target lookup and recover the target from the verified current native potential waypoint when the modified wheel lacks its indirect target. Existing door, ownership and normal Open availability checks remain intact. The NPC hotkey fix from 0.3.8 is retained.

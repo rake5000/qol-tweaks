@@ -6,10 +6,11 @@
 #include <wchar.h>
 #include "qol_ui.h"
 #include "binding_model.h"
+#include "../native/bindings.h"
 #define COUNT(a) (sizeof(a)/sizeof((a)[0]))
 #define B(label,section,action,key,mods) {label,section,action,key,mods,key,mods,key,mods}
 static QolBinding bindings[]={
- B("Sprint",0,'G','G',0),B("Reload",0,'R','R',0),B("Keep moving / Stop to engage",0,'T','T',0),
+ B("Sprint",0,'G','G',0),B("Crouch / Stand",0,BIND_CROUCH,'G',QOL_SHIFT),B("Reload",0,'R','R',0),B("Keep moving / Stop to engage",0,'T','T',0),
  B("Wait for clear",0,'V','V',0),B("Flash / 9-bang",0,'F','F',0),B("Frag grenade",0,256,'F',QOL_CTRL),
  B("Suppressive fire",0,259,'S',QOL_CTRL),B("Clear plan / remaining path",0,'C','C',0),
  B("Delete waypoint",0,'J','C',QOL_SHIFT),B("Clear all trooper plans",0,QOL_CLEAR_ALL,'C',QOL_ALT),
@@ -83,8 +84,12 @@ int qol_capture_key(unsigned message,unsigned key){
 }
 int qol_speed_key_down(int index){
  if(capture>=0||index<0||index>2)return 0;
- QolBinding *b=&bindings[20+index];
- return b->key&&(GetAsyncKeyState(b->key)&0x8000)&&qol_current_modifiers()==(unsigned)b->mods;
+ for(size_t i=0;i<COUNT(bindings);i++){
+  QolBinding *b=&bindings[i];
+  if(b->action==QOL_SPEED_UP+index)
+   return b->key&&(GetAsyncKeyState(b->key)&0x8000)&&qol_current_modifiers()==(unsigned)b->mods;
+ }
+ return 0;
 }
 
 DK2ML_Status qol_collect_option(const DK2ML_Option *option){
@@ -154,13 +159,18 @@ int qol_ui_prepare(const DK2ML_API *loader){
  }
  // Validate the saved table. A newly introduced default must not replace a
  // player's existing custom binding if they already use that combination.
- bool all_saved=false;
+ bool all_saved=false,crouch_saved=false;
+ size_t crouch_index=0;
  for(size_t i=0;i<COUNT(bindings);i++){
   wchar_t key[24];swprintf(key,24,L"Action%d",bindings[i].action);
   int packed=GetPrivateProfileIntW(L"Bindings",key,-1,binding_path);
   if(&bindings[i]==all)all_saved=packed!=-1;
+  if(bindings[i].action==BIND_CROUCH){crouch_index=i;crouch_saved=packed!=-1;}
   if(packed==-1)packed=bindings[i].default_key|(bindings[i].default_mods<<8);
   bindings[i].key=packed&255;bindings[i].mods=(packed>>8)&7;
+ }
+ if(!crouch_saved&&qol_conflicts(bindings,COUNT(bindings),crouch_index)){
+  bindings[crouch_index].key=0;bindings[crouch_index].mods=0;
  }
  if(!all_saved&&qol_conflicts(bindings,COUNT(bindings),COUNT(bindings)-1)){
   all->key=0;

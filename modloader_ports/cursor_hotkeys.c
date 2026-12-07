@@ -81,6 +81,7 @@ typedef struct {
 } state;
 #ifdef R5K_QOL_UI
 static bool basic_113,hotkeys_114;
+static NativeWheelEvents xml_free_events;
 static uintptr_t auto_toggle_current;
 static bool position_only_available=true;
 static uintptr_t global_gui,global_manager;
@@ -191,6 +192,7 @@ static bool game_foreground(HWND *window) {
 static unsigned binding_for(unsigned key) {
 #ifdef R5K_QOL_UI
     unsigned binding=qol_resolve_key(key,qol_current_modifiers());
+    if(binding==BIND_CROUCH&&(!hotkeys_114||!xml_free_events.crouch_action))return 0;
     return binding>=QOL_SPEED_UP?0:binding;
 #else
     bool control = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
@@ -461,7 +463,6 @@ static int preserve_plan_save(DK2ML_Regs *regs,void *user) {
 static bool (*waypoint_event_113)(void*,unsigned,const void*);
 static void (*change_waypoint_action_113)(void*,unsigned,unsigned,uint32_t);
 static unsigned go_code_unchecked_113,delete_waypoint_113;
-static NativeWheelEvents xml_free_events;
 static bool resolve_xml_free_wheel(void){
     if(!api->GuiShow||!api->GuiIsShown||
        api->GetFieldOffset("GUI::sEventParams","owner")!=0||
@@ -479,7 +480,15 @@ static bool resolve_xml_free_wheel(void){
         for(unsigned j=0;j<i;++j)if(values[j]==values[i])return false;
     }
     if(values[0]!=81||values[4]!=delete_waypoint_113)return false;
-    xml_free_events=(NativeWheelEvents){values[0],values[1],values[2],values[3],values[4]};
+    // Crouch is optional: resolve its actual action enum from the matching PDB.
+    // Never infer its numeric value from the order of the vanilla XML.
+    int64_t crouch=0;
+    if(api->GetEnumValue("eActionType","ACTION_CROUCH_TOGGLE",&crouch)!=DK2ML_OK||
+       crouch<=0||crouch>INT32_MAX||crouch==1||crouch==8||crouch==11){
+        crouch=0;
+        api->Log("Cursor Hotkeys: crouch hotkey unavailable; ACTION_CROUCH_TOGGLE not resolved.");
+    }
+    xml_free_events=(NativeWheelEvents){values[0],values[1],values[2],values[3],values[4],(unsigned)crouch};
     return true;
 }
 
@@ -523,7 +532,8 @@ static bool resolve_action_toggle_113(void) {
 }
 
 static bool try_toggle_order_113(unsigned binding) {
-    unsigned requested_code=waypoint_order_code(binding),requested_action=waypoint_order_action(binding);
+    unsigned requested_code=waypoint_order_code(binding);
+    unsigned requested_action=binding==BIND_CROUCH?xml_free_events.crouch_action:waypoint_order_action(binding);
     if(!go_code_unchecked_113||(!requested_code&&(!requested_action||!delete_waypoint_113)))return false;
     uintptr_t gui=0,wheel=0,client=0,waypoint=0,vtable=0,type=0,owner=0;
     uint32_t id=0,go_code=0,owner_id=0;
@@ -628,7 +638,7 @@ typedef struct {
     uint32_t waypoint_id,human_id;
 } ActionWheelContext;
 
-static bool read_action_wheel_owned(ActionWheelContext *context,bool allow_shared) {
+static bool read_action_wheel_owned(ActionWheelContext *context,bool allow_shared,bool require_matching_owner) {
     uintptr_t gui=0,table=0,fn=0;
     uint32_t owner=0;
     ActionWheelContext c={0};
@@ -650,14 +660,14 @@ static bool read_action_wheel_owned(ActionWheelContext *context,bool allow_share
         !read_at(c.waypoint+owner_offset,&owner,4)||owner>=limit||
         !read_at(c.client+pool+owner*8,&c.human,8)||
         !owned_human(c.human,c.client,&c.human_id,allow_shared)||
-        (allow_shared&&c.human_id!=owner))
+        (require_matching_owner&&c.human_id!=owner))
         return false;
     *context=c;
     return true;
 }
 
 static bool read_action_wheel(ActionWheelContext *context) {
-    return read_action_wheel_owned(context,false);
+    return read_action_wheel_owned(context,false,false);
 }
 
 #ifdef R5K_QOL_UI
@@ -669,7 +679,7 @@ static void dispatch_xml_free_wheel(unsigned binding){
     // Run and go-codes use native shared ownership; destructive plan edits and
     // other actions retain their original exclusive-owner checks.
     bool allow_shared=binding=='G'||waypoint_order_code(binding)!=0;
-    if(!command.event||!read_action_wheel_owned(&context,allow_shared)||
+    if(!command.event||!read_action_wheel_owned(&context,allow_shared,allow_shared||binding==BIND_CROUCH)||
        !read_at(global_gui,&gui,sizeof gui)||!gui)return;
     // Keep the tested order/go-code toggle behavior, including retained go-codes.
     if(!try_toggle_order_113(binding)){
@@ -771,7 +781,7 @@ static void button_input_post(DK2ML_Regs *regs,void *user) {
     if(binding==BIND_FLASH||binding==BIND_FRAG)dispatch_grenade(binding);
     else if(binding==BIND_SUPPRESSION)dispatch_suppression();
 #ifdef R5K_QOL_UI
-    else if(hotkeys_114&&native_wheel_command(&xml_free_events,binding).event)
+    else if(hotkeys_114&&(binding==BIND_CROUCH||native_wheel_command(&xml_free_events,binding).event))
         dispatch_xml_free_wheel(binding);
 #endif
     else dispatch_door(binding);

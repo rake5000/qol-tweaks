@@ -49,7 +49,7 @@ int main(void){
     waypoint_event_113=mock_event;change_waypoint_action_113=mock_change;
     go_code_unchecked_113=86;delete_waypoint_113=82;
     // Fixture enum values; production resolves each named event from the exact PDB.
-    xml_free_events=(NativeWheelEvents){81,89,85,83,82};
+    xml_free_events=(NativeWheelEvents){81,89,85,83,82,9};
     ptr(gui,8,wheel);ptr(gui,0xf8,base_panel);ptr(manager,120,captures);
     ptr(client,744+8,waypoint);ptr(client,744+16,human);
     ptr(waypoint,0,vtable);ptr(vtable,8,(void*)1);number(waypoint,544,2);
@@ -74,6 +74,19 @@ int main(void){
             reset();dispatch_xml_free_wheel(keys[i]);
             assert(events==1&&event_seen==expected[i]&&param_seen==params[i]&&hides==1);
         }
+        // Fixture value 9 is illustrative; production uses the named PDB enum.
+        reset();dispatch_xml_free_wheel(BIND_CROUCH);
+        assert(events==1&&event_seen==81&&param_seen==xml_free_events.crouch_action&&hides==1);
+        reset();number(waypoint,496,xml_free_events.crouch_action);dispatch_xml_free_wheel(BIND_CROUCH);
+        assert(events==1&&event_seen==82&&hides==1);
+        reset();number(waypoint,496,xml_free_events.crouch_action);number(waypoint,552,2);dispatch_xml_free_wheel(BIND_CROUCH);
+        assert(!events&&changes==1&&hides==1);
+        reset();number(human,0x32c,8);dispatch_xml_free_wheel(BIND_CROUCH);
+        assert(!events&&!changes&&!hides);
+        reset();number(human,0x10,3);dispatch_xml_free_wheel(BIND_CROUCH);
+        assert(!events&&!changes&&!hides);
+        reset();xml_free_events.crouch_action=0;dispatch_xml_free_wheel(BIND_CROUCH);
+        assert(!events&&!changes&&!hides);xml_free_events.crouch_action=9;
         reset();number(waypoint,552,1);dispatch_xml_free_wheel('1');
         assert(events==1&&event_seen==86&&!param_seen&&hides==1);
         reset();number(waypoint,496,8);dispatch_xml_free_wheel('G');
@@ -150,7 +163,7 @@ int main(void){
         ActionWheelContext legacy_context={0};
         assert(read_action_wheel(&legacy_context));
         assert(legacy_context.human==(uintptr_t)human&&legacy_context.human_id==3);
-        assert(!read_action_wheel_owned(&legacy_context,true));
+        assert(!read_action_wheel_owned(&legacy_context,true,true));
         reset();human[0x333]=0;assert(!read_action_wheel(&legacy_context));
         reset();number(human,0x32c,8);assert(!read_action_wheel(&legacy_context));
         reset();human[0x333]=0;dispatch_xml_free_wheel('C');assert(!events&&!hides);
