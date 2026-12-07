@@ -75,43 +75,6 @@ static bool find_open_button(void *node,unsigned depth,unsigned *visited,unsigne
  for(int i=0;i<n;++i)if(find_open_button(children[i],depth+1,visited,params,button))return true;
  return false;
 }
-// Temporary compatibility diagnostics. Inspect only; do not change the wheel,
-// target, or plan. All reads use the existing checked memory reader.
-static void door_compat_candidate(const char *source,uintptr_t client,uint32_t candidate) {
- uintptr_t entity=0,table=0,type=0;uint32_t actual=0;
- unsigned char opened=255,locked=255;
- bool pool_ok=candidate&&candidate<door_entity_limit&&
-  read_at(client+0x2e8+candidate*8,&entity,8)&&entity;
- bool type_ok=pool_ok&&read_at(entity,&table,8)&&table&&
-  read_at(table+8,&type,8)&&type==door_type_fn;
- if(type_ok){
-  read_at(entity+16,&actual,4);read_at(entity+496,&opened,1);read_at(entity+497,&locked,1);
- }
- api->Log("DOOR-COMPAT candidate=%s id=%u pool=%d door=%d entity_id=%u opened=%u locked=%u",
-  source,candidate,(int)pool_ok,(int)type_ok,actual,(unsigned)opened,(unsigned)locked);
-}
-static void door_compat_trace(const char *stage,unsigned binding,const ActionWheelContext *context) {
- uintptr_t data=0,potential=0,map=0;
- uint32_t indirect=0,inline_id=0,action=0,wp_target=0,potential_target=0,potential_action=0,potential_owner=0;
- bool raw_ok=read_at(context->wheel+848,&data,8);
- bool inline_ok=read_at(context->wheel+848,&inline_id,4);
- bool indirect_ok=raw_ok&&data&&read_at(data,&indirect,4);
- bool wp_ok=read_at(context->waypoint+0x1f0,&action,4)&&read_at(context->waypoint+0x1f4,&wp_target,4);
- bool potential_ok=door_potential_slot&&read_at(door_potential_slot,&potential,8)&&potential&&
-  read_at(potential+0x1f0,&potential_action,4)&&read_at(potential+0x1f4,&potential_target,4)&&
-  read_at(potential+0x220,&potential_owner,4);
- bool map_ok=read_at(context->client+0x28,&map,8)&&map;
- unsigned visited=0;unsigned char params[24]={0};void *button=NULL;
- bool open=find_open_button((void*)context->wheel,0,&visited,params,&button);
- api->Log("DOOR-COMPAT %s binding=%u owner=%u waypoint=%u raw_ok=%d raw=0x%llx inline_ok=%d inline=%u indirect_ok=%d indirect=%u map=%d",
-  stage,binding,context->human_id,context->waypoint_id,(int)raw_ok,(unsigned long long)data,(int)inline_ok,inline_id,(int)indirect_ok,indirect,(int)map_ok);
- api->Log("DOOR-COMPAT %s wp_ok=%d action=%u target=%u potential_ok=%d potential_same=%d potential_owner=%u potential_action=%u potential_target=%u open_button=%d visited=%u",
-  stage,(int)wp_ok,action,wp_target,(int)potential_ok,(int)(potential==context->waypoint),potential_owner,potential_action,potential_target,(int)open,visited);
- if(indirect_ok)door_compat_candidate("wheel-indirect",context->client,indirect);
- if(inline_ok)door_compat_candidate("wheel-inline",context->client,inline_id);
- if(wp_ok)door_compat_candidate("waypoint",context->client,wp_target);
- if(potential_ok)door_compat_candidate("potential",context->client,potential_target);
-}
 static bool door_wheel_at_body(uintptr_t client,uintptr_t human) {
  (void)client;
  uintptr_t input=0,gui=0,wheel=0,potential=0;float origin[3];uint32_t owner=0;
@@ -141,9 +104,30 @@ static bool door_cursor_anchor(uintptr_t human,uintptr_t wp,bool body,float anch
   read_at(wp+0x238,&index,4)&&index>=0&&index<=count&&
   read_at(wp+0x22c,anchor,12)&&isfinite(anchor[0])&&isfinite(anchor[2]);
 }
+// Preserve the original target lookup on vanilla wheels. On 1.14 a
+// reorganized wheel can leave its indirect target at zero while the current
+// native potential waypoint still has the correct target. Only recover from
+// that verified live waypoint; never search for an arbitrary nearby door.
+static bool read_door_target(const ActionWheelContext *context,uint32_t *id) {
+ uintptr_t target=0;
+ *id=0;
+ if(read_at(context->wheel+848,&target,8)&&target&&read_at(target,id,4)&&*id)
+  return true;
+#ifdef R5K_QOL_UI
+ if(hotkeys_114&&position_only_available&&door_potential_slot){
+  uintptr_t potential=0;uint32_t owner=0,native_target=0;
+  if(read_at(door_potential_slot,&potential,8)&&potential&&potential==context->waypoint&&
+     read_at(potential+0x220,&owner,4)&&owner==context->human_id&&
+     read_at(potential+0x1f4,&native_target,4)&&native_target){
+   *id=native_target;return true;
+  }
+ }
+#endif
+ return false;
+}
 static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,uintptr_t door,uintptr_t wheel,const float anchor[3]);
 static void dispatch_door(unsigned binding) {
- uintptr_t wheel=0,client=0,map=0,wp=0,door=0,human=0,target=0,table=0,fn=0;
+ uintptr_t wheel=0,client=0,map=0,wp=0,door=0,human=0,table=0,fn=0;
  uint32_t wp_id=0,door_id=0,id=0;unsigned char opened=1,locked=1,params[24];unsigned visited=0;void *button=NULL;
  float door_anchor[3]={0};
 #ifdef R5K_QOL_UI
@@ -158,7 +142,6 @@ static void dispatch_door(unsigned binding) {
   O_DIAG("01 begin attempt=%u game=%u",door_diag_attempt,api->GetGameVersion());
   ActionWheelContext context;
   if(!read_action_wheel(&context)){O_DIAG("END attempt=%u rejected: initial action wheel",door_diag_attempt);return;}
-  door_compat_trace("before-body-reopen",binding,&context);
   client=context.client;wheel=context.wheel;wp=context.waypoint;human=context.human;
   bool body=cursor_hits_body(client,human);
   O_DIAG("02 context owner=%u waypoint=%u body_hit=%d",context.human_id,context.waypoint_id,body);
@@ -178,8 +161,7 @@ static void dispatch_door(unsigned binding) {
  }
  wheel=context.wheel;client=context.client;wp=context.waypoint;wp_id=context.waypoint_id;
  human=context.human;id=context.human_id;
- door_compat_trace("dispatch",binding,&context);
- if(!read_at(wheel+848,&target,8)||!read_at(target,&door_id,4)||!door_id||door_id>=door_entity_limit||
+ if(!read_door_target(&context,&door_id)||!door_id||door_id>=door_entity_limit||
     !read_at(client+0x28,&map,8)||!map||!read_at(client+0x2e8+door_id*8,&door,8)||!door||
     !read_at(door,&table,8)||!read_at(table+8,&fn,8)||fn!=door_type_fn||
     !read_at(door+496,&opened,1)||opened||!read_at(door+497,&locked,1)||locked) {

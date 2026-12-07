@@ -10,7 +10,8 @@ int qol_capture_key(unsigned message,unsigned key){(void)message;(void)key;retur
 
 static unsigned char gui[0x100],manager[0x90],wheel[864],base_panel[8],modal_panel[8];
 static unsigned char client[0x105840],waypoint[600],human[1200],vtable[16];
-static uintptr_t gui_ptr,manager_ptr,client_ptr,captures[2];
+static uintptr_t gui_ptr,manager_ptr,client_ptr,captures[2],potential_ptr;
+static uint32_t wheel_target;
 static unsigned event_seen,param_seen,events,changes,hides;
 static bool replay;
 static int64_t mock_state(void){return 1;}
@@ -122,6 +123,29 @@ int main(void){
         // Preserve the pre-NPC-fix strict wheel reader contract. The native
         // door/suppression/grenade callers did not compare the pool slot to
         // the resolved human ID. The additional NPC guard must not leak there.
+        // Modified wheel regression: its indirect target is zero, but the
+        // live native potential waypoint identifies the intended door.
+        reset();
+        ActionWheelContext door_context={0};uint32_t target_id=0;
+        assert(read_action_wheel(&door_context));
+        door_potential_slot=(uintptr_t)&potential_ptr;potential_ptr=(uintptr_t)waypoint;
+        position_only_available=true;ptr(wheel,848,&wheel_target);
+        wheel_target=26;number(waypoint,0x1f4,27);
+        assert(read_door_target(&door_context,&target_id)&&target_id==26);
+        wheel_target=0;
+        assert(read_door_target(&door_context,&target_id)&&target_id==27);
+        potential_ptr=(uintptr_t)human;
+        assert(!read_door_target(&door_context,&target_id));
+        potential_ptr=(uintptr_t)waypoint;number(waypoint,0x220,3);
+        assert(!read_door_target(&door_context,&target_id));
+        number(waypoint,0x220,2);number(waypoint,0x1f4,0);
+        assert(!read_door_target(&door_context,&target_id));
+        number(waypoint,0x1f4,27);position_only_available=false;
+        assert(!read_door_target(&door_context,&target_id));
+        position_only_available=true;hotkeys_114=false;
+        assert(!read_door_target(&door_context,&target_id));
+        hotkeys_114=true;door_potential_slot=0;potential_ptr=0;
+        ptr(wheel,848,NULL);number(waypoint,0x1f4,0);
         reset();number(human,0x10,3);
         ActionWheelContext legacy_context={0};
         assert(read_action_wheel(&legacy_context));
