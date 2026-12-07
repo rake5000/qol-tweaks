@@ -2,6 +2,10 @@
 
 Windows x64 native module for Door Kickers 2 114-A and 114-B (silent update), with Modloader 2.0.2 (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game speed controls and shared settings.
 
+## Version 0.3.13-dev
+
+Lists Crouch / Stand under Movement immediately after Sprint. The default shortcut remains Shift+G.
+
 ## Version 0.3.12-dev
 
 Adds configurable Shift+G (Crouch / Stand) under Orders & Shortcuts and retains the 0.3.11 door-wheel fixes. Existing custom bindings take priority over the new default. If the matching game symbols cannot resolve the crouch action, only that shortcut is disabled.

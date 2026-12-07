@@ -265,9 +265,9 @@ void qol_draw_settings(int page,void (*heading)(const char *)){
   draw_option(&options[i].option);
  if(page==0){
   heading("Movement");
-  draw_binding(0);draw_binding(2);
+  draw_binding(0);draw_binding(1);draw_binding(2);
   heading("Weapons");
-  draw_binding(1);draw_binding(4);draw_binding(5);draw_binding(6);
+  draw_binding(4);draw_binding(5);draw_binding(6);
   heading("Plans");
   draw_binding(3);draw_binding(7);draw_binding(8);draw_binding(9);
  }else{
