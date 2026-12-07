@@ -128,3 +128,9 @@ The maintainer reported that both O and Shift+O stopped working after the NPC ho
 - Source `a64de6982c5ce950567e3f7ac37165599164b0ac`: maintainer confirmed both door shortcuts work with era's UI Enhancements enabled and disabled. This establishes acceptance of the reported compatibility issue; separate results for every edge-case checklist item were not recorded.
 - The 0.3.10-dev diagnostic confirmed the missing indirect target, not an ownership failure. Temporary diagnostic code was removed in the tested 0.3.11-dev. Retain the original strict reader contract and the scoped NPC ownership fix.
 - Stable 0.3.11 changes the manifest version, Workshop notes and documentation only. Build and deploy through the unified local updater and smoke-test the stable artifact before manual Workshop publication. No GitHub Actions.
+
+### 0.3.13-dev maintainer acceptance (2026-12-07)
+
+- The maintainer showed Modloader reporting 0.3.13-dev and confirmed everything works in-game. The development branch head was `8b65835e5db69d8ea839da286fbde50fa4b8e861`; the exact installed binary hash and individual manual subcases were not independently recorded.
+- Crouch / Stand defaults to Shift+G and is listed under Movement immediately after Sprint. Retain existing custom binding priority, isolated failure if the crouch action symbol cannot be resolved, the scoped NPC ownership behavior and the 0.3.11 door-wheel compatibility fixes.
+- Release cleanup suppresses routine success messages and diagnostic-only counters in normal builds while preserving actionable warnings, guard failures and readiness markers. No gameplay, native contracts or settings changes are intended. Build and run the existing regression suite locally; smoke-test the stable artifact and check log output before promotion to main and manual Workshop publication. No new Actions run.

@@ -9,9 +9,9 @@ This is my personal collection of quality-of-life improvements designed to remov
 
 [h1]What it does[/h1]
 [h2]Customizable hotkeys[/h2]
-[b]23 configurable hotkeys[/b] for issuing orders, editing plans and managing go-codes without constantly opening the action wheel.
+[b]25 configurable hotkeys[/b] for issuing orders, editing plans and managing go-codes without constantly opening the action wheel.
 
-[b]Quick orders:[/b] Sprint, reload, hold on contact, wait for clear, throw grenades and order suppressive fire.
+[b]Quick orders:[/b] Sprint, crouch / stand (default: Shift+G), reload, hold on contact, wait for clear, throw grenades and order suppressive fire.
 
 [b]Quick plan editing:[/b] Delete individual waypoints, clear a trooper&apos;s remaining orders or reset the entire squad&apos;s plan with a single keypress.
 
@@ -71,4 +71,4 @@ https://github.com/rake5000/qol-tweaks/
 [h1]Credits[/h1]
 Special thanks to gabrweu for creating Door Kickers 2 Modloader.
 
-[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="Fixed compatibility with era&apos;s UI Enhancements: O and Shift+O now work with its combined action wheel. Both shortcuts continue to work with the vanilla wheel." languageMod="" tags="UI,Other" ugcId="3846437095"/>
+[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="Version 0.3.13: Added a customizable Crouch / Stand hotkey (default: Shift+G), listed under Movement below Sprint. Fixed O and Shift+O compatibility with era&apos;s UI Enhancements while preserving vanilla wheel behavior. Existing custom bindings take priority over the new default. Reduced routine diagnostic logging." languageMod="" tags="UI,Other" ugcId="3846437095"/>

@@ -2,13 +2,11 @@
 
 Windows x64 native module for Door Kickers 2 114-A and 114-B (silent update), with Modloader 2.0.2 (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game speed controls and shared settings.
 
-## Version 0.3.13-dev
+## Version 0.3.13
 
-Lists Crouch / Stand under Movement immediately after Sprint. The default shortcut remains Shift+G.
+Adds a configurable Crouch / Stand hotkey (default Shift+G) under Movement immediately after Sprint and retains the 0.3.11 door-wheel compatibility fixes and the 0.3.8 NPC hotkey fixes. Existing custom bindings take priority over the new default. If the matching game symbols cannot resolve the crouch action, only that shortcut is disabled. Routine success logging and diagnostic-only bookkeeping are suppressed in normal builds; actionable warnings and startup readiness messages are retained. Detailed diagnostics remain opt-in with `R5K_QOL_DIAGNOSTICS`.
 
-## Version 0.3.12-dev
-
-Adds configurable Shift+G (Crouch / Stand) under Orders & Shortcuts and retains the 0.3.11 door-wheel fixes. Existing custom bindings take priority over the new default. If the matching game symbols cannot resolve the crouch action, only that shortcut is disabled.
+The maintainer confirmed 0.3.13-dev works in-game (source branch head `8b65835e5db69d8ea839da286fbde50fa4b8e861`; the exact deployed DLL hash was not independently verified). Release preparation changes logging, the plugin version and documentation/Workshop metadata only. Build and run the existing local regression suite, then smoke-test the stable artifact before promoting to main and publishing. No GitHub Actions.
 
 ## Version 0.3.11
 
