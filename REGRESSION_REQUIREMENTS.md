@@ -122,3 +122,9 @@ The maintainer reported that both O and Shift+O stopped working after the NPC ho
 ### 0.3.11-dev native door target fallback
 
 0.3.10-dev runtime evidence with era's UI Enhancements: wheel indirect ID was 0, current potential waypoint matched the action wheel waypoint and held target 26 with matching owner, entity 26 was a closed unlocked door, and normal Open button discovery succeeded. Both original and reopened contexts showed the same result. Preserve the vanilla indirect target lookup; if unavailable, recover only from the verified 1.14 current native potential waypoint with matching owner, using the existing validated target field. Preserve door entity/type/open/locked and normal Open availability checks and all existing dispatch behavior. No additional hooks or target searches. Remove temporary DOOR-COMPAT logs. Fixture exercises original target precedence, native fallback and rejection of missing, stale, wrong-owner and unqualified contexts for both profiles. Require O and Shift+O with era's mod on/off, no substitutions on locked/open doors, paired sequence and NPC shortcut regression check before release.
+
+### 0.3.11-dev maintainer acceptance (2026-12-07)
+
+- Source `a64de6982c5ce950567e3f7ac37165599164b0ac`: maintainer confirmed both door shortcuts work with era's UI Enhancements enabled and disabled. This establishes acceptance of the reported compatibility issue; separate results for every edge-case checklist item were not recorded.
+- The 0.3.10-dev diagnostic confirmed the missing indirect target, not an ownership failure. Temporary diagnostic code was removed in the tested 0.3.11-dev. Retain the original strict reader contract and the scoped NPC ownership fix.
+- Stable 0.3.11 changes the manifest version, Workshop notes and documentation only. Build and deploy through the unified local updater and smoke-test the stable artifact before manual Workshop publication. No GitHub Actions.

@@ -71,4 +71,4 @@ https://github.com/rake5000/qol-tweaks/
 [h1]Credits[/h1]
 Special thanks to gabrweu for creating Door Kickers 2 Modloader.
 
-[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="Fixed compatibility with Gameplay Tweaks&apos; NPC Control: Run, Wait for Clear and go-code hotkeys now work on controlled NPCs instead of leaving the action wheel open." languageMod="" tags="UI,Other" ugcId="3846437095"/>
+[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="Fixed compatibility with era&apos;s UI Enhancements: O and Shift+O now work with its combined action wheel. Both shortcuts continue to work with the vanilla wheel." languageMod="" tags="UI,Other" ugcId="3846437095"/>

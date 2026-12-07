@@ -2,7 +2,13 @@
 
 Windows x64 native module for Door Kickers 2 114-A and 114-B (silent update), with Modloader 2.0.2 (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game speed controls and shared settings.
 
-## Version 0.3.8
+## Version 0.3.11
+
+Fixed compatibility with era's UI Enhancements: the normal door-opening shortcut (Shift+O) and automated door-opening shortcut (O) preserve the vanilla target lookup and recover the target from the verified current native potential waypoint when the modified wheel lacks its indirect target. Existing door, ownership and normal Open availability checks remain intact. The NPC hotkey fix from 0.3.8 is retained.
+
+The maintainer confirmed 0.3.11-dev (source `a64de6982c5ce950567e3f7ac37165599164b0ac`) works with and without era's UI Enhancements. The stable release changes only the plugin version, release notes and documentation. Build and validate the final artifact locally, then smoke-test it before publishing.
+
+## Version 0.3.8 (previous release)
 
 Fixed QOL hotkey compatibility with Gameplay Tweaks NPC Control. Run, Wait for Clear and go-code hotkeys accept a valid local ownership bit on controlled NPCs even when other ownership bits are retained. The exclusive ownership checks for other shortcuts, including plan deletion, are unchanged. Existing native wheel callers retain the original strict reader.
 
