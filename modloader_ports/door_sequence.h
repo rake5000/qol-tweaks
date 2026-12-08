@@ -324,17 +324,13 @@ static bool prepare_door_pie(uintptr_t human,int open_index,const float open_ori
  unsigned char *look=plan->look;uint32_t type=6;
  memset(look,0,252);memcpy(look,&type,4);memcpy(look+8,look_target,12);memcpy(look+48,&owner,4);
  memcpy(look+60,old_points+index*3,12);memcpy(look+72,&index,4);int16_t wait=500;memcpy(look+80,&wait,2);
- plan->action_count=buddy?3:2;
+ plan->action_count=2;
  if(!buddy){unsigned char *initial=look+84;memcpy(initial,look,84);int first_index=open_index;memcpy(initial+60,old_points+first_index*3,12);memcpy(initial+72,&first_index,4);}
  if(buddy) {
   // Aim while approaching; gate opening at the ready position, not before it.
   unsigned char *ready=look+84;uint32_t code=4;
   memcpy(ready,look,84);memcpy(ready+56,&code,4);
   memcpy(ready+60,old_points+stage_index*3,12);memcpy(ready+72,&stage_index,4);
-  unsigned char *wait_clear=look+168;uint32_t wait_type=7,clear_code=5;int last=total-1;
-  memcpy(wait_clear,&wait_type,4);memcpy(wait_clear+48,&owner,4);
-  memcpy(wait_clear+56,&clear_code,4);memcpy(wait_clear+60,old_points+last*3,12);
-  memcpy(wait_clear+72,&last,4);memcpy(wait_clear+80,&wait,2);
  }
  int original_count=0;read_at(human+0xd90+56,&original_count,4);
  plan->first=buddy?0:(original_count<open_index?original_count:open_index);

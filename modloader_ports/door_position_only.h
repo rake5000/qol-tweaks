@@ -4,7 +4,7 @@
 static uintptr_t position_query_fn,position_resize_fn,position_bounds_fn,position_coarse_reserve_fn;
 typedef struct {
  bool active;uintptr_t client,map;uint32_t owner,door;ULONGLONG started;
- _Alignas(16) unsigned char path[184],look[5*84];void *arrays[3];int count,staging_index;
+ _Alignas(16) unsigned char path[184],look[4*84];void *arrays[3];int count,staging_index;
 } PositionPlan;
 static PositionPlan position_request,position_buddy;
 static void position_free(PositionPlan *plan) {
@@ -232,12 +232,12 @@ static bool position_commit_plan(uintptr_t human,const PositionPlan *plan) {
  memset((void*)(human+0xd84),0,12);
  return true;
 }
-// Gate at staging, reapply pie after D, then maintain it at Wait for clear.
+// Gate at staging, reapply pie after D, then maintain it at the center-check endpoint.
 static bool position_prepare_sync(void) {
  uint32_t zero=0;memcpy(position_request.look+84+56,&zero,4);memcpy(position_request.look+168+56,&zero,4);
  PositionPlan *plan=&position_buddy;int stage=plan->staging_index,last=plan->count-1;
  if(!plan->active||stage<1||last<=stage||!plan->arrays[0])return false;
- const float *points=(float*)plan->arrays[0];uint32_t d=4,wait_type=7,clear=5;int16_t wait=500;
+ const float *points=(float*)plan->arrays[0];uint32_t d=4,wait_type=7;int16_t wait=500;
  unsigned char *ready=plan->look+84;memset(ready,0,84);
  float origin[3]={points[stage*3],.11f,points[stage*3+2]};
  memcpy(ready,&wait_type,4);memcpy(ready+48,&plan->owner,4);memcpy(ready+56,&d,4);
@@ -247,8 +247,6 @@ static bool position_prepare_sync(void) {
  origin[0]=points[last*3];origin[2]=points[last*3+2];
  unsigned char *arrival=plan->look+252;memcpy(arrival,moving,84);
  memcpy(arrival+60,origin,12);memcpy(arrival+72,&last,4);
- unsigned char *wait_clear=plan->look+336;memcpy(wait_clear,ready,84);
- memcpy(wait_clear+56,&clear,4);memcpy(wait_clear+60,origin,12);memcpy(wait_clear+72,&last,4);
  // Look types keep aiming while D waits; Open itself remains ungated.
  memcpy(position_request.look+168+56,&d,4);return true;
 }
@@ -290,8 +288,8 @@ static void position_only_post(void) {
  door_sync_track(map,id,position_request.door,(float[2]){sync_target[0],sync_target[2]},position_buddy.active);
  ((notify_fn)path_notify_fn)((void*)human,(void*)(human+0xd90),0,position_request.count,4,ordered,false);
  if(buddy&&position_buddy.active) {
-  ((notify_fn)path_notify_fn)((void*)buddy,(void*)(buddy+0xd90),0,position_buddy.count,5,position_buddy.look,false);
-  QOL_TRACE("Door 1.4.2: buddy %u full staging/D, inset-apex movement and Wait-for-clear sequence submitted.",buddy_id);
+  ((notify_fn)path_notify_fn)((void*)buddy,(void*)(buddy+0xd90),0,position_buddy.count,(int)(sizeof position_buddy.look/84),position_buddy.look,false);
+  QOL_TRACE("Door 1.4.2: buddy %u full staging/D, inset-apex movement and arrival pie submitted.",buddy_id);
  }
  O_DIAG("END attempt=%u submitted: points=%d buddy=%d",door_diag_attempt,position_request.count,position_buddy.active);
  QOL_TRACE("Door 1.4.2: breacher sequence submitted; paired D at arrival pie/staging before Open when buddy available.");position_discard();

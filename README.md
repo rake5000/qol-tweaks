@@ -2,6 +2,10 @@
 
 Windows x64 native module for Door Kickers 2 114-A and 114-B (silent update), with Modloader 2.0.2 (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game speed controls and shared settings.
 
+## Version 0.3.14-dev
+
+Removes the automatically generated final Wait for clear waypoint from the O door-opening and center-check sequence, preserving staging, D synchronization, normal opening and arrival pie targeting. Manual Wait for clear, Shift+O and contact-response settings are unchanged. Local build and in-game validation pending.
+
 ## Version 0.3.13
 
 Adds a configurable Crouch / Stand hotkey (default Shift+G) under Movement immediately after Sprint and retains the 0.3.11 door-wheel compatibility fixes and the 0.3.8 NPC hotkey fixes. Existing custom bindings take priority over the new default. If the matching game symbols cannot resolve the crouch action, only that shortcut is disabled. Routine success logging and diagnostic-only bookkeeping are suppressed in normal builds; actionable warnings and startup readiness messages are retained. Detailed diagnostics remain opt-in with `R5K_QOL_DIAGNOSTICS`.

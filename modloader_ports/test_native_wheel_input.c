@@ -36,7 +36,47 @@ static void reset(void){
     number(waypoint,496,0);number(waypoint,552,0);
     event_seen=param_seen=events=changes=hides=0;
 }
+// Exercise the actual O synchronization builder: the final buddy waypoint
+// must be a persistent ungated pie, not the former Wait for clear.
+static uint32_t door_action_field(const unsigned char *actions,unsigned slot,unsigned offset){
+    uint32_t result;memcpy(&result,actions+slot*84+offset,4);return result;
+}
+static void test_door_without_wait_for_clear(void){
+    float route[]={0,0.11f,0, 1,0.11f,2, 3,0.11f,4};
+    memset(&position_request,0,sizeof position_request);
+    memset(&position_buddy,0,sizeof position_buddy);
+    number(position_request.look,84,21);
+    number(position_request.look,168,6);
+    number(position_buddy.look,0,6);
+    number(position_buddy.look,48,42);
+    const float target[]={5,0,6};memcpy(position_buddy.look+8,target,12);
+    position_buddy.active=true;position_buddy.owner=42;
+    position_buddy.staging_index=1;position_buddy.count=3;position_buddy.arrays[0]=route;
+    assert(position_prepare_sync());
+    assert(sizeof position_buddy.look/84==4);
+    const uint32_t types[]={6,7,6,6},codes[]={0,4,0,0},indices[]={0,1,1,2};
+    for(unsigned i=0;i<4;i++){
+        assert(door_action_field(position_buddy.look,i,0)==types[i]);
+        assert(door_action_field(position_buddy.look,i,56)==codes[i]);
+        assert(door_action_field(position_buddy.look,i,72)==indices[i]);
+        assert(door_action_field(position_buddy.look,i,48)==42);
+    }
+    assert(memcmp(position_buddy.look+252+8,target,12)==0);
+    assert(memcmp(position_buddy.look+252+60,route+6,12)==0);
+    unsigned char ordered[4*84];position_order_breacher_actions(ordered);
+    assert(door_action_field(ordered,1,0)==6 && door_action_field(ordered,1,56)==4);
+    assert(door_action_field(ordered,2,0)==21 && door_action_field(ordered,2,56)==0);
+    assert(door_action_field(ordered,3,0)==6 && door_action_field(ordered,3,56)==0);
+    position_buddy.active=false;
+    assert(!position_prepare_sync());
+    position_order_breacher_actions(ordered);
+    assert(door_action_field(ordered,1,56)==0 && door_action_field(ordered,2,0)==21);
+    memset(&position_request,0,sizeof position_request);
+    memset(&position_buddy,0,sizeof position_buddy);
+    puts("PASS: O retains D staging, opening and arrival pie without automatic Wait for clear; solo sequence remains ungated.");
+}
 int main(void){
+    test_door_without_wait_for_clear();
     static const DK2ML_API loader={.GetGameState=mock_state,.IsReplaying=mock_replay,
         .IsGameMenuOpen=mock_menu,.GuiShow=mock_show,.GuiIsShown=mock_shown};
     api=&loader;basic_113=hotkeys_114=true;running_state=1;
