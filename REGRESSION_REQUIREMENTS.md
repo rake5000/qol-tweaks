@@ -134,3 +134,11 @@ The maintainer reported that both O and Shift+O stopped working after the NPC ho
 - The maintainer showed Modloader reporting 0.3.13-dev and confirmed everything works in-game. The development branch head was `8b65835e5db69d8ea839da286fbde50fa4b8e861`; the exact installed binary hash and individual manual subcases were not independently recorded.
 - Crouch / Stand defaults to Shift+G and is listed under Movement immediately after Sprint. Retain existing custom binding priority, isolated failure if the crouch action symbol cannot be resolved, the scoped NPC ownership behavior and the 0.3.11 door-wheel compatibility fixes.
 - Release cleanup suppresses routine success messages and diagnostic-only counters in normal builds while preserving actionable warnings, guard failures and readiness markers. No gameplay, native contracts or settings changes are intended. Build and run the existing regression suite locally; smoke-test the stable artifact and check log output before promotion to main and manual Workshop publication. No new Actions run.
+
+
+### 0.3.15-dev maintainer acceptance (2026-12-08)
+
+- Source `b5890e4c6a1b032062b5cbf7fa1bcbdd7d5a7373`: maintainer confirmed the development candidate works in-game and explicitly requested promotion to main. This is general acceptance, not independent evidence of the binary hash or each individual regression case.
+- O must omit the final automatic Wait for clear waypoint while preserving the original staging, D synchronization, normal opening and center-check arrival pie. Keep manual Wait for clear and Shift+O unchanged. The production fixture checks the four buddy records and breacher ordering, plus the ungated solo case.
+- Pie on right-drag defaults to OFF for missing settings and both scoped/all settings resets. Preserve existing saved preferences and the opt-in feature. The settings fixture checks the new reset value and preservation during option registration.
+- Stable 0.3.15 changes only manifest version, release notes and documentation. Local compilation, regression execution, final binary hash and stable smoke test remain unverified in this chat; no Workshop publication or Actions run.
