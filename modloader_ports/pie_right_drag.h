@@ -1,7 +1,7 @@
 #ifndef R5K_PIE_RIGHT_DRAG_H
 #define R5K_PIE_RIGHT_DRAG_H
 
-static bool pie_right_drag=true,pie_patch_ready;
+static bool pie_right_drag=false,pie_patch_ready;
 static bool (*pie_modifier_down)(int);
 static _Thread_local bool pie_drag_started;
 static _Thread_local unsigned pie_previous_modifiers;
@@ -245,7 +245,7 @@ static bool configure_pie_right_drag(void) {
         api->Log("Pie on right-drag unavailable: could not hook the native modifiers.");
         return !current;
     }
-    if(settings_path[0])pie_right_drag=GetPrivateProfileIntW(L"Orders",L"PieOnRightDrag",1,settings_path)!=0;
+    if(settings_path[0])pie_right_drag=GetPrivateProfileIntW(L"Orders",L"PieOnRightDrag",0,settings_path)!=0;
     DK2ML_Option option={0};
     option.structSize=sizeof option;
     option.type=DK2ML_OPTION_BOOL;

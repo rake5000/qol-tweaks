@@ -2,6 +2,10 @@
 
 Windows x64 native module for Door Kickers 2 114-A and 114-B (silent update), with Modloader 2.0.2 (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game speed controls and shared settings.
 
+## Version 0.3.15-dev
+
+Changes Pie on right-drag by default to OFF for new configurations and settings resets. Existing saved preferences are retained. The option remains available. Local validation pending.
+
 ## Version 0.3.14-dev
 
 Removes the automatically generated final Wait for clear waypoint from the O door-opening and center-check sequence, preserving staging, D synchronization, normal opening and arrival pie targeting. Manual Wait for clear, Shift+O and contact-response settings are unchanged. Local build and in-game validation pending.
