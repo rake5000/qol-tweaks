@@ -2,6 +2,10 @@
 
 Windows x64 native module for Door Kickers 2 114-A and 114-B (silent update), with Modloader 2.0.2 (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game speed controls and shared settings.
 
+## Version 0.3.16-dev
+
+Candidate fix for the paired O retreat facing glitch ([issue #1](https://github.com/rake5000/dk2-backlog/issues/1)): the native completion-sync barrier follows the matching ungated retreat pie rather than preceding it. Preserve its opening index, original synchronization and fallback for nonmatching actions. Solo O and Shift+O are unchanged. Local build and in-game confirmation pending.
+
 ## Version 0.3.15
 
 - Removed the automatic Wait for clear waypoint from Open & Center-Check (O).

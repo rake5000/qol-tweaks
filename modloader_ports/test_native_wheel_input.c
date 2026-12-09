@@ -75,8 +75,35 @@ static void test_door_without_wait_for_clear(void){
     memset(&position_buddy,0,sizeof position_buddy);
     puts("PASS: O retains D staging, opening and arrival pie without automatic Wait for clear; solo sequence remains ungated.");
 }
+// Exercise the actual native completion-sync ordering policy using server
+// action records. The ungated retreat look must precede the barrier.
+static void test_door_retreat_sync_order(void){
+    unsigned char d[0x190]={0},open[0x190]={0},pie[0x190]={0},barrier[0x190]={0},other[0x190]={0};
+    const float target[3]={5,0,6};
+    number(d,0x13c,6);number(d,0x16c,42);number(d,0x174,4);number(d,0x184,3);
+    memcpy(d+0x144,target,12);
+    number(open,0x13c,21);number(open,0x16c,42);number(open,0x184,3);
+    memcpy(pie,d,sizeof pie);number(pie,0x174,0);
+    uintptr_t D=(uintptr_t)d,O=(uintptr_t)open,P=(uintptr_t)pie,B=(uintptr_t)barrier,X=(uintptr_t)other;
+    uintptr_t items[]={B,D,O,P,X};
+    assert(door_sync_retreat_anchor(items,5,B,O,D)==P);
+    assert(door_sync_reorder(items,5,B,P));
+    assert(items[0]==D&&items[1]==O&&items[2]==P&&items[3]==B&&items[4]==X);
+    assert(!door_sync_reorder(items,5,B,P));
+    uintptr_t between[]={D,O,B,P,X};
+    assert(door_sync_retreat_anchor(between,5,B,O,D)==P);
+    assert(door_sync_reorder(between,5,B,P)&&between[2]==P&&between[3]==B);
+    uintptr_t unrelated[]={B,D,O,X,P};
+    assert(door_sync_retreat_anchor(unrelated,5,B,O,D)==O);
+    number(pie,0x174,4);assert(door_sync_retreat_anchor(items,5,B,O,D)==O);
+    number(pie,0x174,0);number(pie,0x184,4);assert(door_sync_retreat_anchor(items,5,B,O,D)==O);
+    number(pie,0x184,3);number(pie,0x16c,99);assert(door_sync_retreat_anchor(items,5,B,O,D)==O);
+    number(pie,0x16c,42);number(pie,0x144,0);assert(door_sync_retreat_anchor(items,5,B,O,D)==O);
+    puts("PASS: paired O completion barrier follows the matching retreat pie only.");
+}
 int main(void){
     test_door_without_wait_for_clear();
+    test_door_retreat_sync_order();
     static const DK2ML_API loader={.GetGameState=mock_state,.IsReplaying=mock_replay,
         .IsGameMenuOpen=mock_menu,.GuiShow=mock_show,.GuiIsShown=mock_shown};
     api=&loader;basic_113=hotkeys_114=true;running_state=1;
