@@ -7,6 +7,7 @@ typedef struct {
  _Alignas(16) unsigned char path[184],look[4*84];void *arrays[3];int count,staging_index;
 } PositionPlan;
 static PositionPlan position_request,position_buddy;
+#include "door_retreat_trace.h"
 static void position_free(PositionPlan *plan) {
  for(unsigned i=0;i<3;++i)if(plan->arrays[i])HeapFree(GetProcessHeap(),0,plan->arrays[i]);
  memset(plan,0,sizeof(*plan));
@@ -149,7 +150,16 @@ static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,u
   if(!position_build(human,&candidate,body,id))rejected="build";
   else if(!position_prepare_open(id,door_id,candidate.center,v1,v2))rejected="prepare open";
   else if(!position_append_retreat(human,&candidate))rejected="append retreat";
-  if(!rejected) {found=true;chosen=candidate;QOL_TRACE("Door 1.4.2: destination %.3f,%.3f; wall clearance %.2f m.",candidate.goal[0],candidate.goal[1],clearance);break;}
+  if(!rejected) {found=true;chosen=candidate;
+#ifdef R5K_QOL_UI
+   if(hotkeys_114){
+    int index=0;memcpy(&index,position_request.look+84+72,4);
+    const float *end=(const float*)position_request.arrays[0]+index*3;
+    api->Log("DOOR-RETREAT query=(%.4f,%.4f) path_open=(%.4f,%.4f) clearance=%.3f delta=%.4f",
+      candidate.goal[0],candidate.goal[1],end[0],end[2],clearance,hypotf(end[0]-candidate.goal[0],end[2]-candidate.goal[1]));
+   }
+#endif
+   QOL_TRACE("Door 1.4.2: destination %.3f,%.3f; wall clearance %.2f m.",candidate.goal[0],candidate.goal[1],clearance);break;}
   O_DIAG("06 candidate=%d rejected: %s",step,rejected);
   position_discard();
  }
@@ -291,6 +301,9 @@ static void position_only_post(void) {
   ((notify_fn)path_notify_fn)((void*)buddy,(void*)(buddy+0xd90),0,position_buddy.count,(int)(sizeof position_buddy.look/84),position_buddy.look,false);
   QOL_TRACE("Door 1.4.2: buddy %u full staging/D, inset-apex movement and arrival pie submitted.",buddy_id);
  }
+#ifdef R5K_QOL_UI
+ door_retreat_trace_begin(&position_request);
+#endif
  O_DIAG("END attempt=%u submitted: points=%d buddy=%d",door_diag_attempt,position_request.count,position_buddy.active);
  QOL_TRACE("Door 1.4.2: breacher sequence submitted; paired D at arrival pie/staging before Open when buddy available.");position_discard();
 }

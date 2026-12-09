@@ -13,30 +13,9 @@ static void door_sync_track(uintptr_t map,uint32_t owner,uint32_t door,const flo
  door_sync_plans[slot]=(DoorSyncPlan){paired?owner:0,door,{target[0],target[1]}};
  ReleaseSRWLockExclusive(&door_sync_lock);
 }
-// The generated ungated retreat look is the next action after Open, ignoring
-// the newly inserted native barrier. Match the D look's owner and world target,
-// and Open's path index; do not reorder past any unrelated user action.
-static uintptr_t door_sync_retreat_anchor(const uintptr_t *items,int count,uintptr_t barrier,
- uintptr_t opening,uintptr_t source) {
- if(count<2||count>4096||!opening||!source)return opening;
- uint32_t owner=0;int index=-1;float target[3];
- if(!read_at(source+0x16c,&owner,4)||!owner||
-    !read_at(source+0x144,target,12)||!read_at(opening+0x184,&index,4)||index<0||index>=8192)return opening;
- for(int i=0;i<count;++i)if(items[i]==opening) {
-  int j=i+1;if(j<count&&items[j]==barrier)++j;
-  if(j>=count||!items[j])break;
-  uintptr_t look=items[j];uint32_t type=0,code=0,look_owner=0;int look_index=-1;float look_target[3];
-  if(read_at(look+0x13c,&type,4)&&type==6&&read_at(look+0x174,&code,4)&&!code&&
-     read_at(look+0x16c,&look_owner,4)&&look_owner==owner&&
-     read_at(look+0x184,&look_index,4)&&look_index==index&&
-     read_at(look+0x144,look_target,12)&&!memcmp(target,look_target,sizeof target))return look;
-  break;
- }
- return opening;
-}
-static bool door_sync_reorder(uintptr_t *items,int count,uintptr_t barrier,uintptr_t anchor) {
- if(count<2||count>4096||!barrier||!anchor||barrier==anchor)return false;
- int b=-1,o=-1;for(int i=0;i<count;++i){if(items[i]==barrier)b=i;if(items[i]==anchor)o=i;}
+static bool door_sync_reorder(uintptr_t *items,int count,uintptr_t barrier,uintptr_t opening) {
+ if(count<2||count>4096||!barrier||!opening||barrier==opening)return false;
+ int b=-1,o=-1;for(int i=0;i<count;++i){if(items[i]==barrier)b=i;if(items[i]==opening)o=i;}
  // Original native sync inserts ahead of the D look; move only forward.
  if(b<0||o<0||b>=o)return false;
  memmove(items+b,items+b+1,(SIZE_T)(o-b)*sizeof(*items));items[o]=barrier;return true;
@@ -72,19 +51,17 @@ static void door_sync_post(DK2ML_Regs *regs,void *user) {
    uint32_t id=0;if(read_at((uintptr_t)regs->scratch[3]+16,&id,4)&&source==(float)id){barrier=items[i];break;}
   }
  }
- uintptr_t opening=(uintptr_t)regs->scratch[1];
- uintptr_t anchor=door_sync_retreat_anchor(items,count,barrier,opening,(uintptr_t)regs->scratch[3]);
- if(!door_sync_reorder(items,count,barrier,anchor))return;
- // Keep the native barrier at Open's index. Publish the matching ungated
- // retreat look before the barrier so it can take over at the door, rather
- // than leaving a gap in facing control while synchronization completes.
+ if(!door_sync_reorder(items,count,barrier,(uintptr_t)regs->scratch[1]))return;
+ // Native creation uses the owner's current/next point index. Once moved
+ // after Open, retain Open's index: otherwise the following arrival-index
+ // retreat pie is behind this barrier and CanTriggerWaypoint rejects it.
  int opening_index=-1,old_index=-1;
  read_at(barrier+0x184,&old_index,4);
  if(!read_at((uintptr_t)regs->scratch[1]+0x184,&opening_index,4)||opening_index<0||opening_index>=8192)return;
  SIZE_T written=0;
  if(!WriteProcessMemory(GetCurrentProcess(),(void*)(barrier+0x184),&opening_index,4,&written)||written!=4)return;
  if(WriteProcessMemory(GetCurrentProcess(),(void*)list,items,(SIZE_T)count*8,&written)&&written==(SIZE_T)count*8)
-  QOL_TRACE("Door: moved native completion-sync barrier after %s (group=%u, index=%d->%d).",anchor==opening?"Open":"retreat pie",(unsigned)regs->scratch[2],old_index,opening_index);
+  QOL_TRACE("Door 1.4.2: moved native completion-sync barrier after Open (group=%u, index=%d->%d).",(unsigned)regs->scratch[2],old_index,opening_index);
 }
 static bool install_door_completion_sync(void) {
 #ifdef R5K_QOL_UI

@@ -2,9 +2,9 @@
 
 Windows x64 native module for Door Kickers 2 114-A and 114-B (silent update), with Modloader 2.0.2 (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game speed controls and shared settings.
 
-## Version 0.3.16-dev
+## Version 0.3.17-dev
 
-Candidate fix for the paired O retreat facing glitch ([issue #1](https://github.com/rake5000/dk2-backlog/issues/1)): the native completion-sync barrier follows the matching ungated retreat pie rather than preceding it. Preserve its opening index, original synchronization and fallback for nonmatching actions. Solo O and Shift+O are unchanged. Local build and in-game confirmation pending.
+Temporary read-only diagnostics for the O opener's reported position snap during retreat ([issue #1](https://github.com/rake5000/dk2-backlog/issues/1)). Restore the 0.3.15 completion-barrier ordering because 0.3.16-dev did not resolve the reported glitch. Log the generated opening/retreat path, native query position and vectors, authoritative server and client positions and facing, current route index, and head action in the existing frame callback. Trace only the latest O opener on a verified 114 profile, bounded to 90 seconds or 600 changed samples. No new native hooks or gameplay behavior changes versus 0.3.15. Windows build and in-game capture pending.
 
 ## Version 0.3.15
 
