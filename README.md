@@ -2,6 +2,10 @@
 
 Windows x64 native module for Door Kickers 2 114-A and 114-B (silent update), with Modloader 2.0.2 (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game speed controls and shared settings.
 
+## Version 0.3.19-dev
+
+Diagnostic-only candidate for issue #1. The 114-B native report confirms that Disable clears or queues removal of the standing bit, DoAction asserts it for non-look actions, and movement runs before the action-list cleanup. The remaining runtime transition is not yet established. Retain the 0.3.18-dev anchor correction and action order unchanged. Record the current and following action flags, trigger/start bytes, movement flags, body state, command-queue indices and on-action byte, with a pre-transition sample and four subsequent distinct server ticks. Unchanged animation frames no longer exhaust the trace budget. No new hooks or writes. Windows build and in-game validation pending.
+
 ## Version 0.3.18-dev
 
 Candidate fix for issue #1 based on the 0.3.17-dev runtime trace: when the native completion barrier disappears, the opener rewinds from path index 2 to 1 and teleports 35.4 cm to his pre-Open position. Both server and client agree. Native 114-A/B disassembly confirms that TryToSyncAfterWaypoint snapshots the actor's position in the barrier's entity transform and action origin. When moving the barrier after Open, also reanchor both to the matching authoritative opening path point using the verified native transform routine, preserving orientation, scale, group and existing action ordering/index. The temporary trace remains for verification. Legacy builds and solo O unchanged. Windows build and in-game validation pending.
