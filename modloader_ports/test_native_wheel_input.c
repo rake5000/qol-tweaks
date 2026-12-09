@@ -93,7 +93,23 @@ static void test_door_sync_open_anchor(void){
     assert(!door_sync_open_anchor((uintptr_t)actor,(uintptr_t)open,-1,actual));
     puts("PASS: completion sync uses the verified opening route point, not the old body or elevated marker.");
 }
+static void test_door_sync_handoff_window(void){
+    DoorSyncPlan plan={0};
+    assert(!door_sync_hold_window(&plan,1960,false));
+    assert(door_sync_hold_window(&plan,1969,true));
+    assert(door_sync_hold_window(&plan,1985,false));
+    assert(door_sync_hold_window(&plan,2088,false));
+    assert(!door_sync_hold_window(&plan,2089,true));
+    assert(!door_sync_hold_window(&plan,2090,true));
+    assert(door_sync_hold_caller(0x2a82f5));
+    assert(door_sync_hold_caller(0x2a8345));
+    assert(door_sync_hold_caller(0x2a837f));
+    assert(door_sync_hold_caller(0x2be758));
+    assert(!door_sync_hold_caller(0x2a6ab1));
+    puts("PASS: native handoff hold is bounded and limited to verified movement/collision callers.");
+}
 int main(void){
+    test_door_sync_handoff_window();
     test_door_without_wait_for_clear();
     test_door_sync_open_anchor();
     static const DK2ML_API loader={.GetGameState=mock_state,.IsReplaying=mock_replay,

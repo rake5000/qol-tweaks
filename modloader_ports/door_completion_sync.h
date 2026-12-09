@@ -1,7 +1,13 @@
 #ifndef R5K_DOOR_COMPLETION_SYNC_H
 #define R5K_DOOR_COMPLETION_SYNC_H
 // Scope the native server barrier adjustment to paired plans published by O.
-typedef struct {uint32_t owner,door;float target[2];} DoorSyncPlan;
+typedef struct {
+ uint32_t owner,door;float target[2];
+ uintptr_t human,opening,barrier;
+ uint32_t opening_id,barrier_id,hold_tick;
+ int opening_index;
+ bool hold_started,hold_expired;
+} DoorSyncPlan;
 static SRWLOCK door_sync_lock=SRWLOCK_INIT;
 static DoorSyncPlan door_sync_plans[32];static uintptr_t door_sync_map;static unsigned door_sync_slot;
 static void door_sync_track(uintptr_t map,uint32_t owner,uint32_t door,const float target[2],bool paired) {
@@ -10,7 +16,7 @@ static void door_sync_track(uintptr_t map,uint32_t owner,uint32_t door,const flo
  unsigned slot=32;
  for(unsigned i=0;i<32;++i)if(door_sync_plans[i].owner==owner){slot=i;break;}
  if(slot==32){if(!paired){ReleaseSRWLockExclusive(&door_sync_lock);return;}slot=door_sync_slot++%32;}
- door_sync_plans[slot]=(DoorSyncPlan){paired?owner:0,door,{target[0],target[1]}};
+ door_sync_plans[slot]=(DoorSyncPlan){.owner=paired?owner:0,.door=door,.target={target[0],target[1]}};
  ReleaseSRWLockExclusive(&door_sync_lock);
 }
 static bool door_sync_reorder(uintptr_t *items,int count,uintptr_t barrier,uintptr_t opening) {
@@ -57,6 +63,99 @@ static bool door_sync_reanchor(uintptr_t human,uintptr_t opening,uintptr_t barri
  api->Log("DOOR-RETREAT barrier anchor (%.4f,%.4f,%.4f)->(%.4f,%.4f,%.4f) at open_idx=%d",
   old[0],old[1],old[2],anchor[0],anchor[1],anchor[2],index);
  return true;
+}
+// Exact 114-B handoff: the door command drains its queue and clears
+// standing before Open is disabled/deleted; the relocated barrier is next.
+// Keep the native standing predicate true for movement/collision until
+// that barrier leaves the head. Never modify action flags or sync results.
+static bool door_sync_hold_ready;
+static bool door_sync_hold_caller(uintptr_t caller){
+ return caller==0x2a82f5||caller==0x2a8345||caller==0x2a837f||caller==0x2be758;
+}
+static bool door_sync_hold_window(DoorSyncPlan *p,uint32_t tick,bool start){
+ if(p->hold_expired)return false;
+ if(!p->hold_started){
+  if(!start)return false;
+  p->hold_started=true;p->hold_tick=tick;
+ }
+ if((uint32_t)(tick-p->hold_tick)>=120u){p->hold_expired=true;return false;}
+ return true;
+}
+static void door_sync_arm_handoff(uintptr_t human,uintptr_t opening,uintptr_t barrier,int index){
+ if(!door_sync_hold_ready)return;
+ uint32_t owner=0,oid=0,bid=0;
+ if(!read_at(human+16,&owner,4)||!read_at(opening+16,&oid,4)||!read_at(barrier+16,&bid,4)||!oid||!bid)return;
+ AcquireSRWLockExclusive(&door_sync_lock);
+ for(unsigned i=0;i<32;++i){
+  DoorSyncPlan *p=&door_sync_plans[i];
+  if(p->owner!=owner)continue;
+  p->human=human;p->opening=opening;p->barrier=barrier;
+  p->opening_id=oid;p->barrier_id=bid;p->opening_index=index;
+  p->hold_started=false;p->hold_expired=false;break;
+ }
+ ReleaseSRWLockExclusive(&door_sync_lock);
+}
+static bool door_sync_hold_handoff(uintptr_t human){
+ if(!enabled||!door_sync_hold_ready||!human)return false;
+ bool hold=false,started=false,expired=false;uint32_t owner=0,tick=0;
+ AcquireSRWLockExclusive(&door_sync_lock);
+ for(unsigned i=0;i<32;++i){
+  DoorSyncPlan *p=&door_sync_plans[i];
+  if(!p->owner||p->human!=human||p->hold_expired)continue;
+  uintptr_t client=0,map=0,server=0,list=0,head=0,next=0;
+  uint32_t id=0,type=0,flags=0,q1=0,q2=0,move=0,door=0;
+  int count=0,index=-1,action_index=-1;
+  if(!read_at(door_client_slot,&client,8)||!client||!read_at(client+0x28,&map,8)||map!=door_sync_map||
+     !read_at(human+16,&owner,4)||owner!=p->owner||
+     !read_at(image+0x103bc18,&server,8)||!server||!read_at(server+8,&tick,4)||
+     !read_at(human+0x1538,&count,4)||count<1||count>4096||
+     !read_at(human+0x1530,&list,8)||!list||!read_at(list,&head,8)||!head||
+     !read_at(head+16,&id,4)||!read_at(head+0x13c,&type,4)||
+     !read_at(head+0x170,&flags,4)||!read_at(head+0x184,&action_index,4)||
+     !read_at(human+0x15c,&index,4)||!read_at(human+0x1fc,&move,4)||
+     !read_at(human+0x1218,&q1,4)||!read_at(human+0x121c,&q2,4))break;
+  if(action_index!=p->opening_index||index!=p->opening_index+1||q1!=q2)break;
+  bool opening=head==p->opening&&id==p->opening_id&&type==21&&(flags&2)&&
+    read_at(head+0x140,&door,4)&&door==p->door&&count>1&&read_at(list+8,&next,8)&&next==p->barrier;
+  bool barrier=head==p->barrier&&id==p->barrier_id&&type==18;
+  if(!opening&&!barrier)break;
+  bool was_started=p->hold_started;
+  hold=door_sync_hold_window(p,tick,(move&1)==0);
+  started=!was_started&&p->hold_started;expired=p->hold_expired;
+  break;
+ }
+ ReleaseSRWLockExclusive(&door_sync_lock);
+ if(started)api->Log("DOOR-RETREAT handoff hold owner=%u t=%u",owner,tick);
+ if(expired)api->Log("DOOR-RETREAT handoff timeout owner=%u t=%u; native fallback",owner,tick);
+ return hold;
+}
+static int door_sync_standing_pre(DK2ML_Regs *regs,void *user){
+ (void)user;regs->scratch[0]=0;
+ if(door_sync_hold_caller((uintptr_t)regs->stack[0]-image)&&
+    door_sync_hold_handoff((uintptr_t)DK2ML_Arg(regs,0)))regs->scratch[0]=1;
+ return DK2ML_CALL_ORIGINAL;
+}
+static void door_sync_standing_post(DK2ML_Regs *regs,void *user){
+ (void)user;if(regs->scratch[0])regs->rax=(regs->rax&~0xffull)|1;
+}
+static int door_sync_orientation_pre(DK2ML_Regs *regs,void *user){
+ (void)user;
+ // Preserve facing only during this brief, verified action handoff.
+ if((uintptr_t)regs->stack[0]-image==0x2a6ab1&&
+    door_sync_hold_handoff((uintptr_t)DK2ML_Arg(regs,0)))return DK2ML_SKIP_ORIGINAL;
+ return DK2ML_CALL_ORIGINAL;
+}
+static void door_sync_install_handoff(void){
+ door_sync_hold_ready=false;
+ if(!qol_build_114b)return;
+ if(api->GetFieldOffset("Human_Server","m_moveFlags")!=0x1fc||
+    api->GetFieldOffset("Human_Server","m_waypoints")!=0x148||
+    api->GetFieldOffset("sActionWP","flags")!=0x34||
+    (uintptr_t)api->ResolveSymbol("g_pGameServer")!=image+0x103bc18)return;
+ bool standing=hook_named("Human_Server::CmdMovementIsStanding",0x2aede0,door_sync_standing_pre,door_sync_standing_post);
+ bool orientation=hook_named("Human_Server::UpdateOrientationOnWaypoints",0x2a8fe0,door_sync_orientation_pre,NULL);
+ door_sync_hold_ready=standing&&orientation;
+ api->Log("Door retreat handoff guard: %s",door_sync_hold_ready?"ready (114-B)":"unavailable; native fallback");
 }
 static void door_sync_bind_transform(void){
  // Verified from the original native constructor in both exact 114 PEs:
@@ -125,8 +224,11 @@ static void door_sync_post(DK2ML_Regs *regs,void *user) {
  if(!WriteProcessMemory(GetCurrentProcess(),(void*)(barrier+0x184),&opening_index,4,&written)||written!=4)return;
  if(WriteProcessMemory(GetCurrentProcess(),(void*)list,items,(SIZE_T)count*8,&written)&&written==(SIZE_T)count*8){
 #ifdef R5K_QOL_UI
-  if(hotkeys_114&&door_sync_transform&&!door_sync_reanchor(human,(uintptr_t)regs->scratch[1],barrier,opening_index))
-   api->Log("DOOR-RETREAT barrier reanchor rejected: opening route or native barrier snapshot does not match.");
+  if(hotkeys_114&&door_sync_transform){
+   if(door_sync_reanchor(human,(uintptr_t)regs->scratch[1],barrier,opening_index))
+    door_sync_arm_handoff(human,(uintptr_t)regs->scratch[1],barrier,opening_index);
+   else api->Log("DOOR-RETREAT barrier reanchor rejected: opening route or native barrier snapshot does not match.");
+  }
 #endif
   QOL_TRACE("Door 1.4.2: moved native completion-sync barrier after Open (group=%u, index=%d->%d).",(unsigned)regs->scratch[2],old_index,opening_index);
  }
@@ -135,12 +237,14 @@ static bool install_door_completion_sync(void) {
 #ifdef R5K_QOL_UI
  if(hotkeys_114){
   door_sync_bind_transform();
-  return api->GetFieldOffset("Human_Server","m_actionWaypoints")==0x1528&&
+  bool installed=api->GetFieldOffset("Human_Server","m_actionWaypoints")==0x1528&&
   api->GetFieldOffset("ActionWP_Server","m_action")==0x13c&&
   api->GetTypeSize("List<ActionWP_Server *>")==24&&
   api->GetFieldOffset("List<ActionWP_Server *>","m_list")==8&&
   api->GetFieldOffset("List<ActionWP_Server *>","m_elements")==16&&
   hook_named("Human_Server::TryToSyncAfterWaypoint",QOL114(0x2d46e0,0x2bcb30),door_sync_pre,door_sync_post);
+  if(installed&&door_sync_transform)door_sync_install_handoff();
+  return installed;
  }
  if(basic_113)return api->GetFieldOffset("Human_Server","m_actionWaypoints")==0x1528&&
   api->GetFieldOffset("ActionWP_Server","m_action")==0x13c&&
