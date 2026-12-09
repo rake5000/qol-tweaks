@@ -75,8 +75,27 @@ static void test_door_without_wait_for_clear(void){
     memset(&position_buddy,0,sizeof position_buddy);
     puts("PASS: O retains D staging, opening and arrival pie without automatic Wait for clear; solo sequence remains ungated.");
 }
+// Exercise the real relocation anchor selector with the captured server
+// path and marker. The stale origin must not be used, and marker Y is not
+// a movement coordinate. Reject unrelated/out-of-range path points.
+static void test_door_sync_open_anchor(void){
+    unsigned char actor[0x190]={0},open[0x190]={0};
+    float route[]={-.3761f,0,3.2478f, -.6401f,0,3.0498f, -.9401f,0,3.0498f};
+    const float marker[]={-.6400f,.11f,3.0503f};
+    float actual[3]={0};
+    ptr(actor,0x178,route);number(actor,0x180,3);
+    memcpy(open+0x178,marker,12);
+    assert(door_sync_open_anchor((uintptr_t)actor,(uintptr_t)open,1,actual));
+    assert(!memcmp(actual,route+3,12));
+    assert(!door_sync_open_anchor((uintptr_t)actor,(uintptr_t)open,0,actual));
+    assert(!door_sync_open_anchor((uintptr_t)actor,(uintptr_t)open,2,actual));
+    assert(!door_sync_open_anchor((uintptr_t)actor,(uintptr_t)open,3,actual));
+    assert(!door_sync_open_anchor((uintptr_t)actor,(uintptr_t)open,-1,actual));
+    puts("PASS: completion sync uses the verified opening route point, not the old body or elevated marker.");
+}
 int main(void){
     test_door_without_wait_for_clear();
+    test_door_sync_open_anchor();
     static const DK2ML_API loader={.GetGameState=mock_state,.IsReplaying=mock_replay,
         .IsGameMenuOpen=mock_menu,.GuiShow=mock_show,.GuiIsShown=mock_shown};
     api=&loader;basic_113=hotkeys_114=true;running_state=1;
