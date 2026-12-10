@@ -2,9 +2,9 @@
 
 Windows x64 native module for Door Kickers 2 114-A and 114-B (silent update), with Modloader 2.0.2 (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game speed controls and shared settings.
 
-## Version 0.3.22-dev
+## Version 0.3.22
 
-Removes the temporary retreat trace after in-game validation of solo and paired O on 114-B. In 0.3.21-dev, the handoff guard was extended to keep the solo opener stationary and facing the doorway until Open clears and the ungated retreat pie takes over. The paired sequence still waits for its completion barrier. Both paths retain the bounded native fallback and its warning.
+Fixes the brief step and turn during solo and paired Open & Center-Check (O) on DK2 114-B. The opener holds position and facing until the retreat pie takes over. Paired sequences still wait for their completion barrier. Both modes were verified in-game on 114-B. Temporary retreat tracing has been removed. The bounded fallback and its warning remain available.
 
 ## Version 0.3.20-dev
 

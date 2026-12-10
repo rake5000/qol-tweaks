@@ -71,4 +71,4 @@ https://github.com/rake5000/qol-tweaks/
 [h1]Credits[/h1]
 Special thanks to gabrweu for creating Door Kickers 2 Modloader.
 
-[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="Version 0.3.15: Removed the automatic Wait for clear waypoint from Open &amp; Center-Check (O). Pie on right-drag by default is now disabled by default. Existing preferences are preserved." languageMod="" tags="UI,Other" ugcId="3846437095"/>
+[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="Version 0.3.22: Fixed the brief step and turn during solo and paired Open &amp; Center-Check (O) on DK2 114-B." languageMod="" tags="UI,Other" ugcId="3846437095"/>
