@@ -1,22 +1,24 @@
 #ifndef R5K_DOOR_COMPLETION_SYNC_H
 #define R5K_DOOR_COMPLETION_SYNC_H
-// Scope the native server barrier adjustment to paired plans published by O.
+// Track plans published by O. Only paired plans participate in barrier relocation.
 typedef struct {
  uint32_t owner,door;float target[2];
  uintptr_t human,opening,barrier;
  uint32_t opening_id,barrier_id,hold_tick;
  int opening_index;
- bool hold_started,hold_expired;
+ bool paired,hold_started,hold_expired;
 } DoorSyncPlan;
 static SRWLOCK door_sync_lock=SRWLOCK_INIT;
 static DoorSyncPlan door_sync_plans[32];static uintptr_t door_sync_map;static unsigned door_sync_slot;
-static void door_sync_track(uintptr_t map,uint32_t owner,uint32_t door,const float target[2],bool paired) {
+static void door_sync_track(uintptr_t map,uint32_t owner,uint32_t door,const float target[2],bool paired,int opening_index) {
  AcquireSRWLockExclusive(&door_sync_lock);
  if(map!=door_sync_map){memset(door_sync_plans,0,sizeof door_sync_plans);door_sync_map=map;door_sync_slot=0;}
  unsigned slot=32;
  for(unsigned i=0;i<32;++i)if(door_sync_plans[i].owner==owner){slot=i;break;}
- if(slot==32){if(!paired){ReleaseSRWLockExclusive(&door_sync_lock);return;}slot=door_sync_slot++%32;}
- door_sync_plans[slot]=(DoorSyncPlan){.owner=paired?owner:0,.door=door,.target={target[0],target[1]}};
+ bool tracked=paired||opening_index>=0;
+ if(slot==32){if(!tracked){ReleaseSRWLockExclusive(&door_sync_lock);return;}slot=door_sync_slot++%32;}
+ door_sync_plans[slot]=(DoorSyncPlan){.owner=tracked?owner:0,.door=door,.target={target[0],target[1]},
+  .opening_index=opening_index,.paired=paired};
  ReleaseSRWLockExclusive(&door_sync_lock);
 }
 static bool door_sync_reorder(uintptr_t *items,int count,uintptr_t barrier,uintptr_t opening) {
@@ -65,9 +67,8 @@ static bool door_sync_reanchor(uintptr_t human,uintptr_t opening,uintptr_t barri
  return true;
 }
 // Exact 114-B handoff: the door command drains its queue and clears
-// standing before Open is disabled/deleted; the relocated barrier is next.
-// Keep the native standing predicate true for movement/collision until
-// that barrier leaves the head. Never modify action flags or sync results.
+// standing before Open is disabled/deleted. Hold through Open and the
+// relocated barrier for paired O, or through Open alone for solo O.
 static bool door_sync_hold_ready;
 static bool door_sync_hold_caller(uintptr_t caller){
  return caller==0x2a82f5||caller==0x2a8345||caller==0x2a837f||caller==0x2be758;
@@ -81,6 +82,15 @@ static bool door_sync_hold_window(DoorSyncPlan *p,uint32_t tick,bool start){
  if((uint32_t)(tick-p->hold_tick)>=120u){p->hold_expired=true;return false;}
  return true;
 }
+static bool door_sync_solo_pie(const DoorSyncPlan *plan,uintptr_t pie){
+ uint32_t type=0,owner=0,code=0;int index=-1;float target[3];
+ return pie&&read_at(pie+0x13c,&type,4)&&type==6&&
+  read_at(pie+0x16c,&owner,4)&&owner==plan->owner&&
+  read_at(pie+0x174,&code,4)&&code==0&&
+  read_at(pie+0x184,&index,4)&&index==plan->opening_index&&
+  read_at(pie+0x144,target,12)&&fabsf(target[0]-plan->target[0])<.001f&&
+  fabsf(target[2]-plan->target[1])<.001f;
+}
 static void door_sync_arm_handoff(uintptr_t human,uintptr_t opening,uintptr_t barrier,int index){
  if(!door_sync_hold_ready)return;
  uint32_t owner=0,oid=0,bid=0;
@@ -88,7 +98,7 @@ static void door_sync_arm_handoff(uintptr_t human,uintptr_t opening,uintptr_t ba
  AcquireSRWLockExclusive(&door_sync_lock);
  for(unsigned i=0;i<32;++i){
   DoorSyncPlan *p=&door_sync_plans[i];
-  if(p->owner!=owner)continue;
+  if(p->owner!=owner||!p->paired)continue;
   p->human=human;p->opening=opening;p->barrier=barrier;
   p->opening_id=oid;p->barrier_id=bid;p->opening_index=index;
   p->hold_started=false;p->hold_expired=false;break;
@@ -101,12 +111,13 @@ static bool door_sync_hold_handoff(uintptr_t human){
  AcquireSRWLockExclusive(&door_sync_lock);
  for(unsigned i=0;i<32;++i){
   DoorSyncPlan *p=&door_sync_plans[i];
-  if(!p->owner||p->human!=human||p->hold_expired)continue;
+  if(!p->owner||(p->paired&&p->human!=human)||p->hold_expired)continue;
+  if(!owner&&!read_at(human+16,&owner,4))break;
+  if(owner!=p->owner)continue;
   uintptr_t client=0,map=0,server=0,list=0,head=0,next=0;
   uint32_t id=0,type=0,flags=0,q1=0,q2=0,move=0,door=0;
   int count=0,index=-1,action_index=-1;
   if(!read_at(door_client_slot,&client,8)||!client||!read_at(client+0x28,&map,8)||map!=door_sync_map||
-     !read_at(human+16,&owner,4)||owner!=p->owner||
      !read_at(image+0x103bc18,&server,8)||!server||!read_at(server+8,&tick,4)||
      !read_at(human+0x1538,&count,4)||count<1||count>4096||
      !read_at(human+0x1530,&list,8)||!list||!read_at(list,&head,8)||!head||
@@ -114,14 +125,25 @@ static bool door_sync_hold_handoff(uintptr_t human){
      !read_at(head+0x170,&flags,4)||!read_at(head+0x184,&action_index,4)||
      !read_at(human+0x15c,&index,4)||!read_at(human+0x1fc,&move,4)||
      !read_at(human+0x1218,&q1,4)||!read_at(human+0x121c,&q2,4))break;
+  if(!p->paired&&p->hold_started&&(head!=p->opening||id!=p->opening_id)){
+   p->owner=0;
+   break;
+  }
   if(action_index!=p->opening_index||index!=p->opening_index+1||q1!=q2)break;
-  bool opening=head==p->opening&&id==p->opening_id&&type==21&&(flags&2)&&
-    read_at(head+0x140,&door,4)&&door==p->door&&count>1&&read_at(list+8,&next,8)&&next==p->barrier;
-  bool barrier=head==p->barrier&&id==p->barrier_id&&type==18;
-  if(!opening&&!barrier)break;
+  bool opening=type==21&&(flags&2)&&read_at(head+0x140,&door,4)&&door==p->door&&
+    count>1&&read_at(list+8,&next,8);
+  if(p->paired){
+   opening=opening&&head==p->opening&&id==p->opening_id&&next==p->barrier;
+   bool barrier=head==p->barrier&&id==p->barrier_id&&type==18;
+   if(!opening&&!barrier)break;
+  }else if(!opening||count!=2||!door_sync_solo_pie(p,next)){
+   if(p->hold_started)p->owner=0;
+   break;
+  }
   bool was_started=p->hold_started;
   hold=door_sync_hold_window(p,tick,(move&1)==0);
   started=!was_started&&p->hold_started;expired=p->hold_expired;
+  if(started&&!p->paired){p->opening=head;p->opening_id=id;}
   break;
  }
  ReleaseSRWLockExclusive(&door_sync_lock);
@@ -191,7 +213,7 @@ static int door_sync_pre(DK2ML_Regs *regs,void *user) {
     !read_at(action+0x16c,&owner,4)||!owner||!read_at(action+0x144,target,12)||!read_at(action+0x184,&index,4))return DK2ML_CALL_ORIGINAL;
  DoorSyncPlan plan={0};
  AcquireSRWLockShared(&door_sync_lock);
- if(map&&map==door_sync_map)for(unsigned i=0;i<32;++i)if(door_sync_plans[i].owner==owner&&fabsf(door_sync_plans[i].target[0]-target[0])<.001f&&fabsf(door_sync_plans[i].target[1]-target[2])<.001f){plan=door_sync_plans[i];break;}
+ if(map&&map==door_sync_map)for(unsigned i=0;i<32;++i)if(door_sync_plans[i].paired&&door_sync_plans[i].owner==owner&&fabsf(door_sync_plans[i].target[0]-target[0])<.001f&&fabsf(door_sync_plans[i].target[1]-target[2])<.001f){plan=door_sync_plans[i];break;}
  ReleaseSRWLockShared(&door_sync_lock);
  if(!plan.owner||!read_at(human+16,&owner,4)||owner!=plan.owner||!read_at(human+0x1538,&count,4)||count<2||count>4096||!read_at(human+0x1530,&list,8)||!list)return DK2ML_CALL_ORIGINAL;
  // Only the head D look immediately followed by its same-point normal Open.

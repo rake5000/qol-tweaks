@@ -108,7 +108,25 @@ static void test_door_sync_handoff_window(void){
     assert(!door_sync_hold_caller(0x2a6ab1));
     puts("PASS: native handoff hold is bounded and limited to verified movement/collision callers.");
 }
+static void test_door_sync_solo_pie(void){
+    DoorSyncPlan plan={.owner=42,.target={5,6},.opening_index=9};
+    unsigned char pie[0x190]={0};
+    const float target[]={5,0,6};
+    memcpy(pie+0x144,target,sizeof target);
+    number(pie,0x13c,6);number(pie,0x16c,42);number(pie,0x184,9);
+    assert(door_sync_solo_pie(&plan,(uintptr_t)pie));
+    number(pie,0x174,4);
+    assert(!door_sync_solo_pie(&plan,(uintptr_t)pie));
+    number(pie,0x174,0);number(pie,0x184,8);
+    assert(!door_sync_solo_pie(&plan,(uintptr_t)pie));
+    number(pie,0x184,9);number(pie,0x16c,43);
+    assert(!door_sync_solo_pie(&plan,(uintptr_t)pie));
+    number(pie,0x16c,42);plan.target[0]=4;
+    assert(!door_sync_solo_pie(&plan,(uintptr_t)pie));
+    puts("PASS: solo O handoff requires the matching ungated retreat pie.");
+}
 int main(void){
+    test_door_sync_solo_pie();
     test_door_sync_handoff_window();
     test_door_without_wait_for_clear();
     test_door_sync_open_anchor();

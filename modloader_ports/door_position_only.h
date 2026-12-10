@@ -295,7 +295,11 @@ static void position_only_post(void) {
  typedef void(*notify_fn)(void*,void*,int,int,int,void*,bool);
  unsigned char ordered[4*84];position_order_breacher_actions(ordered);
  float sync_target[3];memcpy(sync_target,position_request.look+168+8,12);
- door_sync_track(map,id,position_request.door,(float[2]){sync_target[0],sync_target[2]},position_buddy.active);
+ int solo_opening_index=-1;
+#ifdef R5K_QOL_UI
+ if(door_sync_hold_ready&&!position_buddy.active)memcpy(&solo_opening_index,ordered+168+72,4);
+#endif
+ door_sync_track(map,id,position_request.door,(float[2]){sync_target[0],sync_target[2]},position_buddy.active,solo_opening_index);
  ((notify_fn)path_notify_fn)((void*)human,(void*)(human+0xd90),0,position_request.count,4,ordered,false);
  if(buddy&&position_buddy.active) {
   ((notify_fn)path_notify_fn)((void*)buddy,(void*)(buddy+0xd90),0,position_buddy.count,(int)(sizeof position_buddy.look/84),position_buddy.look,false);
