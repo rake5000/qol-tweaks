@@ -2,6 +2,10 @@
 
 Windows x64 native module for Door Kickers 2 114-A and 114-B (silent update), with Modloader 2.0.2 (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game speed controls and shared settings.
 
+## Version 0.3.22-dev
+
+Removes the temporary retreat trace after in-game validation of solo and paired O on 114-B. In 0.3.21-dev, the handoff guard was extended to keep the solo opener stationary and facing the doorway until Open clears and the ungated retreat pie takes over. The paired sequence still waits for its completion barrier. Both paths retain the bounded native fallback and its warning.
+
 ## Version 0.3.20-dev
 
 Experimental 114-B-only fix for issue #1. The 0.3.19-dev live trace confirms native standing releases at t=1969 before Open is disabled, then the untriggered relocated barrier rewinds retreat position/index at t=1994. For the exact successfully reanchored paired O barrier and opening action only, hold the native standing result at the verified movement/collision call sites and preserve waypoint orientation during the command-drained handoff. No action flags, go-code groups, route points or sync results are changed. The hold expires after 120 game milliseconds if the native handoff does not resolve; the existing anchor correction remains as fallback. 114-A and older builds unchanged. Diagnostics retained. Verify barrier consumption, retreat pie execution, facing and normal/solo O before promotion. Windows build and in-game validation pending.

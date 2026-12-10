@@ -1293,9 +1293,6 @@ static void frame(const DK2ML_Event *event, void *user) {
     (void)event; (void)user;
     if (enabled) on_present(NULL);
     else { pending = 0; queued_key = 0; autoexec_requests = 0; }
-#ifdef R5K_QOL_UI
-    door_retreat_trace_frame();
-#endif
 }
 DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInfo *info) {
     (void)info;

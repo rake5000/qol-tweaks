@@ -62,8 +62,6 @@ static bool door_sync_reanchor(uintptr_t human,uintptr_t opening,uintptr_t barri
  SIZE_T written=0;
  if(!WriteProcessMemory(GetCurrentProcess(),(void*)(barrier+0x178),anchor,12,&written)||written!=12)return false;
  door_sync_transform((void*)barrier,anchor,matrix,scale);
- api->Log("DOOR-RETREAT barrier anchor (%.4f,%.4f,%.4f)->(%.4f,%.4f,%.4f) at open_idx=%d",
-  old[0],old[1],old[2],anchor[0],anchor[1],anchor[2],index);
  return true;
 }
 // Exact 114-B handoff: the door command drains its queue and clears
@@ -147,7 +145,6 @@ static bool door_sync_hold_handoff(uintptr_t human){
   break;
  }
  ReleaseSRWLockExclusive(&door_sync_lock);
- if(started)api->Log("DOOR-RETREAT handoff hold owner=%u t=%u",owner,tick);
  if(expired)api->Log("DOOR-RETREAT handoff timeout owner=%u t=%u; native fallback",owner,tick);
  return hold;
 }
