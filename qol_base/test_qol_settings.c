@@ -122,7 +122,7 @@ int main(void){
  capture=1;qol_cancel_capture();assert(!qol_is_capturing());assert(!qol_capture_key(WM_KEYDOWN,'X'));
  collect("Enable additional hotkeys",DK2ML_OPTION_BOOL,&order_enabled);
  collect("Pie on right-drag by default",DK2ML_OPTION_BOOL,&pie_default);
- collect("Full brightness while drawing pie",DK2ML_OPTION_BOOL,&pie_brightness_setting);
+ collect("Disable FOV preview fading",DK2ML_OPTION_BOOL,&pie_brightness_setting);
  assert(pie_default); // Registering the option must not overwrite an existing ON preference.
  collect("Play replays at normal speed",DK2ML_OPTION_BOOL,&replay_enabled);
  collect("Show names on trooper or path hover",DK2ML_OPTION_BOOL,&name_hover);

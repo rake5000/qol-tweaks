@@ -115,8 +115,8 @@ int qol_pie_brightness_init(const DK2ML_API *loader){
  swprintf(brightness_config,MAX_PATH,L"%lspie-brightness.ini",dir);
  load_brightness();
  DK2ML_Option o={0};o.structSize=sizeof o;o.type=DK2ML_OPTION_BOOL;
- o.label="Full brightness while drawing pie";
- o.tooltip="Keep the aiming preview fully visible regardless of cursor distance.";
+ o.label="Disable FOV preview fading";
+ o.tooltip="Keep the blue FOV indicator at full brightness when drawing pie, look and strafe directions, regardless of cursor distance.";
  o.value=&pie_full_brightness;o.onChange=brightness_changed;
  if(qol_collect_option(&o)!=DK2ML_OK)return 1;
  return loader->Subscribe(DK2ML_EVENT_FRAME,pie_brightness_frame,NULL)!=DK2ML_OK;

@@ -148,7 +148,7 @@ DK2ML_Status qol_collect_option(const DK2ML_Option *option){
 }
 extern bool qol_pie_brightness_visible(void);
 static bool option_visible(const DK2ML_Option *o){
- return strcmp(o->label,"Full brightness while drawing pie")!=0||qol_pie_brightness_visible();
+ return strcmp(o->label,"Disable FOV preview fading")!=0||qol_pie_brightness_visible();
 }
 static void reset_settings(int page){
  capture=-1;conflict_notice=false;memset(capture_swallowed,0,sizeof capture_swallowed);
