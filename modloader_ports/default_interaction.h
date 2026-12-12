@@ -98,6 +98,21 @@ static void *interaction_button(void *node,const InteractionChoice *choice,unsig
     }
     return NULL;
 }
+// Observed on 114-B: the locked-door kick default returns action 28 /
+// equipment 16, while the modded native wheel exposes action 28 / 0.
+// Do not treat zero as a wildcard for any other action or equipment.
+static bool interaction_kick_equivalent(const InteractionChoice *choice,uint32_t equipment) {
+    return choice->action==28&&choice->equipment==16&&equipment==0;
+}
+static void *interaction_find_button(void *wheel,const InteractionChoice *choice,unsigned *visited) {
+    void *button=interaction_button(wheel,choice,0,visited,NULL);
+    if(button||!interaction_kick_equivalent(choice,0))return button;
+    InteractionChoice alias=*choice;
+    alias.equipment=0;*visited=0;
+    button=interaction_button(wheel,&alias,0,visited,NULL);
+    if(button&&api->Log)api->Log("DIAG-X kick: native default equipment 16 matched available equipment 0.");
+    return button;
+}
 static bool interaction_cursor_scope(bool wheel_open) {
     if(!interaction_default||!interaction_can_control)return false;
     if(wheel_open){
@@ -121,7 +136,8 @@ static InteractionToggle interaction_toggle(const ActionWheelContext *context,co
        !read_at(context->waypoint+0x1f4,&target,4)||
        !read_at(context->waypoint+0x21c,&equipment,4)||
        !read_at(context->waypoint+0x228,go_code,4))return INTERACTION_REJECT;
-    if(action==choice->action&&target==choice->target&&equipment==choice->equipment)
+    if(action==choice->action&&target==choice->target&&
+       (equipment==choice->equipment||interaction_kick_equivalent(choice,equipment)))
         return INTERACTION_REMOVE;
     return choice->existing_only?INTERACTION_REJECT:INTERACTION_ADD;
 }
@@ -154,7 +170,7 @@ static void dispatch_default_interaction(void) {
         if(api->Log)api->Log("DIAG-X toggle rejected: existing-only=%d.",choice.existing_only);
         goto finish;
     }
-    button=interaction_button((void *)context.wheel,&choice,0,&visited,NULL);
+    button=interaction_find_button((void *)context.wheel,&choice,&visited);
     if(!button&&api->Log){
         unsigned listed=0;visited=0;
         api->Log("DIAG-X first page mismatch: available button parameters follow.");
@@ -170,7 +186,7 @@ static void dispatch_default_interaction(void) {
            resolved.equipment!=choice.equipment||
            interaction_toggle(&next,&resolved,&go_code)!=INTERACTION_ADD)goto finish;
         context=next;visited=0;
-        button=interaction_button((void *)context.wheel,&choice,0,&visited,NULL);
+        button=interaction_find_button((void *)context.wheel,&choice,&visited);
         if(!button&&api->Log){
             unsigned listed=0;visited=0;
             api->Log("DIAG-X alternate page mismatch: available button parameters follow.");

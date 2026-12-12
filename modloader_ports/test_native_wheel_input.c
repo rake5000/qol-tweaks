@@ -205,6 +205,26 @@ static void test_default_interaction(void){
     wheel_target=3;dispatch_default_interaction();assert(fixture_clicks==4&&events==1&&changes==1);
     number(waypoint,0x1f0,21);number(waypoint,0x1f4,4);
     dispatch_default_interaction();assert(fixture_clicks==5&&events==1&&changes==1);
+    // Observed custom kick: resolver 28/16, button 28/0. Keep native
+    // exact equipment matches first and do not broaden other actions.
+    fixture_action=28;fixture_equipment=16;wheel[128]=0;
+    fixture_preview=(uintptr_t)waypoint;
+    number(interaction_actions[0],64,28);number(interaction_actions[0],68,7);
+    number(interaction_actions[1],64,28);number(interaction_actions[1],68,0);
+    number(waypoint,0x1f0,0);number(waypoint,0x1f4,3);
+    number(waypoint,0x21c,0);number(waypoint,0x228,0);
+    dispatch_default_interaction();assert(fixture_clicks==6&&events==1&&changes==1);
+    // Exact match wins even if a zero-equipment alias is encountered first.
+    number(interaction_actions[0],68,0);number(interaction_actions[1],68,16);
+    dispatch_default_interaction();assert(fixture_clicks==7&&events==1&&changes==1);
+    number(interaction_actions[0],68,7);number(interaction_actions[1],68,0);
+    fixture_preview=(uintptr_t)interaction_actor;number(waypoint,0x1f0,28);
+    dispatch_default_interaction();assert(fixture_clicks==7&&events==2&&changes==1&&hides==3);
+    wheel[128]=0;number(waypoint,0x228,2);
+    dispatch_default_interaction();assert(fixture_clicks==7&&events==2&&changes==2&&hides==4);
+    wheel[128]=0;fixture_preview=(uintptr_t)waypoint;
+    fixture_action=27;number(interaction_actions[1],64,27);
+    dispatch_default_interaction();assert(fixture_clicks==7&&events==2&&changes==2);
     interaction_default=NULL;interaction_can_control=NULL;api=saved;
     puts("PASS: default interaction matches native target/action/equipment, toggles only committed matching actions, retains go-codes, accepts shared ownership and rejects stale or unavailable offers.");
 }
