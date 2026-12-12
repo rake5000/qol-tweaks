@@ -11,7 +11,7 @@
 #include "../enemy_autopause/sdk/include/rake_settings_heading.h"
 #endif
 
-DK2ML_PLUGIN_MANIFEST(3,"Rake5000 Module Settings","0.1.8","Rake5000","",112);
+DK2ML_PLUGIN_MANIFEST(3,"Rake5000 Module Settings","0.1.9","Rake5000","",112);
 
 static const DK2ML_API *api;
 static bool window_open;
@@ -115,6 +115,15 @@ static void (*spacing)(void);
 static void (*dummy)(const ImVec2 *);
 static int tab_no_push_id, separator_horizontal, tab_scroll;
 static int visible_qol_page=-1;
+static void (*push_item_width)(float);
+static void (*pop_item_width)(void);
+
+static void draw_gameplay_provider(const char *key,bool *found) {
+    bool scoped=push_item_width&&pop_item_width;
+    if(scoped)push_item_width(250.0f);
+    draw_provider(key,found);
+    if(scoped)pop_item_width();
+}
 
 static void menu_heading(const char *label) {
     r5k_settings_heading(api,imgui_text,label,true);
@@ -138,14 +147,21 @@ static void draw_shared_menu(void) {
     const char *const *reset_modules=NULL;
     const ImVec2 automatic_size={0.0f,0.0f};
     static const char *const npc_reset[]={"Rake5000.Settings.ControlHVTs",NULL};
-    static const char *const combat_reset[]={"Rake5000.Settings.SolidCharacters","Rake5000.Settings.ReloadWhileMoving",
-        "Rake5000.Settings.FriendlyFiringLanes","Rake5000.Settings.MovingSuppression",NULL};
+    static const char *const solid_reset[]={"Rake5000.Settings.SolidCharacters",NULL};
+    static const char *const actions_reset[]={"Rake5000.Settings.ReloadWhileMoving",NULL};
+    static const char *const ffp_reset[]={"Rake5000.Settings.FriendlyFiringLanes",NULL};
+    static const char *const suppression_reset[]={"Rake5000.Settings.MovingSuppression",NULL};
     static const char *const contact_reset[]={"Rake5000.Settings.PauseOnContact",NULL};
+    static const struct {const char *label; const char *const *providers;} gameplay_pages[]={
+        {"NPC Control",npc_reset},{"Solid Characters",solid_reset},
+        {"Actions While Moving",actions_reset},{"Friendly Fire Prevention",ffp_reset},
+        {"Suppression",suppression_reset},{"Pause On Contact",contact_reset}
+    };
     static const char *const squad_reset[]={"Rake5000.Settings.TrooperFollow",NULL};
     static const char *const display_reset[]={"Rake5000.Settings.ReinforcementOverlay",NULL};
-    const bool npc_available=any_provider(npc_reset);
-    const bool combat_available=any_provider(combat_reset);
-    const bool contact_available=any_provider(contact_reset);
+    bool gameplay_available=false;
+    for(unsigned i=0;i<sizeof gameplay_pages/sizeof gameplay_pages[0];i++)
+        if(any_provider(gameplay_pages[i].providers))gameplay_available=true;
     const bool squad_available=any_provider(squad_reset);
     const bool display_available=any_provider(display_reset);
     int qol_page=-1;
@@ -162,25 +178,15 @@ static void draw_shared_menu(void) {
                 end_tab_bar();
             }
         }
-        if((npc_available||combat_available||contact_available)&&menu_tab("Rake5000 Gameplay Tweaks###Gameplay Tweaks")){
+        if(gameplay_available&&menu_tab("Rake5000 Gameplay Tweaks###Gameplay Tweaks")){
+            const ImVec2 gameplay_width={760.0f,0.0f};
+            dummy(&gameplay_width);
             if(begin_tab_bar("##gameplay_pages",tab_scroll)){
-                if(npc_available&&menu_tab("NPC Control")){
-                    reset_modules=npc_reset;
-                    draw_provider("Rake5000.Settings.ControlHVTs",&found);
-                }
-                if(combat_available&&menu_tab("Movement & Combat")){
-                    reset_modules=combat_reset;
-                    if(get_provider(combat_reset[0])||get_provider(combat_reset[1]))menu_heading("Movement");
-                    draw_provider("Rake5000.Settings.SolidCharacters",&found);
-                    draw_provider("Rake5000.Settings.ReloadWhileMoving",&found);
-                    if(get_provider(combat_reset[2])||get_provider(combat_reset[3]))menu_heading("Combat");
-                    draw_provider("Rake5000.Settings.FriendlyFiringLanes",&found);
-                    draw_provider("Rake5000.Settings.MovingSuppression",&found);
-                }
-                if(contact_available&&menu_tab("Contact")){
-                    reset_modules=contact_reset;
-                    menu_heading("Contact response");
-                    draw_provider("Rake5000.Settings.PauseOnContact",&found);
+                for(unsigned i=0;i<sizeof gameplay_pages/sizeof gameplay_pages[0];i++){
+                    const char *const *providers=gameplay_pages[i].providers;
+                    if(!any_provider(providers)||!menu_tab(gameplay_pages[i].label))continue;
+                    reset_modules=providers;
+                    for(const char *const *key=providers;*key;key++)draw_gameplay_provider(*key,&found);
                 }
                 end_tab_bar();
             }
@@ -308,6 +314,8 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader,const DK2ML_PluginInfo
     separator_ex=separator_plain?NULL:(void*)api->ResolveSymbol("ImGui::SeparatorEx");
     spacing=(void*)api->ResolveSymbol("ImGui::Spacing");
     dummy=(void*)api->ResolveSymbol("ImGui::Dummy");
+    push_item_width=(void*)api->ResolveSymbol("ImGui::PushItemWidth");
+    pop_item_width=(void*)api->ResolveSymbol("ImGui::PopItemWidth");
     if(!begin_tab_bar||!end_tab_bar||!begin_tab_item||(!separator_ex&&!separator_plain)||!spacing||!dummy)return 2;
     int64_t flag;
     if(api->GetEnumValue("ImGuiTabItemFlags_","ImGuiTabItemFlags_NoPushId",&flag)!=DK2ML_OK)return 2;
@@ -352,6 +360,6 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader,const DK2ML_PluginInfo
     button.onClick=open_settings;
     if(api->AddMenuButton(&button)!=DK2ML_OK||
        api->Subscribe(DK2ML_EVENT_FRAME,frame,NULL)!=DK2ML_OK)return 4;
-    api->Log("Rake5000 Module Settings v0.1.8 ready; Moving Suppression in Movement & Combat");
+    api->Log("Rake5000 Module Settings v0.1.9 ready; dedicated Gameplay Tweaks tabs");
     return 0;
 }
