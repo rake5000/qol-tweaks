@@ -2,6 +2,10 @@
 
 Windows x64 native module for Door Kickers 2 114-A and 114-B (silent update), with Modloader 2.0.2 (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game speed controls and shared settings.
 
+## Version 0.3.29-dev
+
+Replaces Default Interaction's wheel-based dispatch and custom kick exception with the verified 114-B standalone native idle-preview request. X consumes a one-shot request at the existing GameInput::Update post boundary, uses the current native hover and committed main-path/body anchor, and submits the native preview untouched (no wheel, equipment substitution, path edit or unpause). Committed matching actions toggle off via OnDelete or OnChangeAction with go-code retention. Unrelated or legacy mismatched orders and existing code-only markers are conservatively left untouched. Scope/identity changes cancel the request. Temporary DIAG-X logging distinguishes requests from acknowledgments. Based on static EXE/PDB analysis; local build and runtime validation pending, including body and mid-path hover, custom kick replication and GT NPC Control.
+
 ## Version 0.3.28-dev
 
 Fixes the observed custom locked-door kick mismatch: the native resolver returns action 28 / equipment 16 while its available wheel button uses action 28 / equipment 0. Exact button matches retain priority on each page; only this observed pair is accepted as an equivalent for adding or removing the action. Target and ownership guards and go-code preservation remain unchanged. No special handling of era's wheel and no generic equipment wildcard. Runtime log on 0.3.27-dev also confirmed successful ordinary interaction addition/removal with era's merged wheel. Local build and custom kick toggle verification pending.

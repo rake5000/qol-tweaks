@@ -125,109 +125,109 @@ static void test_door_sync_solo_pie(void){
     assert(!door_sync_solo_pie(&plan,(uintptr_t)pie));
     puts("PASS: solo O handoff requires the matching ungated retreat pie.");
 }
-static unsigned char interaction_actor[1200],interaction_target_entity[0x30],interaction_table[16];
-static unsigned char interaction_buttons[2][288],interaction_actions[2][80];
-static void *interaction_lists[2][1];
-static uintptr_t fixture_preview;
+static unsigned char interaction_actor[0xe50],interaction_target_entity[0x30],interaction_table[16],interaction_input[0x140],interaction_ghost[600];
+static uintptr_t fixture_preview,fixture_input;
 static bool fixture_control;
-static unsigned fixture_action,fixture_equipment,fixture_clicks;
-static int fixture_shown(void *item){
-    return item==wheel?!wheel[128]:item==interaction_buttons[0]||item==interaction_buttons[1];
+static unsigned fixture_action,fixture_equipment,fixture_creates,fixture_deletes,fixture_builds;
+static float fixture_anchor[3]={4,0,6};
+static int fixture_index=1;
+static bool fixture_can_control(const void *wp){
+    assert(wp==waypoint||wp==interaction_ghost);return fixture_control;
 }
-static int fixture_children(void *item,void **out,int capacity){
-    if(item!=wheel||capacity<2)return 0;
-    out[0]=interaction_buttons[0];out[1]=interaction_buttons[1];return 2;
-}
-static void *fixture_find(void *root,const char *name){(void)root;(void)name;return NULL;}
-static DK2ML_Status fixture_click(void *button){
-    assert(button==interaction_buttons[1]);
-    ++fixture_clicks;return DK2ML_OK;
-}
-static bool fixture_can_control(const void *wp){assert(wp==waypoint);return fixture_control;}
 static void fixture_default(const void *actor,const void *target,const float *anchor,
     uint32_t *action,uint32_t *equipment,float *direction,float *position,bool *flag){
     assert(actor==interaction_actor&&target==interaction_target_entity&&anchor[0]==4&&anchor[2]==6);
     (void)direction;(void)position;(void)flag;
     *action=fixture_action;*equipment=fixture_equipment;
 }
+static void fixture_fill_preview(unsigned action,unsigned equipment,int index){
+    ptr(interaction_ghost,0,vtable);ptr(interaction_ghost,0x1d0,interaction_ghost);
+    number(interaction_ghost,0x1f0,action);number(interaction_ghost,0x1f4,3);
+    number(interaction_ghost,0x21c,equipment);number(interaction_ghost,0x220,2);
+    memcpy(interaction_ghost+0x22c,fixture_anchor,12);number(interaction_ghost,0x238,(uint32_t)index);
+}
+static bool fixture_build(void *input,const void *entity,float *anchor,int index){
+    assert(input==interaction_input&&entity==interaction_actor);
+    assert(anchor[0]==4&&anchor[2]==6&&index==fixture_index);
+    ++fixture_builds;fixture_fill_preview(fixture_action,fixture_equipment,index);return true;
+}
+static void fixture_create(void *wp){
+    assert(wp==interaction_ghost&&fixture_preview==(uintptr_t)wp);
+    uint32_t equipment=0;memcpy(&equipment,interaction_ghost+0x21c,4);
+    assert(equipment==fixture_equipment);++fixture_creates;
+}
+static void fixture_delete(void *wp){assert(wp==waypoint);++fixture_deletes;}
+static uintptr_t fixture_hover(void){return (uintptr_t)interaction_actor;}
 static void test_default_interaction(void){
-    static const DK2ML_API fixture={.GuiShow=mock_show,.GuiIsShown=fixture_shown,
-        .GuiChildren=fixture_children,.GuiFind=fixture_find,.GuiClick=fixture_click};
-    const DK2ML_API *saved=api;api=&fixture;
+    uintptr_t saved_hover=hovered_human_fn;
+    interaction_build=fixture_build;interaction_create=fixture_create;interaction_delete=fixture_delete;
     interaction_default=fixture_default;interaction_can_control=fixture_can_control;
-    fixture_preview=(uintptr_t)waypoint;interaction_preview_slot=(uintptr_t)&fixture_preview;
-    human_type_113=2;fixture_control=true;fixture_action=21;fixture_equipment=3;
-    ptr(client,744+16,interaction_actor);ptr(client,744+24,interaction_target_entity);
+    fixture_input=(uintptr_t)interaction_input;interaction_input_slot=(uintptr_t)&fixture_input;
+    fixture_preview=(uintptr_t)interaction_ghost;interaction_preview_slot=(uintptr_t)&fixture_preview;
+    interaction_hover_origin=(uintptr_t)fixture_anchor;interaction_hover_index=(uintptr_t)&fixture_index;
+    hovered_human_fn=(uintptr_t)fixture_hover;
+    human_type_113=2;fixture_control=true;fixture_action=28;fixture_equipment=16;
+    ptr(client,0x28,base_panel);ptr(client,744+16,interaction_actor);ptr(client,744+24,interaction_target_entity);
     ptr(interaction_actor,0,interaction_table);ptr(interaction_table,8,(void*)human_type_113);
     number(interaction_actor,0x10,2);number(interaction_actor,0x32c,9);interaction_actor[0x333]=1;
-    const float hp=100,anchor[3]={4,0,6};memcpy(interaction_actor+0x28,&hp,4);
-    memcpy(waypoint+0x22c,anchor,12);number(interaction_target_entity,0x10,3);
-    number(waypoint,0x220,2);number(waypoint,0x1f4,3);
-    number(client,0x10583c,0);number(wheel,856,1);wheel[128]=0;
-    ptr(wheel,848,&wheel_target);wheel_target=3;
-    for(unsigned i=0;i<2;++i){
-        interaction_buttons[i][144]=1;
-        interaction_lists[i][0]=interaction_actions[i];
-        ptr(interaction_buttons[i],272,interaction_lists[i]);number(interaction_buttons[i],280,1);
-        number(interaction_actions[i],8,6);number(interaction_actions[i],40,81);
-        number(interaction_actions[i],64,21);number(interaction_actions[i],68,i?3:2);
-    }
-    fixture_clicks=0;dispatch_default_interaction();assert(fixture_clicks==1);
-    wheel_target=0;dispatch_default_interaction();assert(fixture_clicks==2);
-    fixture_preview=(uintptr_t)interaction_actor;dispatch_default_interaction();assert(fixture_clicks==2);
-    fixture_preview=(uintptr_t)waypoint;wheel_target=3;
-    fixture_action=22;dispatch_default_interaction();assert(fixture_clicks==2);
-    fixture_action=21;fixture_equipment=7;dispatch_default_interaction();assert(fixture_clicks==2);
-    fixture_equipment=3;interaction_buttons[1][144]=0;dispatch_default_interaction();assert(fixture_clicks==2);
-    interaction_buttons[1][144]=1;fixture_control=false;dispatch_default_interaction();assert(fixture_clicks==2);
-    fixture_control=true;ptr(client,744+24,NULL);dispatch_default_interaction();assert(fixture_clicks==2);
-    ptr(client,744+24,interaction_target_entity);fixture_action=0;dispatch_default_interaction();assert(fixture_clicks==2);
-    fixture_action=21;number(interaction_actor,0x32c,8);dispatch_default_interaction();assert(fixture_clicks==2);
-    // An identical ghost is an addition, not a removable order.
-    number(interaction_actor,0x32c,9);
-    number(waypoint,0x1f0,21);number(waypoint,0x1f4,3);
-    number(waypoint,0x21c,3);number(waypoint,0x228,0);
-    events=changes=hides=0;wheel[128]=0;
-    dispatch_default_interaction();assert(fixture_clicks==3&&!events&&!changes);
-    // The exact committed action toggles off through the same native path as G.
-    fixture_preview=(uintptr_t)interaction_actor;wheel_target=3;
-    dispatch_default_interaction();assert(fixture_clicks==3&&events==1&&event_seen==82&&!changes&&hides==1);
-    // With no indirect wheel target, the committed waypoint itself supplies it.
-    wheel[128]=0;wheel_target=0;number(waypoint,0x228,2);
-    dispatch_default_interaction();assert(fixture_clicks==3&&events==1&&changes==1&&hides==2);
-    uint32_t stored_code=0;memcpy(&stored_code,waypoint+0x228,4);assert(stored_code==2);
-    // A different equipment or action must not be deleted or assigned from
-    // the existing-only fallback; with a live wheel offer normal add applies.
-    wheel[128]=0;number(waypoint,0x21c,7);
-    dispatch_default_interaction();assert(fixture_clicks==3&&events==1&&changes==1);
-    number(waypoint,0x21c,3);number(waypoint,0x1f0,22);
-    dispatch_default_interaction();assert(fixture_clicks==3&&events==1&&changes==1);
-    wheel_target=3;dispatch_default_interaction();assert(fixture_clicks==4&&events==1&&changes==1);
-    number(waypoint,0x1f0,21);number(waypoint,0x1f4,4);
-    dispatch_default_interaction();assert(fixture_clicks==5&&events==1&&changes==1);
-    // Observed custom kick: resolver 28/16, button 28/0. Keep native
-    // exact equipment matches first and do not broaden other actions.
-    fixture_action=28;fixture_equipment=16;wheel[128]=0;
-    fixture_preview=(uintptr_t)waypoint;
-    number(interaction_actions[0],64,28);number(interaction_actions[0],68,7);
-    number(interaction_actions[1],64,28);number(interaction_actions[1],68,0);
-    number(waypoint,0x1f0,0);number(waypoint,0x1f4,3);
-    number(waypoint,0x21c,0);number(waypoint,0x228,0);
-    dispatch_default_interaction();assert(fixture_clicks==6&&events==1&&changes==1);
-    // Exact match wins even if a zero-equipment alias is encountered first.
-    number(interaction_actions[0],68,0);number(interaction_actions[1],68,16);
-    dispatch_default_interaction();assert(fixture_clicks==7&&events==1&&changes==1);
-    number(interaction_actions[0],68,7);number(interaction_actions[1],68,0);
-    fixture_preview=(uintptr_t)interaction_actor;number(waypoint,0x1f0,28);
-    dispatch_default_interaction();assert(fixture_clicks==7&&events==2&&changes==1&&hides==3);
-    wheel[128]=0;number(waypoint,0x228,2);
-    dispatch_default_interaction();assert(fixture_clicks==7&&events==2&&changes==2&&hides==4);
-    wheel[128]=0;fixture_preview=(uintptr_t)waypoint;
-    fixture_action=27;number(interaction_actions[1],64,27);
-    dispatch_default_interaction();assert(fixture_clicks==7&&events==2&&changes==2);
-    interaction_default=NULL;interaction_can_control=NULL;api=saved;
-    puts("PASS: default interaction matches native target/action/equipment, toggles only committed matching actions, retains go-codes, accepts shared ownership and rejects stale or unavailable offers.");
+    const float hp=100;memcpy(interaction_actor+0x28,&hp,4);
+    number(interaction_actor,0xda4,0);number(interaction_actor,0xdc8,3);
+    memcpy(interaction_actor+108,fixture_anchor,12);number(interaction_target_entity,0x10,3);
+    number(client,0x10583c,0);number(interaction_input,0xc,2);
+    InteractionHover hover={0};assert(interaction_read_hover(&hover));
+    fixture_fill_preview(28,16,1);
+    unsigned char payload[84];memcpy(payload,interaction_ghost+0x1f0,84);
+    interaction_apply(&hover,false);assert(fixture_creates==1&&!fixture_builds);
+    assert(!memcmp(payload,interaction_ghost+0x1f0,84));
+    // Stale or unlinked preview is rebuilt at the current snapped point.
+    number(interaction_ghost,0x238,2);
+    interaction_apply(&hover,false);assert(fixture_creates==2&&fixture_builds==1);
+    // No target, no action and failed native ownership must never submit.
+    number(interaction_ghost,0x1f4,0);
+    interaction_apply(&hover,false);assert(fixture_creates==2);
+    fixture_fill_preview(0,16,1);interaction_apply(&hover,false);assert(fixture_creates==2);
+    fixture_fill_preview(28,16,1);fixture_control=false;
+    interaction_apply(&hover,false);assert(fixture_creates==2);fixture_control=true;
+    fixture_index=3;interaction_apply(&hover,false);assert(fixture_creates==2);
+    fixture_index=1;number(interaction_actor,0xd84,2);
+    assert(!interaction_read_hover(&hover));interaction_apply(&hover,false);assert(fixture_creates==2);
+    number(interaction_actor,0xd84,0);number(interaction_input,0x130,1);
+    assert(!interaction_read_hover(&hover));number(interaction_input,0x130,0);
+    number(interaction_actor,0x32c,8);assert(!interaction_read_hover(&hover));number(interaction_actor,0x32c,9);
+    assert(interaction_read_hover(&hover));
+    // Body anchor is index zero even without a drawn path.
+    fixture_index=0;number(interaction_actor,0xdc8,0);
+    interaction_apply(&hover,true);assert(fixture_creates==3&&fixture_builds==2);
+    fixture_index=1;number(interaction_actor,0xdc8,3);
+    // A committed waypoint is resolved before the ghost. Exact native tuple
+    // toggles off; a go-code is retained by the existing native action update.
+    ptr(waypoint,0,vtable);ptr(waypoint,0x1d0,waypoint);number(waypoint,0x10,1);
+    number(waypoint,0x1f0,28);number(waypoint,0x1f4,3);number(waypoint,0x21c,16);
+    number(waypoint,0x220,2);number(waypoint,0x228,0);number(waypoint,0x238,1);
+    memcpy(waypoint+0x22c,fixture_anchor,12);number(interaction_input,0xc,1);
+    assert(interaction_read_hover(&hover));events=changes=hides=0;
+    interaction_apply(&hover,false);assert(fixture_deletes==1&&!changes&&!events&&fixture_creates==3);
+    number(waypoint,0x228,2);
+    interaction_apply(&hover,false);assert(fixture_deletes==1&&changes==1&&!events&&fixture_creates==3);
+    uint32_t code=0;memcpy(&code,waypoint+0x228,4);assert(code==2);
+    number(waypoint,0x21c,0);interaction_apply(&hover,false);assert(changes==1&&fixture_creates==3);
+    number(waypoint,0x21c,16);number(waypoint,0x1f0,27);
+    interaction_apply(&hover,false);assert(changes==1&&fixture_creates==3);
+    number(waypoint,0x1f0,28);number(waypoint,0x1f4,0);
+    interaction_apply(&hover,false);assert(changes==1&&fixture_creates==3);
+    number(waypoint,0x1f4,3);number(waypoint,0x220,4);
+    interaction_apply(&hover,false);assert(changes==1&&fixture_creates==3);
+    number(waypoint,0x220,2);fixture_control=false;
+    interaction_apply(&hover,false);assert(changes==1&&fixture_creates==3);
+    // A request cannot survive changing hover identity or a cancellation.
+    InteractionHover changed=hover;changed.raw_id=2;
+    assert(!interaction_same_hover(&hover,&changed));
+    interaction_pending.hover=hover;cancel_interaction();assert(!interaction_pending.hover.input);
+    hovered_human_fn=saved_hover;interaction_build=NULL;interaction_create=NULL;interaction_delete=NULL;
+    interaction_default=NULL;interaction_can_control=NULL;
+    puts("PASS: native idle interaction submits the untouched preview, validates main-path/body anchors and toggles only exact committed defaults with go-code retention.");
 }
+
 int main(void){
     test_door_sync_solo_pie();
     test_door_sync_handoff_window();

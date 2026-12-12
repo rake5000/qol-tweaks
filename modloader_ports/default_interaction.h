@@ -1,28 +1,48 @@
 #ifndef R5K_DEFAULT_INTERACTION_H
 #define R5K_DEFAULT_INTERACTION_H
-// 114-B: use the same staged native wheel as the other contextual hotkeys.
-// Resolve the default for its own target and snapped waypoint position.
-static uintptr_t interaction_preview_slot;
+// 114-B: use the native idle hover preview and standalone main-path request.
+// No wheel setup (which clears the offered action), path edits or XML matching.
+static uintptr_t interaction_input_slot,interaction_preview_slot;
+static uintptr_t interaction_hover_origin,interaction_hover_index;
+static bool (*interaction_build)(void *,const void *,float *,int);
+static void (*interaction_create)(void *);
+static void (*interaction_delete)(void *);
 static void (*interaction_default)(const void *,const void *,const float *,
     uint32_t *,uint32_t *,float *,float *,bool *);
 static bool (*interaction_can_control)(const void *);
 
 static bool init_default_interaction(void) {
     if(!hotkeys_114||!qol_build_114b)return false;
+    uintptr_t input=(uintptr_t)api->ResolveSymbol("g_pGameInput");
     uintptr_t preview=(uintptr_t)api->ResolveSymbol("ActionWP_Client::s_potential");
+    uintptr_t build=(uintptr_t)api->ResolveSymbol("GameInput::UpdatePotentialActionWaypoint");
+    uintptr_t create=(uintptr_t)api->ResolveSymbol("ActionWP_Client::RequestActionWaypointCreation");
+    uintptr_t remove=(uintptr_t)api->ResolveSymbol("ActionWP_Client::OnDelete");
     uintptr_t resolve=(uintptr_t)api->ResolveSymbol("ActionWP_Client::GetDefaultAction");
     uintptr_t control=(uintptr_t)api->ResolveSymbol("ActionWP_Client::Net_CanLocalClientControl");
-    if(preview!=image+0x100cf58||resolve!=image+0x997c0||control!=image+0x9ff70||
-       human_type_113!=image+0xaa3b0||api->GetTypeSize("sActionWP")!=84||
+    if(input!=image+0x100f700||global_client_113!=image+0x1039c60||
+       preview!=image+0x100cf58||build!=image+0x130420||create!=image+0x9bab0||
+       remove!=image+0x9ad30||resolve!=image+0x997c0||control!=image+0x9ff70||
+       (uintptr_t)change_waypoint_action_113!=image+0x9b0e0||
+       human_type_113!=image+0xaa3b0||waypoint_type_113!=image+0x97740||
+       hovered_human_fn!=image+0x135fd0||api->GetTypeSize("sActionWP")!=84||
        api->GetFieldOffset("ActionWP_Client","m_action")!=0x1f0||
-       api->GetFieldOffset("GameCommon","m_entityPool")!=0x2e8||
-       !api->GuiChildren||!api->GuiClick||!api->GuiFind)return false;
+       api->GetFieldOffset("sActionWP","ownerId")!=48||
+       api->GetFieldOffset("sActionWP","gocode")!=56||
+       api->GetFieldOffset("Human_Client","m_path")!=0xd90||
+       api->GetFieldOffset("GameCommon","m_entityPool")!=0x2e8)return false;
     if(image==(uintptr_t)GetModuleHandleW(NULL)){
-        static const unsigned char expected[]={0x40,0x53,0x48,0x83,0xec,0x20,0x8b,0x91,0x20,0x02,0x00,0x00};
-        unsigned char actual[sizeof expected];
-        if(!read_at(control,actual,sizeof actual)||memcmp(actual,expected,sizeof actual))return false;
+        static const unsigned char control_bytes[]={0x40,0x53,0x48,0x83,0xec,0x20,0x8b,0x91,0x20,0x02,0x00,0x00};
+        static const unsigned char create_bytes[]={0x48,0x8b,0xc4,0x55,0x53,0x48,0x8d,0x68,0xa1,0x48,0x81,0xec};
+        unsigned char actual[12];
+        if(!read_at(control,actual,12)||memcmp(actual,control_bytes,12)||
+           !read_at(create,actual,12)||memcmp(actual,create_bytes,12))return false;
     }
-    interaction_preview_slot=preview;
+    interaction_input_slot=input;interaction_preview_slot=preview;
+    interaction_hover_origin=image+0x13b6d90;interaction_hover_index=image+0x13afe30;
+    interaction_build=(bool (*)(void *,const void *,float *,int))build;
+    interaction_create=(void (*)(void *))create;
+    interaction_delete=(void (*)(void *))remove;
     interaction_default=(void (*)(const void *,const void *,const float *,uint32_t *,uint32_t *,float *,float *,bool *))resolve;
     interaction_can_control=(bool (*)(const void *))control;
     return true;
@@ -33,176 +53,175 @@ static bool interaction_entity(uintptr_t client,uint32_t id,uintptr_t *entity) {
         read_at(client+0x2e8+(uintptr_t)id*8,entity,8)&&*entity&&
         read_at(*entity+0x10,&actual,4)&&actual==id;
 }
+static bool interaction_type(uintptr_t entity,uintptr_t expected) {
+    uintptr_t table=0,type=0;
+    return entity&&expected&&read_at(entity,&table,8)&&table&&
+        read_at(table+8,&type,8)&&type==expected;
+}
 static bool interaction_human(uintptr_t human) {
-    uintptr_t table=0,type=0;float health=0;
-    return human&&read_at(human,&table,8)&&table&&
-        read_at(table+8,&type,8)&&type==human_type_113&&
+    float health=0;
+    return interaction_type(human,human_type_113)&&
         read_at(human+0x28,&health,4)&&isfinite(health)&&health>0;
 }
-static bool interaction_target(const ActionWheelContext *context,uint32_t *id,uintptr_t *entity,bool *existing_only) {
-    uintptr_t indirect=0,potential=0;uint32_t owner=0,action=0;
-    *id=0;*existing_only=false;
-    // The vanilla wheel target is authoritative. Without it, read only the
-    // wheel's own waypoint. A committed interaction's target is sufficient
-    // for matching/removing that action, but not for inventing a new offer.
-    if(!read_at(context->wheel+848,&indirect,8)||!indirect||
-       !read_at(indirect,id,4)||!*id){
-        if(!read_at(interaction_preview_slot,&potential,8)||!potential||
-           !read_at(context->waypoint+0x220,&owner,4)||owner!=context->human_id||
-           !read_at(context->waypoint+0x1f4,id,4))return false;
-        if(potential!=context->waypoint){
-            if(!read_at(context->waypoint+0x1f0,&action,4)||!action)return false;
-            *existing_only=true;
-        }
-    }
-    return interaction_entity(context->client,*id,entity);
+static bool interaction_finite(const float p[3]){
+    return isfinite(p[0])&&isfinite(p[1])&&isfinite(p[2]);
 }
-typedef struct {uint32_t target,action,equipment;uintptr_t entity;bool existing_only;} InteractionChoice;
-static bool interaction_choice(const ActionWheelContext *context,InteractionChoice *choice) {
-    InteractionChoice result={0};
-    float anchor[3],direction[3]={0},position[3]={0};bool flag=false;
-    if(!interaction_default||!interaction_can_control||!interaction_human(context->human)||
-       !interaction_can_control((const void *)context->waypoint)||
-       !interaction_target(context,&result.target,&result.entity,&result.existing_only)||
-       !read_at(context->waypoint+0x22c,anchor,sizeof anchor)||
-       !isfinite(anchor[0])||!isfinite(anchor[1])||!isfinite(anchor[2]))return false;
-    interaction_default((const void *)context->human,(const void *)result.entity,anchor,
-        &result.action,&result.equipment,direction,position,&flag);
-    if(!result.action)return false;
-    *choice=result;return true;
+typedef struct {
+    uintptr_t input,client,map,human,raw;
+    uint32_t owner,raw_id;
+} InteractionHover;
+typedef struct {
+    uint32_t action,target,equipment,owner,go_code;
+    float origin[3];
+    int index;
+} InteractionRecord;
+static bool interaction_record(uintptr_t wp,InteractionRecord *out){
+    InteractionRecord rec={0};uintptr_t link=0;
+    if(!interaction_type(wp,waypoint_type_113)||
+       !read_at(wp+0x1d0,&link,8)||!link||link==wp+0x1d0||
+       !read_at(wp+0x1f0,&rec.action,4)||!read_at(wp+0x1f4,&rec.target,4)||
+       !read_at(wp+0x21c,&rec.equipment,4)||!read_at(wp+0x220,&rec.owner,4)||
+       !read_at(wp+0x228,&rec.go_code,4)||!read_at(wp+0x22c,rec.origin,12)||
+       !read_at(wp+0x238,&rec.index,4)||!interaction_finite(rec.origin))return false;
+    *out=rec;return true;
 }
-static void *interaction_button(void *node,const InteractionChoice *choice,unsigned depth,unsigned *visited,unsigned *diagnostics) {
-    if(!node||depth>12||++*visited>512||!api->GuiIsShown(node))return NULL;
-    unsigned char accepts=0;uintptr_t actions=0;int count=0;
-    uintptr_t click=(uintptr_t)node+168+2*48;
-    if(read_at((uintptr_t)node+144,&accepts,1)&&accepts&&
-       read_at(click+16,&count,4)&&count>0&&count<=32&&read_at(click+8,&actions,8)&&actions){
-        for(int i=0;i<count;++i){
-            uintptr_t a=0;uint32_t kind=0,event=0,type=0,equipment=0;
-            if(read_at(actions+i*8,&a,8)&&a&&read_at(a+8,&kind,4)&&kind==6&&
-               read_at(a+40,&event,4)&&event==xml_free_events.clicked&&
-               read_at(a+64,&type,4)&&read_at(a+68,&equipment,4)){
-                if(diagnostics&&*diagnostics<40&&api->Log){
-                    ++*diagnostics;
-                    api->Log("DIAG-X available button: action=%u equipment=%u.",type,equipment);
-                }
-                if(type==choice->action&&equipment==choice->equipment&&!diagnostics)return node;
+static bool interaction_main_index(uintptr_t human,int index,bool body){
+    int mode=0,first=-1,count=-1;
+    if(!read_at(human+0xd84,&mode,4)||mode==2||
+       !read_at(human+0xda4,&first,4)||!read_at(human+0xdc8,&count,4)||
+       count<0||count>8192||index<0)return false;
+    // The native body menu uses the zero anchor even without a drawn path.
+    if(body&&index==0)return true;
+    return first>=0&&first<=count&&index>=first&&index<count;
+}
+static bool interaction_read_hover(InteractionHover *out){
+    InteractionHover c={0};uintptr_t checked=0;int capture=-1,mode=0;
+    if(!interaction_create||!interaction_build||!interaction_delete||
+       !interaction_default||!interaction_can_control||!hovered_human_fn||
+       !read_at(interaction_input_slot,&c.input,8)||!c.input||
+       !read_at(c.input+0x130,&capture,4)||capture!=0||
+       !read_at(global_client_113,&c.client,8)||!c.client||
+       !read_at(c.client+0x28,&c.map,8)||!c.map||
+       !read_at(c.input+0xc,&c.raw_id,4)||
+       !interaction_entity(c.client,c.raw_id,&c.raw))return false;
+    c.human=((uintptr_t (*)(void))hovered_human_fn)();
+    if(!interaction_human(c.human)||!owned_human(c.human,c.client,&c.owner,true)||
+       !interaction_entity(c.client,c.owner,&checked)||checked!=c.human||
+       !read_at(c.human+0xd84,&mode,4)||mode==2)return false;
+    *out=c;return true;
+}
+static bool interaction_same_hover(const InteractionHover *a,const InteractionHover *b){
+    return a->input==b->input&&a->client==b->client&&a->map==b->map&&
+        a->human==b->human&&a->raw==b->raw&&a->owner==b->owner&&a->raw_id==b->raw_id;
+}
+static bool interaction_matches_default(const InteractionHover *hover,const InteractionRecord *rec){
+    uintptr_t target=0;
+    uint32_t action=0,equipment=0;float direction[3]={0},position[3]={0};bool automatic=false;
+    if(!rec->action||!interaction_entity(hover->client,rec->target,&target))return false;
+    interaction_default((const void *)hover->human,(const void *)target,rec->origin,
+        &action,&equipment,direction,position,&automatic);
+    // The automatic-placement flag belongs to Path::AddToPath; X is a
+    // standalone explicit order. Match the complete stored native tuple.
+    return action==rec->action&&equipment==rec->equipment;
+}
+static bool interaction_same_anchor(const float a[3],const float b[3]){
+    return fabsf(a[0]-b[0])<=0.02f&&fabsf(a[2]-b[2])<=0.02f;
+}
+static bool interaction_preview_record(const InteractionHover *hover,int index,bool body,
+    uintptr_t *preview,InteractionRecord *rec){
+    return read_at(interaction_preview_slot,preview,8)&&*preview&&
+        interaction_record(*preview,rec)&&rec->owner==hover->owner&&rec->index==index&&
+        interaction_main_index(hover->human,rec->index,body);
+}
+static void interaction_apply(const InteractionHover *hover,bool body){
+    uintptr_t preview=0,target=0;InteractionRecord rec={0};
+    if(!read_at(interaction_preview_slot,&preview,8))return;
+    if(hover->raw!=preview&&interaction_type(hover->raw,waypoint_type_113)){
+        // A committed action under the cursor takes precedence over any ghost.
+        if(!interaction_record(hover->raw,&rec)||rec.owner!=hover->owner||
+           !interaction_main_index(hover->human,rec.index,rec.index==0)||
+           !interaction_can_control((const void *)hover->raw))return;
+        if(rec.action){
+            if(!interaction_matches_default(hover,&rec)){
+                if(api->Log)api->Log("DIAG-X committed action is not the native default: owner=%u target=%u action=%u equipment=%u.",rec.owner,rec.target,rec.action,rec.equipment);
+                return;
             }
+            if(rec.go_code)change_waypoint_action_113((void *)hover->raw,0,0,0);
+            else interaction_delete((void *)hover->raw);
+            if(api->Log)api->Log("DIAG-X native removal requested: owner=%u target=%u action=%u equipment=%u retained code=%u.",rec.owner,rec.target,rec.action,rec.equipment,rec.go_code);
+            return;
+        }
+        // An existing code-only marker is not a new path hover. Leave it
+        // untouched until native combination behavior has been verified.
+        return;
+    }
+    int index=0;float anchor[3]={0};
+    if(body){
+        if(hover->raw!=hover->human||!read_at(hover->human+108,anchor,12))return;
+    }else if(!read_at(interaction_hover_origin,anchor,12)||
+             !read_at(interaction_hover_index,&index,4))return;
+    if(!interaction_finite(anchor)||!interaction_main_index(hover->human,index,body)){
+        if(api->Log)api->Log("DIAG-X invalid main-path hover: owner=%u raw=%u index=%d body=%d.",hover->owner,hover->raw_id,index,body);
+        return;
+    }
+    // Prefer the preview just refreshed by the native idle update. Rebuild
+    // only for a valid current anchor whose preview does not match.
+    if(!interaction_preview_record(hover,index,body,&preview,&rec)||
+       !interaction_same_anchor(rec.origin,anchor)){
+        float copy[3];memcpy(copy,anchor,sizeof copy);
+        const void *entity=(const void *)(body||hover->raw==preview?hover->human:hover->raw);
+        if(!interaction_build((void *)hover->input,entity,copy,index)||
+           !interaction_preview_record(hover,index,body,&preview,&rec)){
+            if(api->Log)api->Log("DIAG-X native preview unavailable after rebuild: owner=%u raw=%u index=%d body=%d.",hover->owner,hover->raw_id,index,body);
+            return;
         }
     }
-    void *children[128];int n=api->GuiChildren(node,children,128);
-    if(n<0||n>128)return NULL;
-    for(int i=0;i<n;++i){
-        void *found=interaction_button(children[i],choice,depth+1,visited,diagnostics);
-        if(found)return found;
+    if(!rec.action||!interaction_entity(hover->client,rec.target,&target)||
+       !interaction_can_control((const void *)preview)){
+        if(api->Log)api->Log("DIAG-X no controllable default offer: owner=%u target=%u action=%u equipment=%u index=%d.",rec.owner,rec.target,rec.action,rec.equipment,rec.index);
+        return;
     }
-    return NULL;
+    // The exact singleton's full native 84-byte payload remains untouched.
+    // Standalone event 34 sends the main-path branch bit. No path-edit event.
+    interaction_create((void *)preview);
+    if(api->Log)api->Log("DIAG-X native creation requested: owner=%u target=%u action=%u equipment=%u index=%d body=%d.",rec.owner,rec.target,rec.action,rec.equipment,rec.index,body);
 }
-// Observed on 114-B: the locked-door kick default returns action 28 /
-// equipment 16, while the modded native wheel exposes action 28 / 0.
-// Do not treat zero as a wildcard for any other action or equipment.
-static bool interaction_kick_equivalent(const InteractionChoice *choice,uint32_t equipment) {
-    return choice->action==28&&choice->equipment==16&&equipment==0;
+typedef struct {InteractionHover hover;POINT point;} InteractionRequest;
+static InteractionRequest interaction_pending;
+static void cancel_interaction(void){
+    AcquireSRWLockExclusive(&queue_lock);
+    memset(&interaction_pending,0,sizeof interaction_pending);
+    ReleaseSRWLockExclusive(&queue_lock);
 }
-static void *interaction_find_button(void *wheel,const InteractionChoice *choice,unsigned *visited) {
-    void *button=interaction_button(wheel,choice,0,visited,NULL);
-    if(button||!interaction_kick_equivalent(choice,0))return button;
-    InteractionChoice alias=*choice;
-    alias.equipment=0;*visited=0;
-    button=interaction_button(wheel,&alias,0,visited,NULL);
-    if(button&&api->Log)api->Log("DIAG-X kick: native default equipment 16 matched available equipment 0.");
-    return button;
+static bool queue_interaction(HWND window){
+    InteractionRequest request={0};RECT bounds;
+    if(!GetCursorPos(&request.point)||!ScreenToClient(window,&request.point)||
+       !GetClientRect(window,&bounds)||!PtInRect(&bounds,request.point)||
+       !interaction_read_hover(&request.hover))return false;
+    AcquireSRWLockExclusive(&queue_lock);
+    if(!interaction_pending.hover.input&&!queued_key&&!pending&&!atomic_load(&native_button_request))
+        interaction_pending=request;
+    ReleaseSRWLockExclusive(&queue_lock);
+    return true;
 }
-static bool interaction_cursor_scope(bool wheel_open) {
-    if(!interaction_default||!interaction_can_control)return false;
-    if(wheel_open){
-        ActionWheelContext context;uint32_t target;uintptr_t entity;bool existing_only;
-        return read_action_wheel_owned(&context,true,true)&&interaction_target(&context,&target,&entity,&existing_only);
+static void interaction_post(void){
+    InteractionRequest request={0};
+    AcquireSRWLockExclusive(&queue_lock);
+    request=interaction_pending;memset(&interaction_pending,0,sizeof interaction_pending);
+    ReleaseSRWLockExclusive(&queue_lock);
+    if(!request.hover.input)return;
+    HWND window=NULL;state s={0};POINT point;InteractionHover live={0};
+    if(!enabled||!game_foreground(&window)||window!=hooked_window||
+       !get_state(&s)||!s.playing||s.wheel_open||s.other_panel||
+       position_request.active||pending||atomic_load(&native_button_request)||
+       ((GetAsyncKeyState(VK_LBUTTON)|GetAsyncKeyState(VK_RBUTTON))&0x8000)||
+       !GetCursorPos(&point)||!ScreenToClient(window,&point)||
+       point.x!=request.point.x||point.y!=request.point.y||
+       !interaction_read_hover(&live)||!interaction_same_hover(&request.hover,&live)){
+        if(api->Log)api->Log("DIAG-X cancelled: idle hover or input scope changed.");
+        return;
     }
-    uintptr_t client=0,human=0,checked=0;uint32_t id=0;
-    if(!hovered_human_fn||!read_at(global_client_113,&client,8)||!client)return false;
-    human=((uintptr_t (*)(void))hovered_human_fn)();
-    return interaction_human(human)&&owned_human(human,client,&id,true)&&
-        interaction_entity(client,id,&checked)&&checked==human;
-}
-// Only a real planned waypoint can be toggled off. A potential waypoint
-// may already contain the default in its ghost payload; it is not an order.
-typedef enum { INTERACTION_ADD,INTERACTION_REMOVE,INTERACTION_REJECT } InteractionToggle;
-static InteractionToggle interaction_toggle(const ActionWheelContext *context,const InteractionChoice *choice,uint32_t *go_code) {
-    uintptr_t potential=0;uint32_t action=0,target=0,equipment=0;
-    if(!read_at(interaction_preview_slot,&potential,8)||!potential)return INTERACTION_REJECT;
-    if(context->waypoint==potential)return choice->existing_only?INTERACTION_REJECT:INTERACTION_ADD;
-    if(!read_at(context->waypoint+0x1f0,&action,4)||
-       !read_at(context->waypoint+0x1f4,&target,4)||
-       !read_at(context->waypoint+0x21c,&equipment,4)||
-       !read_at(context->waypoint+0x228,go_code,4))return INTERACTION_REJECT;
-    if(action==choice->action&&target==choice->target&&
-       (equipment==choice->equipment||interaction_kick_equivalent(choice,equipment)))
-        return INTERACTION_REMOVE;
-    return choice->existing_only?INTERACTION_REJECT:INTERACTION_ADD;
-}
-static void dispatch_default_interaction(void) {
-    ActionWheelContext context={0};
-    InteractionChoice choice={0};unsigned visited=0;void *button=NULL;
-    bool opened_by_hotkey=pending==2&&dispatch_key==BIND_DEFAULT_INTERACTION;
-    bool have_context=read_action_wheel_owned(&context,true,true);
-    if(!have_context||!interaction_choice(&context,&choice)){
-        if(api->Log)api->Log("DIAG-X no native default in wheel (context=%d).",have_context);
-        goto finish;
-    }
-    if(api->Log)api->Log("DIAG-X default: owner=%u target=%u action=%u equipment=%u.",
-        context.human_id,choice.target,choice.action,choice.equipment);
-    uint32_t go_code=0;
-    InteractionToggle toggle=interaction_toggle(&context,&choice,&go_code);
-    if(toggle==INTERACTION_REMOVE){
-        uintptr_t gui=0,current=0;
-        bool removed=read_at(global_gui,&gui,8)&&gui&&
-            read_at(gui+wheel_offset,&current,8)&&current==context.wheel&&
-            remove_action_113(gui,context.waypoint,go_code);
-        if(api->Log)api->Log("DIAG-X toggle off: action=%u target=%u equipment=%u retained code=%u accepted=%d.",
-            choice.action,choice.target,choice.equipment,go_code,removed);
-        if(removed&&read_at(gui+wheel_offset,&current,8)&&current==context.wheel&&api->GuiIsShown((void *)current))
-            api->GuiShow((void *)current,0);
-        // Never fall through to adding after a failed removal.
-        goto finish;
-    }
-    if(toggle!=INTERACTION_ADD){
-        if(api->Log)api->Log("DIAG-X toggle rejected: existing-only=%d.",choice.existing_only);
-        goto finish;
-    }
-    button=interaction_find_button((void *)context.wheel,&choice,&visited);
-    if(!button&&api->Log){
-        unsigned listed=0;visited=0;
-        api->Log("DIAG-X first page mismatch: available button parameters follow.");
-        interaction_button((void *)context.wheel,&choice,0,&visited,&listed);
-        api->Log("DIAG-X first page scan: visited=%u listed=%u.",visited,listed);
-    }
-    if(!button&&switch_action_wheel(context.wheel)){
-        ActionWheelContext next={0};InteractionChoice resolved={0};
-        if(!read_action_wheel_owned(&next,true,true)||next.client!=context.client||
-           next.human!=context.human||next.waypoint!=context.waypoint||next.waypoint_id!=context.waypoint_id||
-           !interaction_choice(&next,&resolved)||resolved.entity!=choice.entity||
-           resolved.target!=choice.target||resolved.action!=choice.action||
-           resolved.equipment!=choice.equipment||
-           interaction_toggle(&next,&resolved,&go_code)!=INTERACTION_ADD)goto finish;
-        context=next;visited=0;
-        button=interaction_find_button((void *)context.wheel,&choice,&visited);
-        if(!button&&api->Log){
-            unsigned listed=0;visited=0;
-            api->Log("DIAG-X alternate page mismatch: available button parameters follow.");
-            interaction_button((void *)context.wheel,&choice,0,&visited,&listed);
-            api->Log("DIAG-X alternate page scan: visited=%u listed=%u.",visited,listed);
-        }
-    }
-    if(button){
-        DK2ML_Status status=api->GuiClick(button);
-        if(api->Log)api->Log("DIAG-X native wheel click status=%d.",status);
-        if(status==DK2ML_OK)return;
-    }else if(api->Log)api->Log("DIAG-X no matching available action/equipment button.");
-finish:
-    if(opened_by_hotkey){
-        state s={0};
-        if(get_state(&s)&&s.playing&&s.wheel_open&&!s.other_panel)api->GuiShow((void *)s.wheel,0);
-    }
+    bool body=live.raw==live.human&&cursor_hits_body(live.client,live.human);
+    interaction_apply(&live,body);
 }
 #endif
