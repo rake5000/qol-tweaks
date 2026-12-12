@@ -71,4 +71,4 @@ https://github.com/rake5000/qol-tweaks/
 [h1]Credits[/h1]
 Special thanks to gabrweu for creating Door Kickers 2 Modloader.
 
-[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="Version 0.3.26-dev: Default Interaction (X) now toggles matching planned interactions off and preserves attached go-codes. Runtime validation pending." languageMod="" tags="UI,Other" ugcId="3846437095"/>
+[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="Version 0.3.27-dev: Adds targeted Default Interaction diagnostics for unmatched native wheel action/equipment parameters. Runtime validation pending." languageMod="" tags="UI,Other" ugcId="3846437095"/>

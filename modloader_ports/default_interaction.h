@@ -71,7 +71,7 @@ static bool interaction_choice(const ActionWheelContext *context,InteractionChoi
     if(!result.action)return false;
     *choice=result;return true;
 }
-static void *interaction_button(void *node,const InteractionChoice *choice,unsigned depth,unsigned *visited) {
+static void *interaction_button(void *node,const InteractionChoice *choice,unsigned depth,unsigned *visited,unsigned *diagnostics) {
     if(!node||depth>12||++*visited>512||!api->GuiIsShown(node))return NULL;
     unsigned char accepts=0;uintptr_t actions=0;int count=0;
     uintptr_t click=(uintptr_t)node+168+2*48;
@@ -81,14 +81,19 @@ static void *interaction_button(void *node,const InteractionChoice *choice,unsig
             uintptr_t a=0;uint32_t kind=0,event=0,type=0,equipment=0;
             if(read_at(actions+i*8,&a,8)&&a&&read_at(a+8,&kind,4)&&kind==6&&
                read_at(a+40,&event,4)&&event==xml_free_events.clicked&&
-               read_at(a+64,&type,4)&&type==choice->action&&
-               read_at(a+68,&equipment,4)&&equipment==choice->equipment)return node;
+               read_at(a+64,&type,4)&&read_at(a+68,&equipment,4)){
+                if(diagnostics&&*diagnostics<40&&api->Log){
+                    ++*diagnostics;
+                    api->Log("DIAG-X available button: action=%u equipment=%u.",type,equipment);
+                }
+                if(type==choice->action&&equipment==choice->equipment&&!diagnostics)return node;
+            }
         }
     }
     void *children[128];int n=api->GuiChildren(node,children,128);
     if(n<0||n>128)return NULL;
     for(int i=0;i<n;++i){
-        void *found=interaction_button(children[i],choice,depth+1,visited);
+        void *found=interaction_button(children[i],choice,depth+1,visited,diagnostics);
         if(found)return found;
     }
     return NULL;
@@ -145,8 +150,17 @@ static void dispatch_default_interaction(void) {
         // Never fall through to adding after a failed removal.
         goto finish;
     }
-    if(toggle!=INTERACTION_ADD)goto finish;
-    button=interaction_button((void *)context.wheel,&choice,0,&visited);
+    if(toggle!=INTERACTION_ADD){
+        if(api->Log)api->Log("DIAG-X toggle rejected: existing-only=%d.",choice.existing_only);
+        goto finish;
+    }
+    button=interaction_button((void *)context.wheel,&choice,0,&visited,NULL);
+    if(!button&&api->Log){
+        unsigned listed=0;visited=0;
+        api->Log("DIAG-X first page mismatch: available button parameters follow.");
+        interaction_button((void *)context.wheel,&choice,0,&visited,&listed);
+        api->Log("DIAG-X first page scan: visited=%u listed=%u.",visited,listed);
+    }
     if(!button&&switch_action_wheel(context.wheel)){
         ActionWheelContext next={0};InteractionChoice resolved={0};
         if(!read_action_wheel_owned(&next,true,true)||next.client!=context.client||
@@ -156,7 +170,13 @@ static void dispatch_default_interaction(void) {
            resolved.equipment!=choice.equipment||
            interaction_toggle(&next,&resolved,&go_code)!=INTERACTION_ADD)goto finish;
         context=next;visited=0;
-        button=interaction_button((void *)context.wheel,&choice,0,&visited);
+        button=interaction_button((void *)context.wheel,&choice,0,&visited,NULL);
+        if(!button&&api->Log){
+            unsigned listed=0;visited=0;
+            api->Log("DIAG-X alternate page mismatch: available button parameters follow.");
+            interaction_button((void *)context.wheel,&choice,0,&visited,&listed);
+            api->Log("DIAG-X alternate page scan: visited=%u listed=%u.",visited,listed);
+        }
     }
     if(button){
         DK2ML_Status status=api->GuiClick(button);
