@@ -11,7 +11,7 @@
 static const DK2ML_API *pie_api;
 static bool pie_modern,pie_114_b,brightness_installed,brightness_attempted;
 static bool saved_brightness=true;
-static wchar_t brightness_config[MAX_PATH],legacy_config[MAX_PATH];
+static wchar_t brightness_config[MAX_PATH];
 static uintptr_t pie_brightness_site;
 static const unsigned char pie_brightness_original[]={
  0xf3,0x44,0x0f,0x5f,0xd9,                    // maxss xmm11, xmm1
@@ -41,17 +41,8 @@ extern void pie_brightness_bridge_114_b(void);
 static bool pie_read(uintptr_t p,void *out,size_t size){
  SIZE_T got=0;return p&&ReadProcessMemory(GetCurrentProcess(),(void*)p,out,size,&got)&&got==size;
 }
-static bool read_brightness(const wchar_t *file,const wchar_t *section,bool *value){
- wchar_t text[8];
- if(!GetPrivateProfileStringW(section,L"FullPreviewBrightness",L"",text,8,file))return false;
- if(wcscmp(text,L"0")&&wcscmp(text,L"1"))return false;
- *value=text[0]==L'1';return true;
-}
 static void load_brightness(void){
- bool value=true;
- if(!read_brightness(brightness_config,L"PieBrightness",&value))
-  read_brightness(legacy_config,L"PieTargets",&value);
- pie_full_brightness=saved_brightness=value;
+ pie_full_brightness=saved_brightness=GetPrivateProfileIntW(L"PieBrightness",L"FullPreviewBrightness",1,brightness_config)!=0;
 }
 static bool save_brightness(void){
  return WritePrivateProfileStringW(L"PieBrightness",L"FullPreviewBrightness",pie_full_brightness?L"1":L"0",brightness_config)!=0;
@@ -96,14 +87,9 @@ static void pie_brightness_frame(const DK2ML_Event *event,void *user){
   return;
  }
  brightness_installed=true;
- // Keep an existing QOL preference; otherwise migrate once after validation.
- if(!read_brightness(brightness_config,L"PieBrightness",&saved_brightness)){
-  load_brightness();
-  if(!save_brightness())pie_api->Log("Pie preview brightness: could not persist migrated preference");
- }
  pie_api->Log("Pie preview brightness: ready (QOL Tweaks); enabled=%u",(unsigned)pie_full_brightness);
 }
-int qol_pie_brightness_init(const DK2ML_API *loader,const wchar_t *parent){
+int qol_pie_brightness_init(const DK2ML_API *loader){
  pie_api=loader;
  const unsigned version=loader->GetGameVersion();
  uintptr_t base=0;
@@ -125,11 +111,8 @@ int qol_pie_brightness_init(const DK2ML_API *loader,const wchar_t *parent){
  }
  pie_brightness_site=preview+(pie_114_b?0x79f:pie_modern?0x72d:0x9dc);
  const wchar_t *dir=loader->GetConfigDir();
- const wchar_t *old_suffix=L"Rake5000GameplayTweaks\\pie-targets.ini";
- if(!dir||!dir[0]||!parent||wcslen(dir)+wcslen(L"pie-brightness.ini")>=MAX_PATH||
-    wcslen(parent)+wcslen(old_suffix)>=MAX_PATH)return 1;
+ if(!dir||!dir[0]||wcslen(dir)+wcslen(L"pie-brightness.ini")>=MAX_PATH)return 1;
  swprintf(brightness_config,MAX_PATH,L"%lspie-brightness.ini",dir);
- swprintf(legacy_config,MAX_PATH,L"%ls%ls",parent,old_suffix);
  load_brightness();
  DK2ML_Option o={0};o.structSize=sizeof o;o.type=DK2ML_OPTION_BOOL;
  o.label="Full brightness while drawing pie";

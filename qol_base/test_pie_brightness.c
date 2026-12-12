@@ -5,28 +5,24 @@ extern float pie_test_fade_113(int action);
 extern float pie_test_fade_114_b(int action);
 static void fake_log(const char *format,...){(void)format;}
 DK2ML_Status qol_collect_option(const DK2ML_Option *o){(void)o;return DK2ML_OK;}
-static void test_migration(void){
+static void test_preferences(void){
  wchar_t dir[MAX_PATH];
  assert(GetTempPathW(MAX_PATH,dir));
  assert(GetTempFileNameW(dir,L"pbn",0,brightness_config));
- assert(GetTempFileNameW(dir,L"pbo",0,legacy_config));
- assert(WritePrivateProfileStringW(L"PieTargets",L"FullPreviewBrightness",L"0",legacy_config));
- assert(WritePrivateProfileStringW(L"PieTargets",L"Enabled",L"0",legacy_config));
- load_brightness();assert(!pie_full_brightness&&!saved_brightness);
- assert(save_brightness());
- assert(WritePrivateProfileStringW(L"PieTargets",L"FullPreviewBrightness",L"1",legacy_config));
- load_brightness();assert(!pie_full_brightness);
- brightness_installed=true;pie_full_brightness=true;brightness_changed(NULL,NULL);
+ load_brightness();assert(pie_full_brightness&&saved_brightness);
+ brightness_installed=true;pie_full_brightness=false;brightness_changed(NULL,NULL);
+ assert(!saved_brightness&&GetPrivateProfileIntW(L"PieBrightness",L"FullPreviewBrightness",1,brightness_config)==0);
+ pie_full_brightness=true;load_brightness();assert(!pie_full_brightness&&!saved_brightness);
+ pie_full_brightness=true;brightness_changed(NULL,NULL);
  assert(saved_brightness&&GetPrivateProfileIntW(L"PieBrightness",L"FullPreviewBrightness",0,brightness_config)==1);
- assert(GetPrivateProfileIntW(L"PieTargets",L"Enabled",1,legacy_config)==0);
  brightness_installed=false;
  pie_full_brightness=false;brightness_changed(NULL,NULL);assert(pie_full_brightness);
- assert(DeleteFileW(brightness_config)&&DeleteFileW(legacy_config));
- brightness_config[0]=legacy_config[0]=0;
+ assert(DeleteFileW(brightness_config));
+ brightness_config[0]=0;
 }
 int main(void){
  DK2ML_API api={0};api.Log=fake_log;pie_api=&api;
- test_migration();
+ test_preferences();
  uintptr_t image=(uintptr_t)VirtualAlloc(NULL,0x800000,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
  assert(image);
  pie_brightness_site=image+0x171b3c;
@@ -47,16 +43,15 @@ int main(void){
  *(float*)(image+0x76b6b8)=2.0f;
  wchar_t dir[MAX_PATH];assert(GetTempPathW(MAX_PATH,dir));
  assert(GetTempFileNameW(dir,L"pbn",0,brightness_config));
- assert(GetTempFileNameW(dir,L"pbo",0,legacy_config));
  brightness_attempted=false;brightness_installed=false;
  pie_brightness_frame(NULL,NULL);assert(brightness_installed);
- assert(DeleteFileW(brightness_config)&&DeleteFileW(legacy_config));
+ assert(DeleteFileW(brightness_config));
  assert(pie_brightness_divisor_114_b==(const float*)(image+0x76b6b8));
  assert(pie_brightness_resume==(void*)(pie_brightness_site+sizeof pie_brightness_original_114_b));
  pie_full_brightness=true;assert(pie_test_fade_114_b(4)==1.0f&&pie_test_fade_114_b(17)==0.5f);
  pie_full_brightness=false;assert(pie_test_fade_114_b(4)==0.5f);
  assert(!pie_install_brightness()); /* Do not replace an installed jump. */
  assert(VirtualFree((void*)image,0,MEM_RELEASE));
- puts("PASS: pie brightness preference migration, standalone QOL ownership, guarded native blocks, both modern fade bridges and suppression fade.");
+ puts("PASS: pie brightness ON default, preference persistence, standalone QOL ownership, guarded native blocks, both modern fade bridges and suppression fade.");
  return 0;
 }
