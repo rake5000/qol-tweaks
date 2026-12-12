@@ -2,6 +2,10 @@
 
 Windows x64 native module for Door Kickers 2 114-A and 114-B (silent update), with Modloader 2.0.2 (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game speed controls and shared settings.
 
+## Version 0.3.26-dev
+
+Default Interaction (X) now toggles an existing matching planned action off using the same native deletion path as Sprint (G). Matches action, target and equipment; retains attached go-codes, distinguishes the potential preview from a committed order and uses the committed waypoint's target for removal only when the wheel lacks its indirect target. Different actions continue through the existing native add route when a valid wheel offer is present. 114-B only. The maintainer confirmed 0.3.25-dev adds interactions in game; removal behavior and this build remain to be tested.
+
 ## Version 0.3.25-dev
 
 Reworks Default Interaction (X) to behave like the other cursor hotkeys: hover a trooper or path point, then press X without holding the mouse button. Use the existing staged native wheel, resolve the default for its target and snapped waypoint position, and invoke only the available button matching both the action and equipment. Remove the unsuccessful direct drag-preview request and its pending state. X outside locally controlled hovered humans or a target wheel stays native. On a controlled path with no default the shortcut may open and close a wheel without placing an order. Temporary DIAG-X dispatch logging retained. 114-B only; local build and in-game validation pending.

@@ -39,26 +39,31 @@ static bool interaction_human(uintptr_t human) {
         read_at(table+8,&type,8)&&type==human_type_113&&
         read_at(human+0x28,&health,4)&&isfinite(health)&&health>0;
 }
-static bool interaction_target(const ActionWheelContext *context,uint32_t *id,uintptr_t *entity) {
-    uintptr_t indirect=0,potential=0;uint32_t owner=0;
-    *id=0;
-    // The vanilla wheel target is authoritative. For a reorganized wheel,
-    // use only its matching native potential waypoint, never a nearby object.
+static bool interaction_target(const ActionWheelContext *context,uint32_t *id,uintptr_t *entity,bool *existing_only) {
+    uintptr_t indirect=0,potential=0;uint32_t owner=0,action=0;
+    *id=0;*existing_only=false;
+    // The vanilla wheel target is authoritative. Without it, read only the
+    // wheel's own waypoint. A committed interaction's target is sufficient
+    // for matching/removing that action, but not for inventing a new offer.
     if(!read_at(context->wheel+848,&indirect,8)||!indirect||
        !read_at(indirect,id,4)||!*id){
-        if(!read_at(interaction_preview_slot,&potential,8)||potential!=context->waypoint||
-           !read_at(potential+0x220,&owner,4)||owner!=context->human_id||
-           !read_at(potential+0x1f4,id,4))return false;
+        if(!read_at(interaction_preview_slot,&potential,8)||!potential||
+           !read_at(context->waypoint+0x220,&owner,4)||owner!=context->human_id||
+           !read_at(context->waypoint+0x1f4,id,4))return false;
+        if(potential!=context->waypoint){
+            if(!read_at(context->waypoint+0x1f0,&action,4)||!action)return false;
+            *existing_only=true;
+        }
     }
     return interaction_entity(context->client,*id,entity);
 }
-typedef struct {uint32_t target,action,equipment;uintptr_t entity;} InteractionChoice;
+typedef struct {uint32_t target,action,equipment;uintptr_t entity;bool existing_only;} InteractionChoice;
 static bool interaction_choice(const ActionWheelContext *context,InteractionChoice *choice) {
     InteractionChoice result={0};
     float anchor[3],direction[3]={0},position[3]={0};bool flag=false;
     if(!interaction_default||!interaction_can_control||!interaction_human(context->human)||
        !interaction_can_control((const void *)context->waypoint)||
-       !interaction_target(context,&result.target,&result.entity)||
+       !interaction_target(context,&result.target,&result.entity,&result.existing_only)||
        !read_at(context->waypoint+0x22c,anchor,sizeof anchor)||
        !isfinite(anchor[0])||!isfinite(anchor[1])||!isfinite(anchor[2]))return false;
     interaction_default((const void *)context->human,(const void *)result.entity,anchor,
@@ -91,14 +96,29 @@ static void *interaction_button(void *node,const InteractionChoice *choice,unsig
 static bool interaction_cursor_scope(bool wheel_open) {
     if(!interaction_default||!interaction_can_control)return false;
     if(wheel_open){
-        ActionWheelContext context;uint32_t target;uintptr_t entity;
-        return read_action_wheel_owned(&context,true,true)&&interaction_target(&context,&target,&entity);
+        ActionWheelContext context;uint32_t target;uintptr_t entity;bool existing_only;
+        return read_action_wheel_owned(&context,true,true)&&interaction_target(&context,&target,&entity,&existing_only);
     }
     uintptr_t client=0,human=0,checked=0;uint32_t id=0;
     if(!hovered_human_fn||!read_at(global_client_113,&client,8)||!client)return false;
     human=((uintptr_t (*)(void))hovered_human_fn)();
     return interaction_human(human)&&owned_human(human,client,&id,true)&&
         interaction_entity(client,id,&checked)&&checked==human;
+}
+// Only a real planned waypoint can be toggled off. A potential waypoint
+// may already contain the default in its ghost payload; it is not an order.
+typedef enum { INTERACTION_ADD,INTERACTION_REMOVE,INTERACTION_REJECT } InteractionToggle;
+static InteractionToggle interaction_toggle(const ActionWheelContext *context,const InteractionChoice *choice,uint32_t *go_code) {
+    uintptr_t potential=0;uint32_t action=0,target=0,equipment=0;
+    if(!read_at(interaction_preview_slot,&potential,8)||!potential)return INTERACTION_REJECT;
+    if(context->waypoint==potential)return choice->existing_only?INTERACTION_REJECT:INTERACTION_ADD;
+    if(!read_at(context->waypoint+0x1f0,&action,4)||
+       !read_at(context->waypoint+0x1f4,&target,4)||
+       !read_at(context->waypoint+0x21c,&equipment,4)||
+       !read_at(context->waypoint+0x228,go_code,4))return INTERACTION_REJECT;
+    if(action==choice->action&&target==choice->target&&equipment==choice->equipment)
+        return INTERACTION_REMOVE;
+    return choice->existing_only?INTERACTION_REJECT:INTERACTION_ADD;
 }
 static void dispatch_default_interaction(void) {
     ActionWheelContext context={0};
@@ -111,6 +131,21 @@ static void dispatch_default_interaction(void) {
     }
     if(api->Log)api->Log("DIAG-X default: owner=%u target=%u action=%u equipment=%u.",
         context.human_id,choice.target,choice.action,choice.equipment);
+    uint32_t go_code=0;
+    InteractionToggle toggle=interaction_toggle(&context,&choice,&go_code);
+    if(toggle==INTERACTION_REMOVE){
+        uintptr_t gui=0,current=0;
+        bool removed=read_at(global_gui,&gui,8)&&gui&&
+            read_at(gui+wheel_offset,&current,8)&&current==context.wheel&&
+            remove_action_113(gui,context.waypoint,go_code);
+        if(api->Log)api->Log("DIAG-X toggle off: action=%u target=%u equipment=%u retained code=%u accepted=%d.",
+            choice.action,choice.target,choice.equipment,go_code,removed);
+        if(removed&&read_at(gui+wheel_offset,&current,8)&&current==context.wheel&&api->GuiIsShown((void *)current))
+            api->GuiShow((void *)current,0);
+        // Never fall through to adding after a failed removal.
+        goto finish;
+    }
+    if(toggle!=INTERACTION_ADD)goto finish;
     button=interaction_button((void *)context.wheel,&choice,0,&visited);
     if(!button&&switch_action_wheel(context.wheel)){
         ActionWheelContext next={0};InteractionChoice resolved={0};
@@ -118,7 +153,8 @@ static void dispatch_default_interaction(void) {
            next.human!=context.human||next.waypoint!=context.waypoint||next.waypoint_id!=context.waypoint_id||
            !interaction_choice(&next,&resolved)||resolved.entity!=choice.entity||
            resolved.target!=choice.target||resolved.action!=choice.action||
-           resolved.equipment!=choice.equipment)goto finish;
+           resolved.equipment!=choice.equipment||
+           interaction_toggle(&next,&resolved,&go_code)!=INTERACTION_ADD)goto finish;
         context=next;visited=0;
         button=interaction_button((void *)context.wheel,&choice,0,&visited);
     }

@@ -183,8 +183,30 @@ static void test_default_interaction(void){
     fixture_control=true;ptr(client,744+24,NULL);dispatch_default_interaction();assert(fixture_clicks==2);
     ptr(client,744+24,interaction_target_entity);fixture_action=0;dispatch_default_interaction();assert(fixture_clicks==2);
     fixture_action=21;number(interaction_actor,0x32c,8);dispatch_default_interaction();assert(fixture_clicks==2);
+    // An identical ghost is an addition, not a removable order.
+    number(interaction_actor,0x32c,9);
+    number(waypoint,0x1f0,21);number(waypoint,0x1f4,3);
+    number(waypoint,0x21c,3);number(waypoint,0x228,0);
+    events=changes=hides=0;wheel[128]=0;
+    dispatch_default_interaction();assert(fixture_clicks==3&&!events&&!changes);
+    // The exact committed action toggles off through the same native path as G.
+    fixture_preview=(uintptr_t)interaction_actor;wheel_target=3;
+    dispatch_default_interaction();assert(fixture_clicks==3&&events==1&&event_seen==82&&!changes&&hides==1);
+    // With no indirect wheel target, the committed waypoint itself supplies it.
+    wheel[128]=0;wheel_target=0;number(waypoint,0x228,2);
+    dispatch_default_interaction();assert(fixture_clicks==3&&events==1&&changes==1&&hides==2);
+    uint32_t stored_code=0;memcpy(&stored_code,waypoint+0x228,4);assert(stored_code==2);
+    // A different equipment or action must not be deleted or assigned from
+    // the existing-only fallback; with a live wheel offer normal add applies.
+    wheel[128]=0;number(waypoint,0x21c,7);
+    dispatch_default_interaction();assert(fixture_clicks==3&&events==1&&changes==1);
+    number(waypoint,0x21c,3);number(waypoint,0x1f0,22);
+    dispatch_default_interaction();assert(fixture_clicks==3&&events==1&&changes==1);
+    wheel_target=3;dispatch_default_interaction();assert(fixture_clicks==4&&events==1&&changes==1);
+    number(waypoint,0x1f0,21);number(waypoint,0x1f4,4);
+    dispatch_default_interaction();assert(fixture_clicks==5&&events==1&&changes==1);
     interaction_default=NULL;interaction_can_control=NULL;api=saved;
-    puts("PASS: default interaction matches native target/action/equipment, accepts shared ownership and rejects stale or unavailable offers.");
+    puts("PASS: default interaction matches native target/action/equipment, toggles only committed matching actions, retains go-codes, accepts shared ownership and rejects stale or unavailable offers.");
 }
 int main(void){
     test_door_sync_solo_pie();

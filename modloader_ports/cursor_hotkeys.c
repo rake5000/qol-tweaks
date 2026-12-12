@@ -533,6 +533,17 @@ static bool resolve_action_toggle_113(void) {
     return true;
 }
 
+// Shared native removal path: clear only the action when a go-code remains.
+static bool remove_action_113(uintptr_t gui,uintptr_t waypoint,uint32_t go_code) {
+    if(!go_code){
+        const uint64_t parameters[3]={0};
+        return waypoint_event_113&&waypoint_event_113((void*)gui,delete_waypoint_113,parameters);
+    }
+    if(!change_waypoint_action_113)return false;
+    change_waypoint_action_113((void*)waypoint,0,0,0);
+    return true;
+}
+
 static bool try_toggle_order_113(unsigned binding) {
     unsigned requested_code=waypoint_order_code(binding);
     unsigned requested_action=binding==BIND_CROUCH?xml_free_events.crouch_action:waypoint_order_action(binding);
@@ -554,10 +565,7 @@ static bool try_toggle_order_113(unsigned binding) {
         return go_code==requested_code&&waypoint_event_113((void*)gui,go_code_unchecked_113,parameters);
     uint32_t action=0;
     if(!read_at(waypoint+action_offset_113,&action,sizeof action)||action!=requested_action)return false;
-    if(!go_code)return waypoint_event_113((void*)gui,delete_waypoint_113,parameters);
-    // Use the native action update to remove only the order and retain its go-code.
-    change_waypoint_action_113((void*)waypoint,0,0,0);
-    return true;
+    return remove_action_113(gui,waypoint,go_code);
 }
 #endif
 
