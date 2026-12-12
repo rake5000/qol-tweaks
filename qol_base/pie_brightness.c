@@ -91,20 +91,12 @@ static void pie_brightness_frame(const DK2ML_Event *event,void *user){
  (void)event;(void)user;
  if(brightness_attempted)return;
  brightness_attempted=true;
- // GetInterface is valid after PLUGINS_LOADED. Old GT v1 installs this same
- // block on its first FRAME; defer even if its patch has not run yet.
- uint32_t version=0;
- const void *provider=pie_api->GetInterface("Rake5000.Settings.PieTargets",1,&version);
- if(provider&&version<2){
-  pie_api->Log("Pie preview brightness: owned by older Gameplay Tweaks; QOL defers.");
-  return;
- }
  if(!pie_install_brightness()){
   pie_api->Log("Pie preview brightness: unavailable (native fade block changed or already patched).");
   return;
  }
  brightness_installed=true;
- // Keep an existing QOL preference. Migrate once, only when we own the patch.
+ // Keep an existing QOL preference; otherwise migrate once after validation.
  if(!read_brightness(brightness_config,L"PieBrightness",&saved_brightness)){
   load_brightness();
   if(!save_brightness())pie_api->Log("Pie preview brightness: could not persist migrated preference");
@@ -127,8 +119,8 @@ int qol_pie_brightness_init(const DK2ML_API *loader,const wchar_t *parent){
  }else return 0;
  uintptr_t preview=(uintptr_t)loader->ResolveSymbol("GameRenderer::RenderPaths_HoverFOVPreview");
  uintptr_t expected=pie_114_b?0x1710d0:version==114?0x17b530:version==113?0x17b400:0x171160;
- if(preview!=base+expected||!loader->GetInterface){
-  loader->Log("Pie preview brightness: unsupported preview symbol or interface API.");
+ if(preview!=base+expected){
+  loader->Log("Pie preview brightness: unsupported preview symbol.");
   return 0;
  }
  pie_brightness_site=preview+(pie_114_b?0x79f:pie_modern?0x72d:0x9dc);
@@ -141,7 +133,7 @@ int qol_pie_brightness_init(const DK2ML_API *loader,const wchar_t *parent){
  load_brightness();
  DK2ML_Option o={0};o.structSize=sizeof o;o.type=DK2ML_OPTION_BOOL;
  o.label="Full brightness while drawing pie";
- o.tooltip="Keep the aiming preview fully visible regardless of cursor distance. If an older Gameplay Tweaks owns the patch, use its setting instead.";
+ o.tooltip="Keep the aiming preview fully visible regardless of cursor distance.";
  o.value=&pie_full_brightness;o.onChange=brightness_changed;
  if(qol_collect_option(&o)!=DK2ML_OK)return 1;
  return loader->Subscribe(DK2ML_EVENT_FRAME,pie_brightness_frame,NULL)!=DK2ML_OK;

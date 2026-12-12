@@ -58,7 +58,7 @@ Temporary read-only diagnostics for the O opener's reported position snap during
 
 - Removed the automatic Wait for clear waypoint from Open & Center-Check (O).
 - "Pie on right-drag by default" is now disabled by default. Existing preferences are preserved.
-- Full brightness while drawing pie is in Orders & Shortcuts as of 0.3.35. Migrates the prior Gameplay Tweaks preference if no QOL preference exists. Older Gameplay Tweaks versions retain ownership when installed together; update both modules to complete the transfer.
+- Full brightness while drawing pie is in Orders & Shortcuts as of 0.3.35. Migrates the prior Gameplay Tweaks preference if no QOL preference exists. QOL owns this patch independently; current module releases are intended to be updated together.
 
 The maintainer confirmed the development candidate works in-game and requested promotion to main. Tested development head: `b5890e4c6a1b032062b5cbf7fa1bcbdd7d5a7373`. The stable release changes only the manifest version, release notes and documentation. The final binary hash and local regression results have not been independently verified here; build and smoke-test the stable artifact locally before manual Workshop publication.
 
