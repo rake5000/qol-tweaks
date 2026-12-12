@@ -16,8 +16,7 @@ static inline void r5k_settings_heading(const DK2ML_API *api, void (*plain)(cons
         separator=separator_plain?NULL:(void*)api->ResolveSymbol("ImGui::SeparatorEx");
         resolved=true;
     }
-    const R5K_HeadingColor color=primary ? (R5K_HeadingColor){1.0f,230.0f/255.0f,0.0f,1.0f}
-                                        : (R5K_HeadingColor){1.0f,0.79f,0.29f,1.0f};
+    const R5K_HeadingColor color={1.0f,230.0f/255.0f,0.0f,1.0f};
     if(space)space();
     if(primary){
         if(separator_plain)separator_plain();
