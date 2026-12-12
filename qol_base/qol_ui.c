@@ -5,6 +5,7 @@
 #include <string.h>
 #include <wchar.h>
 #include "qol_ui.h"
+#include "../enemy_autopause/sdk/include/rake_hotkey_capture.h"
 #include "binding_model.h"
 #include "../native/bindings.h"
 #define COUNT(a) (sizeof(a)/sizeof((a)[0]))
@@ -29,6 +30,7 @@ typedef struct {DK2ML_Option option;int section;union {bool boolean;int integer;
 static QolOption options[32];static size_t option_count;
 static const DK2ML_API *api;static wchar_t binding_path[MAX_PATH];
 static int capture=-1;static bool conflict_notice;
+static bool capture_swallowed[256];
 static int scalar_float,scalar_int;
 typedef struct {float x,y;} Vec2;
 static bool (*button_ex)(const char*,const Vec2*,int);
@@ -58,7 +60,7 @@ static void save_bindings(void){
 }
 static void binding_changed(const DK2ML_Option *option,void *user){
  size_t i=(size_t)(uintptr_t)user;
- if(option&&option->type==DK2ML_OPTION_KEY&&(bindings[i].key==VK_BACK||bindings[i].key==VK_DELETE)){bindings[i].key=0;bindings[i].mods=0;}
+ (void)option;
  if(qol_conflicts(bindings,COUNT(bindings),i)||reserved_key(bindings[i].key)){
   bindings[i].key=bindings[i].last_key;bindings[i].mods=bindings[i].last_mods;
   conflict_notice=true;api->Log("QOL: duplicate or reserved binding rejected: %s",bindings[i].label);return;
@@ -70,17 +72,41 @@ unsigned qol_current_modifiers(void){
  return ((GetKeyState(VK_SHIFT)&0x8000)?QOL_SHIFT:0)|((GetKeyState(VK_CONTROL)&0x8000)?QOL_CTRL:0)|((GetKeyState(VK_MENU)&0x8000)?QOL_ALT:0);
 }
 unsigned qol_resolve_key(unsigned key,unsigned mods){return (unsigned)qol_match(bindings,COUNT(bindings),(int)key,(int)mods);}
+static const R5K_HotkeyCapture *external_capture(void){
+ const R5K_HotkeyCapture *c=api&&api->GetInterface?api->GetInterface(R5K_HOTKEY_CAPTURE_INTERFACE,1,NULL):NULL;
+ return c&&c->structSize>=sizeof *c&&c->active&&c->message&&c->cancel?c:NULL;
+}
 int qol_is_capturing(void){return capture>=0;}
+int qol_external_capture_active(void){const R5K_HotkeyCapture *c=external_capture();return c&&c->active();}
+void qol_external_cancel_capture(void){const R5K_HotkeyCapture *c=external_capture();if(c)c->cancel();}
 void qol_cancel_capture(void){capture=-1;}
+static void qol_clear_binding(size_t i){
+ capture=-1;bindings[i].key=0;bindings[i].mods=0;
+ binding_changed(NULL,(void*)(uintptr_t)i);
+}
 int qol_capture_key(unsigned message,unsigned key){
+ if(message==WM_KILLFOCUS){
+  capture=-1;memset(capture_swallowed,0,sizeof capture_swallowed);
+  const R5K_HotkeyCapture *c=external_capture();if(c)c->message(message,key);
+  return 0;
+ }
+ bool down=message==WM_KEYDOWN||message==WM_SYSKEYDOWN;
+ bool up=message==WM_KEYUP||message==WM_SYSKEYUP;
+ if((!down&&!up)||key>=256)return 0;
+ if(capture_swallowed[key]){
+  if(up)capture_swallowed[key]=false;
+  return 1;
+ }
+ const R5K_HotkeyCapture *c=external_capture();
+ if(c&&c->message(message,key))return 1;
  if(capture<0)return 0;
- if(message!=WM_KEYDOWN&&message!=WM_SYSKEYDOWN&&message!=WM_KEYUP&&message!=WM_SYSKEYUP)return 0;
- if(message==WM_KEYUP||message==WM_SYSKEYUP)return 1;
+ if(up)return 1;
+ capture_swallowed[key]=true;
  if(key==VK_SHIFT||key==VK_CONTROL||key==VK_MENU||key==VK_LSHIFT||key==VK_RSHIFT||key==VK_LCONTROL||key==VK_RCONTROL||key==VK_LMENU||key==VK_RMENU)return 1;
  int index=capture;capture=-1;
  if(key==VK_ESCAPE)return 1;
- bindings[index].key=(key==VK_BACK||key==VK_DELETE)?0:(int)key;
- bindings[index].mods=bindings[index].key?(int)qol_current_modifiers():0;
+ bindings[index].key=(int)key;
+ bindings[index].mods=(int)qol_current_modifiers();
  binding_changed(NULL,(void*)(uintptr_t)index);return 1;
 }
 int qol_speed_key_down(int index){
@@ -116,7 +142,7 @@ DK2ML_Status qol_collect_option(const DK2ML_Option *option){
  return DK2ML_OK;
 }
 static void reset_settings(int page){
- capture=-1;conflict_notice=false;
+ capture=-1;conflict_notice=false;memset(capture_swallowed,0,sizeof capture_swallowed);
  // Apply all values in scope before callbacks that save a whole feature.
  for(size_t i=0;i<option_count;i++){
   if(page>=0&&options[i].section!=page)continue;
@@ -235,19 +261,24 @@ static void key_label(const QolBinding *b,char *label,size_t size){
  snprintf(label,size,"%s%s%s%s",(b->mods&QOL_CTRL)?"Ctrl+":"",(b->mods&QOL_ALT)?"Alt+":"",(b->mods&QOL_SHIFT)?"Shift+":"",key);
 }
 static void draw_binding(size_t i){
- float em=text_line_height ? text_line_height() : 18.0f;
- const Vec2 key_size={17.0f*em,0};
+ const Vec2 key_size={184.0f,0},clear_size={60.0f,0};
  char key[100],label[160];
  key_label(&bindings[i],key,sizeof key);
- if(align_text)align_text();
- text("%s",bindings[i].label);
- same_line(17.5f*em,-1);
  const char *caption=capture==(int)i?"Press key...":key;
  const size_t length=strlen(caption);
  // ImGui hides the text starting at ##, so separate a visible trailing #.
  const char *separator=length&&caption[length-1]=='#'?" ":"";
  snprintf(label,sizeof label,"%s%s##qbind%u",caption,separator,(unsigned)i);
- if(draw_button(label,&key_size))capture=(int)i;
+ if(draw_button(label,&key_size)){
+  qol_external_cancel_capture();
+  capture=capture==(int)i?-1:(int)i;
+ }
+ same_line(0,6.0f);
+ snprintf(label,sizeof label,"Clear##qclear%u",(unsigned)i);
+ if(draw_button(label,&clear_size))qol_clear_binding(i);
+ same_line(0,-1);
+ if(align_text)align_text();
+ text("%s",bindings[i].label);
 }
 
 static void draw_option(DK2ML_Option *o){
@@ -283,7 +314,7 @@ void qol_draw_settings(int page,void (*heading)(const char *)){
  }
  for(size_t i=0;i<option_count;i++)if(options[i].section==page&&is_default_slow_speed(&options[i].option))
   draw_option(&options[i].option);
- if(capture>=0)text("Press a key with optional Ctrl/Shift/Alt. Esc cancels; Backspace/Delete clears.");
+ if(capture>=0)text("Press a key with optional Ctrl/Shift/Alt. Esc cancels; Clear unbinds.");
  if(conflict_notice)text("That combination is already assigned or reserved. Previous binding kept.");
 }
 void qol_draw_reset(int page){

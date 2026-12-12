@@ -8,10 +8,11 @@
 #include "../enemy_autopause/sdk/include/rake_settings_api.h"
 #ifdef R5K_QOL_UI
 #include "../qol_base/qol_ui.h"
+#include "../enemy_autopause/sdk/include/rake_hotkey_capture.h"
 #include "../enemy_autopause/sdk/include/rake_settings_heading.h"
 #endif
 
-DK2ML_PLUGIN_MANIFEST(3,"Rake5000 Module Settings","0.1.9","Rake5000","",112);
+DK2ML_PLUGIN_MANIFEST(3,"Rake5000 Module Settings","0.1.10","Rake5000","",112);
 
 static const DK2ML_API *api;
 static bool window_open;
@@ -172,7 +173,7 @@ static void draw_shared_menu(void) {
                 for(int i=0;i<(int)(sizeof pages/sizeof pages[0]);i++){
                     if(!menu_tab(pages[i]))continue;
                     qol_page=i;
-                    if(visible_qol_page!=i)qol_cancel_capture();
+                    if(visible_qol_page!=i){qol_cancel_capture();qol_external_cancel_capture();}
                     qol_draw_settings(i,menu_heading);
                 }
                 end_tab_bar();
@@ -236,12 +237,12 @@ static void frame(const DK2ML_Event *event,void *user) {
     if(window_open&&!api->IsGameMenuOpen())window_open=false;
     if(!window_open){
 #ifdef R5K_QOL_UI
-        qol_cancel_capture();
+        qol_cancel_capture();qol_external_cancel_capture();
 #endif
         set_input_capture(false);return;
     }
 #ifdef R5K_QOL_UI
-    set_input_capture(imgui_wants_game_input()||qol_is_capturing());
+    set_input_capture(imgui_wants_game_input()||qol_is_capturing()||qol_external_capture_active());
 #else
     set_input_capture(imgui_wants_game_input());
 #endif
@@ -288,7 +289,7 @@ static void frame(const DK2ML_Event *event,void *user) {
     imgui_end();
     if(!window_open){
 #ifdef R5K_QOL_UI
-        qol_cancel_capture();
+        qol_cancel_capture();qol_external_cancel_capture();
 #endif
         set_input_capture(false);
     }
@@ -360,6 +361,11 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader,const DK2ML_PluginInfo
     button.onClick=open_settings;
     if(api->AddMenuButton(&button)!=DK2ML_OK||
        api->Subscribe(DK2ML_EVENT_FRAME,frame,NULL)!=DK2ML_OK)return 4;
-    api->Log("Rake5000 Module Settings v0.1.9 ready; dedicated Gameplay Tweaks tabs");
+#ifdef R5K_QOL_UI
+    static const uint32_t dispatcher_version=1;
+    if(api->PublishInterface&&api->PublishInterface(R5K_HOTKEY_DISPATCH_INTERFACE,1,&dispatcher_version)!=DK2ML_OK)
+        api->Log("Module Settings: shared hotkey input dispatcher unavailable.");
+#endif
+    api->Log("Rake5000 Module Settings v0.1.10 ready; shared hotkey input dispatcher");
     return 0;
 }

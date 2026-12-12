@@ -107,7 +107,13 @@ int main(void){
  assert(qol_ui_prepare(&loader)==0);assert(bindings[0].key=='K'&&bindings[0].default_key=='G');
  capture=0;simulated_mods=QOL_CTRL|QOL_ALT;assert(qol_capture_key(WM_KEYDOWN,'L'));assert(bindings[0].key=='L'&&bindings[0].mods==6);
  capture=0;assert(qol_capture_key(WM_KEYDOWN,VK_ESCAPE));assert(bindings[0].key=='L'&&capture==-1);
- capture=0;assert(qol_capture_key(WM_KEYDOWN,VK_DELETE));assert(bindings[0].key==0);
+ assert(qol_capture_key(WM_KEYDOWN,VK_ESCAPE));assert(qol_capture_key(WM_KEYUP,VK_ESCAPE));
+ assert(!qol_capture_key(WM_KEYDOWN,VK_ESCAPE));assert(!qol_capture_key(WM_KEYUP,VK_ESCAPE));
+ capture=0;simulated_mods=0;assert(qol_capture_key(WM_KEYDOWN,VK_DELETE));assert(bindings[0].key==VK_DELETE&&bindings[0].mods==0);
+ assert(qol_capture_key(WM_KEYUP,VK_DELETE));
+ capture=0;assert(qol_capture_key(WM_KEYDOWN,VK_BACK));assert(bindings[0].key==VK_BACK);
+ assert(qol_capture_key(WM_KEYUP,VK_BACK));
+ qol_clear_binding(0);assert(bindings[0].key==0&&bindings[0].mods==0);
  capture=1;qol_cancel_capture();assert(!qol_is_capturing());assert(!qol_capture_key(WM_KEYDOWN,'X'));
  collect("Enable additional hotkeys",DK2ML_OPTION_BOOL,&order_enabled);
  collect("Pie on right-drag by default",DK2ML_OPTION_BOOL,&pie_default);

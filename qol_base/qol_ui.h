@@ -13,5 +13,7 @@ unsigned qol_current_modifiers(void);
 int qol_capture_key(unsigned message,unsigned key);
 int qol_is_capturing(void);
 void qol_cancel_capture(void);
+int qol_external_capture_active(void);
+void qol_external_cancel_capture(void);
 int qol_speed_key_down(int index);
 #endif
