@@ -746,10 +746,16 @@ static void dispatch_grenade(unsigned binding) {
 
 #include "suppression_hotkey.h"
 #include "door_sequence.h"
+#ifdef R5K_QOL_UI
+#include "default_interaction.h"
+#endif
 
 // Only inspect/execute this request on the native input-update boundary.
 static void button_input_post(DK2ML_Regs *regs,void *user) {
     (void)regs;(void)user;
+    #ifdef R5K_QOL_UI
+    interaction_post();
+    #endif
     if(position_request.active){position_only_post();return;}
     unsigned binding=atomic_load(&native_button_request);
     if(!binding){native_button_since=0;native_button_updates=0;return;}
@@ -869,11 +875,17 @@ static bool toggle_autoexecution(unsigned code) {
 
 static void defaults_loaded(const DK2ML_Event *event,void *user) {
     (void)event;(void)user;defaults_reset(&auto_defaults);door_request.pending=false;
+#ifdef R5K_QOL_UI
+    cancel_interaction();
+#endif
     protected_plan_client=protected_plan_map=0;atomic_store(&clear_all_requested,false);
     QOL_TRACE("Cursor Hotkeys: mission load; autoexecution defaults pending.");
 }
 static void saved_plan_loaded(DK2ML_Regs *regs,void *user) {
     (void)regs;(void)user;defaults_reset(&auto_defaults);door_request.pending=false;
+#ifdef R5K_QOL_UI
+    cancel_interaction();
+#endif
     protected_plan_client=protected_plan_map=0;atomic_store(&clear_all_requested,false);
     QOL_TRACE("Cursor Hotkeys: saved plan loaded; autoexecution defaults pending.");
 }
@@ -1011,6 +1023,9 @@ static bool dismiss_wheel_on_mouse(HWND window, UINT message) {
 static LRESULT CALLBACK hotkey_proc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
     WNDPROC forward = original_proc;
 #ifdef R5K_QOL_UI
+    if(message==WM_KILLFOCUS||message==WM_CANCELMODE||message==WM_CAPTURECHANGED||
+       message==WM_LBUTTONUP||message==WM_RBUTTONUP||message==WM_LBUTTONDOWN||
+       message==WM_RBUTTONDOWN||message==WM_NCDESTROY)cancel_interaction();
     if(dismiss_wheel_on_mouse(window,message))return 0;
 #endif
     if (message == autoexec_message) {
@@ -1054,6 +1069,17 @@ static LRESULT CALLBACK hotkey_proc(HWND window, UINT message, WPARAM wp, LPARAM
         if (swallowed[wp]) return 0; // Ignore physical key repeat.
 #ifdef R5K_QOL_UI
         unsigned action=binding_for((unsigned)wp);
+        if(action==BIND_DEFAULT_INTERACTION){
+            HWND active=NULL;state s={0};
+            if(!(lp&((LPARAM)1<<30))&&interaction_create&&
+               game_foreground(&active)&&active==window&&get_state(&s)&&s.playing&&
+               !s.wheel_open&&!s.other_panel&&!pending&&!atomic_load(&native_button_request)&&
+               !position_request.active&&(GetAsyncKeyState(VK_LBUTTON)&0x8000)&&queue_interaction()){
+                swallowed[wp]=true;return 0;
+            }
+            // Native sniper cycling and other uses of the same key stay native.
+            return CallWindowProcW(forward,window,message,wp,lp);
+        }
         if(action==QOL_CLEAR_ALL) {
 #else
         if(wp=='C'&&(GetKeyState(VK_MENU)&0x8000)&&
@@ -1183,6 +1209,9 @@ static void on_present(void *runtime) {
     HWND window = NULL;
     state s = {0};
     if (!game_foreground(&window)) {
+#ifdef R5K_QOL_UI
+        cancel_interaction();
+#endif
         atomic_store(&native_button_request,0);
         pending = 0;
         AcquireSRWLockExclusive(&queue_lock);
@@ -1193,6 +1222,9 @@ static void on_present(void *runtime) {
     hooked_window = window;
     if (!get_state(&s)) return;
     if (!s.playing) {
+#ifdef R5K_QOL_UI
+        cancel_interaction();
+#endif
         atomic_store(&native_button_request,0);
         pending = 0;
         AcquireSRWLockExclusive(&queue_lock);
@@ -1262,7 +1294,7 @@ static void on_present(void *runtime) {
 static int window_pre(DK2ML_Regs *regs, void *user) {
     (void)user;
 #ifdef R5K_QOL_UI
-    if(qol_capture_key((unsigned)DK2ML_Arg(regs,1),(unsigned)DK2ML_Arg(regs,2))){regs->rax=0;return DK2ML_SKIP_ORIGINAL;}
+    if(qol_capture_key((unsigned)DK2ML_Arg(regs,1),(unsigned)DK2ML_Arg(regs,2))){cancel_interaction();regs->rax=0;return DK2ML_SKIP_ORIGINAL;}
 #endif
     if (!enabled || forwarding_window ||
         (HWND)(uintptr_t)DK2ML_Arg(regs, 0) != hooked_window) return DK2ML_CALL_ORIGINAL;
@@ -1292,7 +1324,11 @@ static bool install_window_bridge(void) {
 static void frame(const DK2ML_Event *event, void *user) {
     (void)event; (void)user;
     if (enabled) on_present(NULL);
-    else { pending = 0; queued_key = 0; autoexec_requests = 0; }
+    else { pending = 0; queued_key = 0; autoexec_requests = 0;
+#ifdef R5K_QOL_UI
+        cancel_interaction();
+#endif
+    }
 }
 DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInfo *info) {
     (void)info;
@@ -1404,6 +1440,9 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
                 "O-DIAG 1.14 automated door sequence unavailable: binding or layout guard failed.");
             api->Log("Cursor Hotkeys 1.14: waypoint shortcuts and normal door opening ready.");
             api->Log("Cursor Hotkeys 1.14: XML-free wheel events ready.");
+            if(qol_build_114b)api->Log(init_default_interaction()?
+                "Default Interaction: 114-B native preview bindings ready.":
+                "Default Interaction unavailable: native binding or layout guard failed.");
         }
         else api->Log("Cursor Hotkeys 1.13: waypoint shortcuts and both door commands ready.");
         return 0;

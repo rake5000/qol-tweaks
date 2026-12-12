@@ -8,6 +8,7 @@
 #define BIND_DOOR_ONLY 258u
 #define BIND_SUPPRESSION 259u
 #define BIND_CROUCH 260u
+#define BIND_DEFAULT_INTERACTION 261u
 static inline unsigned resolve_binding(unsigned key, bool shift, bool control, bool alt) {
     if (alt) return 0;
     if(key=='S'&&control&&!shift)return BIND_SUPPRESSION;

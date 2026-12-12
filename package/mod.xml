@@ -9,9 +9,9 @@ This is my personal collection of quality-of-life improvements designed to remov
 
 [h1]What it does[/h1]
 [h2]Customizable hotkeys[/h2]
-[b]25 configurable hotkeys[/b] for issuing orders, editing plans and managing go-codes without constantly opening the action wheel.
+[b]26 configurable hotkeys[/b] for issuing orders, editing plans and managing go-codes without constantly opening the action wheel.
 
-[b]Quick orders:[/b] Sprint, crouch / stand (default: Shift+G), reload, hold on contact, wait for clear, throw grenades and order suppressive fire.
+[b]Quick orders:[/b] Sprint, crouch / stand (default: Shift+G), reload, hold on contact, wait for clear, throw grenades and order suppressive fire. Default Interaction (X) assigns the offered interaction while drawing a path (DK2 114-B).
 
 [b]Quick plan editing:[/b] Delete individual waypoints, clear a trooper&apos;s remaining orders or reset the entire squad&apos;s plan with a single keypress.
 
@@ -71,4 +71,4 @@ https://github.com/rake5000/qol-tweaks/
 [h1]Credits[/h1]
 Special thanks to gabrweu for creating Door Kickers 2 Modloader.
 
-[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="Version 0.3.22: Fixed the brief step and turn during solo and paired Open &amp; Center-Check (O) on DK2 114-B." languageMod="" tags="UI,Other" ugcId="3846437095"/>
+[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="Version 0.3.23-dev: Adds Default Interaction (X) during path drawing on DK2 114-B. Native validation and in-game testing pending." languageMod="" tags="UI,Other" ugcId="3846437095"/>

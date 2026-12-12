@@ -21,6 +21,7 @@ static QolBinding bindings[]={
  B("Open & center-check",2,257,'O',0),B("Open door only",2,258,'O',QOL_SHIFT),
  B("Increase game speed",3,QOL_SPEED_UP,VK_ADD,0),B("Decrease game speed",3,QOL_SPEED_DOWN,VK_SUBTRACT,0),
  B("Toggle normal / custom speed",3,QOL_SPEED_TOGGLE,VK_MULTIPLY,0),
+ B("Default Interaction",0,BIND_DEFAULT_INTERACTION,'X',0),
  B("Toggle all auto-execute",1,QOL_AUTO_ALL,VK_OEM_2,0)
 };
 #undef B
@@ -159,18 +160,22 @@ int qol_ui_prepare(const DK2ML_API *loader){
  }
  // Validate the saved table. A newly introduced default must not replace a
  // player's existing custom binding if they already use that combination.
- bool all_saved=false,crouch_saved=false;
- size_t crouch_index=0;
+ bool all_saved=false,crouch_saved=false,interaction_saved=false;
+ size_t crouch_index=0,interaction_index=0;
  for(size_t i=0;i<COUNT(bindings);i++){
   wchar_t key[24];swprintf(key,24,L"Action%d",bindings[i].action);
   int packed=GetPrivateProfileIntW(L"Bindings",key,-1,binding_path);
   if(&bindings[i]==all)all_saved=packed!=-1;
   if(bindings[i].action==BIND_CROUCH){crouch_index=i;crouch_saved=packed!=-1;}
+  if(bindings[i].action==BIND_DEFAULT_INTERACTION){interaction_index=i;interaction_saved=packed!=-1;}
   if(packed==-1)packed=bindings[i].default_key|(bindings[i].default_mods<<8);
   bindings[i].key=packed&255;bindings[i].mods=(packed>>8)&7;
  }
  if(!crouch_saved&&qol_conflicts(bindings,COUNT(bindings),crouch_index)){
   bindings[crouch_index].key=0;bindings[crouch_index].mods=0;
+ }
+ if(!interaction_saved&&qol_conflicts(bindings,COUNT(bindings),interaction_index)){
+  bindings[interaction_index].key=0;bindings[interaction_index].mods=0;
  }
  if(!all_saved&&qol_conflicts(bindings,COUNT(bindings),COUNT(bindings)-1)){
   all->key=0;
@@ -208,6 +213,7 @@ int qol_ui_register(void){
    DK2ML_Option o={0};o.structSize=sizeof o;o.type=DK2ML_OPTION_KEY;o.label=bindings[i].label;
    o.value=&bindings[i].key;o.onChange=binding_changed;o.user=(void*)(uintptr_t)i;
    o.tooltip="Click to change the keyboard key; Backspace/Delete unbinds. Choose modifiers in the next row. Duplicate QOL combinations are refused.";
+   if(bindings[i].action==BIND_DEFAULT_INTERACTION)o.tooltip="Assign the offered interaction during an active path drag (DK2 114-B). Outside that context the key is passed to the game.";
    if(bindings[i].action==257)o.tooltip="The sequence only works on unlocked doors. Sufficient space and unobstructed straight paths from the current positions are required for automatic waypoint placement.";
    if(api->AddOption(&o)!=DK2ML_OK)return 1;
    char label[128];snprintf(label,sizeof label,"Modifiers: %s",bindings[i].label);
@@ -268,6 +274,8 @@ void qol_draw_settings(int page,void (*heading)(const char *)){
   draw_binding(0);draw_binding(1);draw_binding(2);
   heading("Weapons");
   draw_binding(4);draw_binding(5);draw_binding(6);
+  heading("Actions");
+  for(size_t i=0;i<COUNT(bindings);i++)if(bindings[i].action==BIND_DEFAULT_INTERACTION)draw_binding(i);
   heading("Plans");
   draw_binding(3);draw_binding(7);draw_binding(8);draw_binding(9);
  }else{

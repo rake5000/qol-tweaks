@@ -125,6 +125,47 @@ static void test_door_sync_solo_pie(void){
     assert(!door_sync_solo_pie(&plan,(uintptr_t)pie));
     puts("PASS: solo O handoff requires the matching ungated retreat pie.");
 }
+static unsigned char drag_input[0x140],drag_human[0xdd0],drag_target[0x30],drag_table[16];
+static uintptr_t drag_input_ptr,drag_preview_ptr;
+static bool drag_control;
+static unsigned drag_submissions;
+static bool mock_interaction_control(const void *wp){assert(wp==waypoint);return drag_control;}
+static void mock_interaction_create(void *wp){assert(wp==waypoint);++drag_submissions;}
+static void test_default_interaction(void){
+    interaction_create=mock_interaction_create;interaction_can_control=mock_interaction_control;
+    drag_input_ptr=(uintptr_t)drag_input;drag_preview_ptr=(uintptr_t)waypoint;
+    interaction_input_slot=(uintptr_t)&drag_input_ptr;interaction_client_slot=(uintptr_t)&client_ptr;
+    interaction_preview_slot=(uintptr_t)&drag_preview_ptr;
+    client_ptr=(uintptr_t)client;
+    ptr(client,0x28,client);ptr(client,0x2e8+2*8,drag_human);ptr(client,0x2e8+3*8,drag_target);
+    ptr(drag_human,0,drag_table);ptr(drag_table,8,(void*)human_type_113);
+    number(drag_human,0x10,2);number(drag_target,0x10,3);
+    const float health=100;memcpy(drag_human+0x28,&health,4);
+    number(drag_input,0x130,1);number(drag_input,8,2);
+    number(drag_human,0xda4,0);number(drag_human,0xdc8,3);
+    memset(waypoint+0x1f0,0,84);ptr(waypoint,0x1d0,drag_human);
+    number(waypoint,0x1f0,21);number(waypoint,0x1f4,3);
+    number(waypoint,0x220,2);number(waypoint,0x238,2);
+    drag_control=true;
+    InteractionOffer initial;
+    assert(read_interaction_offer(&initial));
+    assert(queue_interaction()&&queue_interaction());
+    assert(same_interaction_offer(&initial,&interaction_pending));
+    cancel_interaction();assert(!interaction_pending.preview);
+    assert(dispatch_interaction(&initial)&&drag_submissions==1);
+    number(waypoint,0x21c,5);assert(!dispatch_interaction(&initial));number(waypoint,0x21c,0);
+    number(waypoint,0x1f0,22);assert(!dispatch_interaction(&initial));number(waypoint,0x1f0,21);
+    number(waypoint,0x1f4,0);assert(!read_interaction_offer(&initial));number(waypoint,0x1f4,3);
+    ptr(waypoint,0x1d0,waypoint+0x1d0);assert(!read_interaction_offer(&initial));ptr(waypoint,0x1d0,drag_human);
+    number(drag_input,0x130,0);assert(!read_interaction_offer(&initial));number(drag_input,0x130,1);
+    ptr(client,0x2e8+3*8,NULL);assert(!read_interaction_offer(&initial));ptr(client,0x2e8+3*8,drag_target);
+    number(drag_human,0xdc8,4);assert(!read_interaction_offer(&initial));number(drag_human,0xdc8,3);
+    number(drag_human,0xda4,3);assert(!read_interaction_offer(&initial));number(drag_human,0xda4,0);
+    number(waypoint,0x220,3);assert(!read_interaction_offer(&initial));number(waypoint,0x220,2);
+    drag_control=false;assert(!read_interaction_offer(&initial));drag_control=true;
+    assert(drag_submissions==1&&read_interaction_offer(&initial));
+    puts("PASS: default interaction validates the live drag, linkage, owner, target, index and complete native payload.");
+}
 int main(void){
     test_door_sync_solo_pie();
     test_door_sync_handoff_window();
@@ -268,6 +309,7 @@ int main(void){
         assert(atomic_load(&native_button_request)=='G');
         atomic_store(&native_button_request,0);
     }
+    test_default_interaction();
     puts("PASS: XML-free native wheel dispatch, all ten migrated events, toggle retention, shared NPC ownership, exclusive plan-edit guards and capture-independent scope on both 114 profiles.");
     return 0;
 }

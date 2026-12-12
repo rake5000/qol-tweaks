@@ -80,6 +80,11 @@ int main(void){
  assert(qol_resolve_key('G',QOL_SHIFT)=='R'&&bindings[1].key==0&&bindings[0].key=='G');
  assert(WritePrivateProfileStringW(L"Bindings",L"Action82",NULL,binding_path));
  assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('G',QOL_SHIFT)==BIND_CROUCH);
+ assert(qol_resolve_key('X',0)==BIND_DEFAULT_INTERACTION);
+ assert(WritePrivateProfileStringW(L"Bindings",L"Action82",L"88",binding_path));
+ assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('X',0)=='R');
+ assert(WritePrivateProfileStringW(L"Bindings",L"Action82",NULL,binding_path));
+ assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('X',0)==BIND_DEFAULT_INTERACTION);
  const Vec2 test_size={12,34};
  assert(draw_button("ABI fixture",&test_size)&&plain_calls==1&&ex_calls==0);
  use_plain_button=false;
@@ -140,6 +145,6 @@ int main(void){
  assert(bindings[0].key=='G'&&bindings[19].key=='M');
  puts("PASS: 1.13 exposes all sections and retains saved bindings.");
  assert(DeleteFileW(binding_path));assert(RemoveDirectoryW(unique));
- puts("PASS: all 25 bindings, exact modifiers, cross-section conflict rejection, rebind persistence, capture/cancel/unbind, five groups and fixed reset defaults with callbacks after value restoration.");
+ puts("PASS: all 26 bindings, exact modifiers, cross-section conflict rejection, rebind persistence, capture/cancel/unbind, five groups and fixed reset defaults with callbacks after value restoration.");
  return 0;
 }
