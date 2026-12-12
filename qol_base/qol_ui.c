@@ -43,6 +43,11 @@ static bool (*slider)(const char*,int,void*,const void*,const void*,const char*,
 static void (*text)(const char*,...);static void (*same_line)(float,float);
 static void (*align_text)(void);
 static float (*text_line_height)(void);
+static float (*calc_item_width)(void);
+static float binding_control_width(void){
+ float width=calc_item_width?calc_item_width():250.0f;
+ return width>=100.0f&&width<=16384.0f?width:250.0f;
+}
 static const char *sections[]={"Orders & Shortcuts","Go-Codes","Open & Center-Check (Experimental)","Game Speed & Replays","Trooper Names"};
 static const char *modifier_choices[]={"None","Shift","Ctrl","Ctrl + Shift","Alt","Alt + Shift","Ctrl + Alt","Ctrl + Alt + Shift"};
 extern void qol_reset_speed_runtime(void);
@@ -218,6 +223,7 @@ int qol_ui_prepare(const DK2ML_API *loader){
  slider=(void*)api->ResolveSymbol("ImGui::SliderScalar");text=(void*)api->ResolveSymbol("ImGui::Text");same_line=(void*)api->ResolveSymbol("ImGui::SameLine");
  align_text=(void*)api->ResolveSymbol("ImGui::AlignTextToFramePadding");
  text_line_height=(void*)api->ResolveSymbol("ImGui::GetTextLineHeight");
+ calc_item_width=(void*)api->ResolveSymbol("ImGui::CalcItemWidth");
  int64_t t=0;if(api->GetEnumValue("ImGuiDataType_","ImGuiDataType_Float",&t)!=DK2ML_OK)return 1;scalar_float=(int)t;
  if(api->GetEnumValue("ImGuiDataType_","ImGuiDataType_S32",&t)!=DK2ML_OK)return 1;scalar_int=(int)t;
  return !((button_plain||button_ex)&&checkbox&&slider&&text&&same_line);
@@ -261,7 +267,8 @@ static void key_label(const QolBinding *b,char *label,size_t size){
  snprintf(label,size,"%s%s%s%s",(b->mods&QOL_CTRL)?"Ctrl+":"",(b->mods&QOL_ALT)?"Alt+":"",(b->mods&QOL_SHIFT)?"Shift+":"",key);
 }
 static void draw_binding(size_t i){
- const Vec2 key_size={184.0f,0},clear_size={60.0f,0};
+ const float clear_width=60.0f,gap=6.0f;
+ const Vec2 key_size={binding_control_width()-clear_width-gap,0},clear_size={clear_width,0};
  char key[100],label[160];
  key_label(&bindings[i],key,sizeof key);
  const char *caption=capture==(int)i?"Press key...":key;
@@ -273,7 +280,7 @@ static void draw_binding(size_t i){
   qol_external_cancel_capture();
   capture=capture==(int)i?-1:(int)i;
  }
- same_line(0,6.0f);
+ same_line(0,gap);
  snprintf(label,sizeof label,"Clear##qclear%u",(unsigned)i);
  if(draw_button(label,&clear_size))qol_clear_binding(i);
  same_line(0,-1);

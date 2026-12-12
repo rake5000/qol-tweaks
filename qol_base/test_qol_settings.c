@@ -35,7 +35,9 @@ static bool mock_button_ex(const char *label,const Vec2 *size,int flags){
  assert(strcmp(label,"ABI fixture")==0&&size->x==12&&size->y==34&&flags==0);
  ex_calls++;return true;
 }
+static float mock_item_width(void){return 426.0f;}
 static void *mock_resolve(const char *name){
+ if(strcmp(name,"ImGui::CalcItemWidth")==0)return (void*)mock_item_width;
  if(strcmp(name,"ImGui::Button")==0)return use_plain_button?(void*)mock_button_plain:NULL;
  if(strcmp(name,"ImGui::ButtonEx")==0)return use_plain_button?NULL:(void*)mock_button_ex;
  return (void*)(uintptr_t)1;
@@ -85,6 +87,7 @@ int main(void){
  assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('X',0)=='R');
  assert(WritePrivateProfileStringW(L"Bindings",L"Action82",NULL,binding_path));
  assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('X',0)==BIND_DEFAULT_INTERACTION);
+ assert(binding_control_width()==426.0f);
  const Vec2 test_size={12,34};
  assert(draw_button("ABI fixture",&test_size)&&plain_calls==1&&ex_calls==0);
  use_plain_button=false;
