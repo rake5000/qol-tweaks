@@ -1069,13 +1069,23 @@ static LRESULT CALLBACK hotkey_proc(HWND window, UINT message, WPARAM wp, LPARAM
         if (swallowed[wp]) return 0; // Ignore physical key repeat.
 #ifdef R5K_QOL_UI
         unsigned action=binding_for((unsigned)wp);
+        if(wp=='X'&&action!=BIND_DEFAULT_INTERACTION&&!(lp&((LPARAM)1<<30)))
+            api->Log("DIAG-X physical X resolved to binding %u.",action);
         if(action==BIND_DEFAULT_INTERACTION){
             HWND active=NULL;state s={0};
-            if(!(lp&((LPARAM)1<<30))&&interaction_create&&
-               game_foreground(&active)&&active==window&&get_state(&s)&&s.playing&&
-               !s.wheel_open&&!s.other_panel&&!pending&&!atomic_load(&native_button_request)&&
-               !position_request.active&&(GetAsyncKeyState(VK_LBUTTON)&0x8000)&&queue_interaction()){
-                swallowed[wp]=true;return 0;
+            if(!(lp&((LPARAM)1<<30))){
+                bool foreground=game_foreground(&active)&&active==window;
+                bool state_ok=foreground&&get_state(&s);
+                bool left=(GetAsyncKeyState(VK_LBUTTON)&0x8000)!=0;
+                api->Log("DIAG-X press: ready=%d foreground=%d state=%d playing=%d wheel=%d panel=%d left=%d position=%d pending=%u native=%u.",
+                    interaction_create!=NULL,foreground,state_ok,s.playing,s.wheel_open,s.other_panel,left,position_request.active,
+                    atomic_load(&pending),atomic_load(&native_button_request));
+                if(interaction_create&&foreground&&state_ok&&s.playing&&
+                   !s.wheel_open&&!s.other_panel&&!pending&&!atomic_load(&native_button_request)&&
+                   !position_request.active&&left&&queue_interaction()){
+                    api->Log("DIAG-X offer queued.");
+                    swallowed[wp]=true;return 0;
+                }
             }
             // Native sniper cycling and other uses of the same key stay native.
             return CallWindowProcW(forward,window,message,wp,lp);

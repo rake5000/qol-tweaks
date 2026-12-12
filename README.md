@@ -2,6 +2,10 @@
 
 Windows x64 native module for Door Kickers 2 114-A and 114-B (silent update), with Modloader 2.0.2 (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game speed controls and shared settings.
 
+## Version 0.3.24-dev
+
+Diagnostic candidate for the reported inert Default Interaction hotkey. Logs the startup binding checks and each fresh X/default-interaction press, native preview rejection reason, cancellation, input callback scope and native request entry/return. No native guard relaxed and no planned behavior changes. Remove temporary DIAG-X logging after runtime diagnosis. Local build and validation pending.
+
 ## Version 0.3.23-dev
 
 Adds configurable Default Interaction (X) under Actions for DK2 114-B. While actively drawing a path, submit the game's live offered interaction through its native waypoint-creation request. No wheel, XML override or custom target resolver. X remains native outside a valid drag offer, including sniper target cycling. Existing custom bindings take priority. Native guard failure disables only the new shortcut. Windows build and in-game validation pending, particularly same-frame drag movement/release and NPC Control compatibility.

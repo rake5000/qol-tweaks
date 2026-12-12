@@ -71,4 +71,4 @@ https://github.com/rake5000/qol-tweaks/
 [h1]Credits[/h1]
 Special thanks to gabrweu for creating Door Kickers 2 Modloader.
 
-[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="Version 0.3.23-dev: Adds Default Interaction (X) during path drawing on DK2 114-B. Native validation and in-game testing pending." languageMod="" tags="UI,Other" ugcId="3846437095"/>
+[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="Version 0.3.24-dev: Temporary Default Interaction diagnostics; no intended behavior change." languageMod="" tags="UI,Other" ugcId="3846437095"/>
