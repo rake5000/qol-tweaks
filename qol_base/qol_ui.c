@@ -213,7 +213,7 @@ int qol_ui_register(void){
    DK2ML_Option o={0};o.structSize=sizeof o;o.type=DK2ML_OPTION_KEY;o.label=bindings[i].label;
    o.value=&bindings[i].key;o.onChange=binding_changed;o.user=(void*)(uintptr_t)i;
    o.tooltip="Click to change the keyboard key; Backspace/Delete unbinds. Choose modifiers in the next row. Duplicate QOL combinations are refused.";
-   if(bindings[i].action==BIND_DEFAULT_INTERACTION)o.tooltip="Assign the offered interaction during an active path drag (DK2 114-B). Outside that context the key is passed to the game.";
+   if(bindings[i].action==BIND_DEFAULT_INTERACTION)o.tooltip="Assign the default interaction at the hovered trooper or path point (DK2 114-B). Release the mouse button first.";
    if(bindings[i].action==257)o.tooltip="The sequence only works on unlocked doors. Sufficient space and unobstructed straight paths from the current positions are required for automatic waypoint placement.";
    if(api->AddOption(&o)!=DK2ML_OK)return 1;
    char label[128];snprintf(label,sizeof label,"Modifiers: %s",bindings[i].label);

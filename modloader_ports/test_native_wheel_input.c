@@ -125,46 +125,66 @@ static void test_door_sync_solo_pie(void){
     assert(!door_sync_solo_pie(&plan,(uintptr_t)pie));
     puts("PASS: solo O handoff requires the matching ungated retreat pie.");
 }
-static unsigned char drag_input[0x140],drag_human[0xdd0],drag_target[0x30],drag_table[16];
-static uintptr_t drag_input_ptr,drag_preview_ptr;
-static bool drag_control;
-static unsigned drag_submissions;
-static bool mock_interaction_control(const void *wp){assert(wp==waypoint);return drag_control;}
-static void mock_interaction_create(void *wp){assert(wp==waypoint);++drag_submissions;}
+static unsigned char interaction_actor[1200],interaction_target_entity[0x30],interaction_table[16];
+static unsigned char interaction_buttons[2][288],interaction_actions[2][80];
+static void *interaction_lists[2][1];
+static uintptr_t fixture_preview;
+static bool fixture_control;
+static unsigned fixture_action,fixture_equipment,fixture_clicks;
+static int fixture_shown(void *item){
+    return item==wheel?!wheel[128]:item==interaction_buttons[0]||item==interaction_buttons[1];
+}
+static int fixture_children(void *item,void **out,int capacity){
+    if(item!=wheel||capacity<2)return 0;
+    out[0]=interaction_buttons[0];out[1]=interaction_buttons[1];return 2;
+}
+static void *fixture_find(void *root,const char *name){(void)root;(void)name;return NULL;}
+static DK2ML_Status fixture_click(void *button){
+    assert(button==interaction_buttons[1]);
+    ++fixture_clicks;return DK2ML_OK;
+}
+static bool fixture_can_control(const void *wp){assert(wp==waypoint);return fixture_control;}
+static void fixture_default(const void *actor,const void *target,const float *anchor,
+    uint32_t *action,uint32_t *equipment,float *direction,float *position,bool *flag){
+    assert(actor==interaction_actor&&target==interaction_target_entity&&anchor[0]==4&&anchor[2]==6);
+    (void)direction;(void)position;(void)flag;
+    *action=fixture_action;*equipment=fixture_equipment;
+}
 static void test_default_interaction(void){
-    interaction_create=mock_interaction_create;interaction_can_control=mock_interaction_control;
-    drag_input_ptr=(uintptr_t)drag_input;drag_preview_ptr=(uintptr_t)waypoint;
-    interaction_input_slot=(uintptr_t)&drag_input_ptr;interaction_client_slot=(uintptr_t)&client_ptr;
-    interaction_preview_slot=(uintptr_t)&drag_preview_ptr;
-    client_ptr=(uintptr_t)client;
-    ptr(client,0x28,client);ptr(client,0x2e8+2*8,drag_human);ptr(client,0x2e8+3*8,drag_target);
-    ptr(drag_human,0,drag_table);ptr(drag_table,8,(void*)human_type_113);
-    number(drag_human,0x10,2);number(drag_target,0x10,3);
-    const float health=100;memcpy(drag_human+0x28,&health,4);
-    number(drag_input,0x130,1);number(drag_input,8,2);
-    number(drag_human,0xda4,0);number(drag_human,0xdc8,3);
-    memset(waypoint+0x1f0,0,84);ptr(waypoint,0x1d0,drag_human);
-    number(waypoint,0x1f0,21);number(waypoint,0x1f4,3);
-    number(waypoint,0x220,2);number(waypoint,0x238,2);
-    drag_control=true;
-    InteractionOffer initial;
-    assert(read_interaction_offer(&initial));
-    assert(queue_interaction()&&queue_interaction());
-    assert(same_interaction_offer(&initial,&interaction_pending));
-    cancel_interaction();assert(!interaction_pending.preview);
-    assert(dispatch_interaction(&initial)&&drag_submissions==1);
-    number(waypoint,0x21c,5);assert(!dispatch_interaction(&initial));number(waypoint,0x21c,0);
-    number(waypoint,0x1f0,22);assert(!dispatch_interaction(&initial));number(waypoint,0x1f0,21);
-    number(waypoint,0x1f4,0);assert(!read_interaction_offer(&initial));number(waypoint,0x1f4,3);
-    ptr(waypoint,0x1d0,waypoint+0x1d0);assert(!read_interaction_offer(&initial));ptr(waypoint,0x1d0,drag_human);
-    number(drag_input,0x130,0);assert(!read_interaction_offer(&initial));number(drag_input,0x130,1);
-    ptr(client,0x2e8+3*8,NULL);assert(!read_interaction_offer(&initial));ptr(client,0x2e8+3*8,drag_target);
-    number(drag_human,0xdc8,4);assert(!read_interaction_offer(&initial));number(drag_human,0xdc8,3);
-    number(drag_human,0xda4,3);assert(!read_interaction_offer(&initial));number(drag_human,0xda4,0);
-    number(waypoint,0x220,3);assert(!read_interaction_offer(&initial));number(waypoint,0x220,2);
-    drag_control=false;assert(!read_interaction_offer(&initial));drag_control=true;
-    assert(drag_submissions==1&&read_interaction_offer(&initial));
-    puts("PASS: default interaction validates the live drag, linkage, owner, target, index and complete native payload.");
+    static const DK2ML_API fixture={.GuiShow=mock_show,.GuiIsShown=fixture_shown,
+        .GuiChildren=fixture_children,.GuiFind=fixture_find,.GuiClick=fixture_click};
+    const DK2ML_API *saved=api;api=&fixture;
+    interaction_default=fixture_default;interaction_can_control=fixture_can_control;
+    fixture_preview=(uintptr_t)waypoint;interaction_preview_slot=(uintptr_t)&fixture_preview;
+    human_type_113=2;fixture_control=true;fixture_action=21;fixture_equipment=3;
+    ptr(client,744+16,interaction_actor);ptr(client,744+24,interaction_target_entity);
+    ptr(interaction_actor,0,interaction_table);ptr(interaction_table,8,(void*)human_type_113);
+    number(interaction_actor,0x10,2);number(interaction_actor,0x32c,9);interaction_actor[0x333]=1;
+    const float hp=100,anchor[3]={4,0,6};memcpy(interaction_actor+0x28,&hp,4);
+    memcpy(waypoint+0x22c,anchor,12);number(interaction_target_entity,0x10,3);
+    number(waypoint,0x220,2);number(waypoint,0x1f4,3);
+    number(client,0x10583c,0);number(wheel,856,1);wheel[128]=0;
+    ptr(wheel,848,&wheel_target);wheel_target=3;
+    for(unsigned i=0;i<2;++i){
+        interaction_buttons[i][144]=1;
+        interaction_lists[i][0]=interaction_actions[i];
+        ptr(interaction_buttons[i],272,interaction_lists[i]);number(interaction_buttons[i],280,1);
+        number(interaction_actions[i],8,6);number(interaction_actions[i],40,81);
+        number(interaction_actions[i],64,21);number(interaction_actions[i],68,i?3:2);
+    }
+    fixture_clicks=0;dispatch_default_interaction();assert(fixture_clicks==1);
+    wheel_target=0;dispatch_default_interaction();assert(fixture_clicks==2);
+    fixture_preview=(uintptr_t)interaction_actor;dispatch_default_interaction();assert(fixture_clicks==2);
+    fixture_preview=(uintptr_t)waypoint;wheel_target=3;
+    fixture_action=22;dispatch_default_interaction();assert(fixture_clicks==2);
+    fixture_action=21;fixture_equipment=7;dispatch_default_interaction();assert(fixture_clicks==2);
+    fixture_equipment=3;interaction_buttons[1][144]=0;dispatch_default_interaction();assert(fixture_clicks==2);
+    interaction_buttons[1][144]=1;fixture_control=false;dispatch_default_interaction();assert(fixture_clicks==2);
+    fixture_control=true;ptr(client,744+24,NULL);dispatch_default_interaction();assert(fixture_clicks==2);
+    ptr(client,744+24,interaction_target_entity);fixture_action=0;dispatch_default_interaction();assert(fixture_clicks==2);
+    fixture_action=21;number(interaction_actor,0x32c,8);dispatch_default_interaction();assert(fixture_clicks==2);
+    interaction_default=NULL;interaction_can_control=NULL;api=saved;
+    puts("PASS: default interaction matches native target/action/equipment, accepts shared ownership and rejects stale or unavailable offers.");
 }
 int main(void){
     test_door_sync_solo_pie();
