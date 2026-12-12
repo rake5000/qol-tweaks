@@ -146,19 +146,24 @@ DK2ML_Status qol_collect_option(const DK2ML_Option *option){
  }
  return DK2ML_OK;
 }
+extern bool qol_pie_brightness_visible(void);
+static bool option_visible(const DK2ML_Option *o){
+ return strcmp(o->label,"Full brightness while drawing pie")!=0||qol_pie_brightness_visible();
+}
 static void reset_settings(int page){
  capture=-1;conflict_notice=false;memset(capture_swallowed,0,sizeof capture_swallowed);
  // Apply all values in scope before callbacks that save a whole feature.
  for(size_t i=0;i<option_count;i++){
   if(page>=0&&options[i].section!=page)continue;
   DK2ML_Option *o=&options[i].option;
+  if(!option_visible(o))continue;
   if(o->type==DK2ML_OPTION_BOOL)*(bool*)o->value=options[i].defaults.boolean;
   if(o->type==DK2ML_OPTION_INT)*(int*)o->value=options[i].defaults.integer;
   if(o->type==DK2ML_OPTION_FLOAT)*(float*)o->value=options[i].defaults.real;
  }
  for(size_t i=0;i<option_count;i++){
   DK2ML_Option *o=&options[i].option;
-  if((page<0||options[i].section==page)&&o->onChange)o->onChange(o,o->user);
+  if((page<0||options[i].section==page)&&option_visible(o)&&o->onChange)o->onChange(o,o->user);
  }
  QolBinding updated[COUNT(bindings)];
  memcpy(updated,bindings,sizeof updated);
@@ -289,6 +294,7 @@ static void draw_binding(size_t i){
 }
 
 static void draw_option(DK2ML_Option *o){
+  if(!option_visible(o))return;
   bool changed=false;
   const char *label=o->label;
   if(o->type==DK2ML_OPTION_BOOL)changed=checkbox(label,o->value);

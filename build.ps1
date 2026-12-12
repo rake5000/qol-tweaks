@@ -11,7 +11,7 @@ $project = $PSScriptRoot
 $source = Join-Path $project 'qol_base'
 $build = Join-Path $project 'build'
 New-Item -ItemType Directory -Force -Path $build | Out-Null
-$sources=@('qol_base.c','qol_ui.c','hotkeys.c','replays.c','names.c','settings.c','speed.c','../speed_changer/speed_step.S') | ForEach-Object {Join-Path $source $_}
+$sources=@('qol_base.c','qol_ui.c','hotkeys.c','replays.c','names.c','settings.c','speed.c','pie_brightness.c','pie_brightness.S','../speed_changer/speed_step.S') | ForEach-Object {Join-Path $source $_}
 & $Zig cc -DR5K_QOL_NATIVE -DR5K_QOL_UI -shared -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror @sources -o (Join-Path $build 'Rake5000QOLBase.dll') -luser32 -lgdi32
 if($LASTEXITCODE -ne 0){throw 'QOL Tweaks build failed'}
 if ($RunTests) {
@@ -19,6 +19,11 @@ if ($RunTests) {
     if($LASTEXITCODE -ne 0){throw 'QOL settings tests build failed'}
     & (Join-Path $build 'test_qol_settings.exe')
     if($LASTEXITCODE -ne 0){throw 'QOL settings tests failed'}
+    $brightnessTest=Join-Path $build 'test_pie_brightness.exe'
+    & $Zig cc -target x86_64-windows-gnu -O0 -Wall -Wextra -Werror (Join-Path $source 'test_pie_brightness.c') (Join-Path $source 'pie_brightness.S') (Join-Path $source 'test_pie_brightness.S') -o $brightnessTest
+    if($LASTEXITCODE -ne 0){throw 'Pie brightness test build failed'}
+    & $brightnessTest
+    if($LASTEXITCODE -ne 0){throw 'Pie brightness tests failed'}
     $namesTest=Join-Path $build 'test_name_hover.exe'
     & $Zig cc -target x86_64-windows-gnu -O0 -Wall -Wextra -Werror (Join-Path $project 'selected_trooper_name/test_name_hover.c') -o $namesTest -luser32
     if($LASTEXITCODE -ne 0){throw 'Trooper name hover fixture build failed'}

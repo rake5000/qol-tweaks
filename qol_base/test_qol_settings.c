@@ -15,10 +15,12 @@ static SHORT fake_vk_key_scan(WCHAR c){
 }
 #define VkKeyScanW fake_vk_key_scan
 #include "qol_ui.c"
+static bool test_brightness_visible=true;
+bool qol_pie_brightness_visible(void){return test_brightness_visible;}
 static wchar_t test_dir[MAX_PATH];
 static int reset_speed_calls,registered,headers;static int section_seen[5];
 static bool order_enabled=false,replay_enabled=false,name_hover=true,name_always=false,speed_enabled=false;
-static bool pie_default=true;
+static bool pie_default=true,pie_brightness_setting=false;
 static int name_size=23,gap=39;
 static int speed_default=80;
 static int callbacks;
@@ -120,6 +122,7 @@ int main(void){
  capture=1;qol_cancel_capture();assert(!qol_is_capturing());assert(!qol_capture_key(WM_KEYDOWN,'X'));
  collect("Enable additional hotkeys",DK2ML_OPTION_BOOL,&order_enabled);
  collect("Pie on right-drag by default",DK2ML_OPTION_BOOL,&pie_default);
+ collect("Full brightness while drawing pie",DK2ML_OPTION_BOOL,&pie_brightness_setting);
  assert(pie_default); // Registering the option must not overwrite an existing ON preference.
  collect("Play replays at normal speed",DK2ML_OPTION_BOOL,&replay_enabled);
  collect("Show names on trooper or path hover",DK2ML_OPTION_BOOL,&name_hover);
@@ -129,14 +132,18 @@ int main(void){
  assert(qol_ui_register()==0);assert(headers==5);for(int i=0;i<5;i++)assert(section_seen[i]==1);
  assert(registered==5+(int)option_count+2*(int)COUNT(bindings)+1);
  int unrelated_gameplay_setting=123;reset_all(NULL,NULL);assert(unrelated_gameplay_setting==123);
- assert(callbacks==(int)option_count&&reset_speed_calls==1);
+ assert(callbacks==(int)option_count&&reset_speed_calls==1&&pie_brightness_setting);
  for(size_t i=0;i<COUNT(bindings);i++)assert(bindings[i].key==bindings[i].default_key&&bindings[i].mods==bindings[i].default_mods);
  assert(GetPrivateProfileIntW(L"Bindings",L"Action71",0,binding_path)=='G');
  bindings[0].key='K';binding_changed(NULL,0);
  bindings[19].key='M';binding_changed(NULL,(void*)(uintptr_t)19);
  pie_default=true;
  int before=callbacks;reset_settings(0);
- assert(!pie_default&&bindings[0].key=='G'&&bindings[19].key=='M'&&reset_speed_calls==1&&callbacks==before+2);
+ assert(!pie_default&&pie_brightness_setting&&bindings[0].key=='G'&&bindings[19].key=='M'&&reset_speed_calls==1&&callbacks==before+3);
+ test_brightness_visible=false;pie_brightness_setting=false;
+ before=callbacks;reset_settings(0);
+ assert(!pie_brightness_setting&&callbacks==before+2);
+ test_brightness_visible=true;
  bindings[0].key='K';binding_changed(NULL,0);
  bindings[19].key='G';binding_changed(NULL,(void*)(uintptr_t)19);
  reset_settings(0);
