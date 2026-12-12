@@ -148,6 +148,7 @@ static void interaction_apply(const InteractionHover *hover,bool body){
             }
             if(rec.go_code)change_waypoint_action_113((void *)hover->raw,0,0,0);
             else interaction_delete((void *)hover->raw);
+            if(play_gui_click)play_gui_click();
             if(api->Log)api->Log("DIAG-X native removal requested: owner=%u target=%u action=%u equipment=%u retained code=%u.",rec.owner,rec.target,rec.action,rec.equipment,rec.go_code);
             return;
         }
@@ -184,6 +185,7 @@ static void interaction_apply(const InteractionHover *hover,bool body){
     // The exact singleton's full native 84-byte payload remains untouched.
     // Standalone event 34 sends the main-path branch bit. No path-edit event.
     interaction_create((void *)preview);
+    if(play_gui_click)play_gui_click();
     if(api->Log)api->Log("DIAG-X native creation requested: owner=%u target=%u action=%u equipment=%u index=%d body=%d.",rec.owner,rec.target,rec.action,rec.equipment,rec.index,body);
 }
 typedef struct {InteractionHover hover;POINT point;} InteractionRequest;

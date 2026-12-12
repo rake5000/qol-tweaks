@@ -128,7 +128,8 @@ static void test_door_sync_solo_pie(void){
 static unsigned char interaction_actor[0xe50],interaction_target_entity[0x30],interaction_table[16],interaction_input[0x140],interaction_ghost[600];
 static uintptr_t fixture_preview,fixture_input;
 static bool fixture_control;
-static unsigned fixture_action,fixture_equipment,fixture_creates,fixture_deletes,fixture_builds;
+static unsigned fixture_action,fixture_equipment,fixture_creates,fixture_deletes,fixture_builds,fixture_clicks;
+static void fixture_click(void){++fixture_clicks;}
 static float fixture_anchor[3]={4,0,6};
 static int fixture_index=1;
 static bool fixture_can_control(const void *wp){
@@ -160,6 +161,8 @@ static void fixture_delete(void *wp){assert(wp==waypoint);++fixture_deletes;}
 static uintptr_t fixture_hover(void){return (uintptr_t)interaction_actor;}
 static void test_default_interaction(void){
     uintptr_t saved_hover=hovered_human_fn;
+    void (*saved_click)(void)=play_gui_click;play_gui_click=fixture_click;
+    fixture_clicks=0;
     interaction_build=fixture_build;interaction_create=fixture_create;interaction_delete=fixture_delete;
     interaction_default=fixture_default;interaction_can_control=fixture_can_control;
     fixture_input=(uintptr_t)interaction_input;interaction_input_slot=(uintptr_t)&fixture_input;
@@ -223,6 +226,8 @@ static void test_default_interaction(void){
     InteractionHover changed=hover;changed.raw_id=2;
     assert(!interaction_same_hover(&hover,&changed));
     interaction_pending.hover=hover;cancel_interaction();assert(!interaction_pending.hover.input);
+    assert(fixture_clicks==fixture_creates+fixture_deletes+changes&&fixture_clicks==5);
+    play_gui_click=saved_click;
     hovered_human_fn=saved_hover;interaction_build=NULL;interaction_create=NULL;interaction_delete=NULL;
     interaction_default=NULL;interaction_can_control=NULL;
     puts("PASS: native idle interaction submits the untouched preview, validates main-path/body anchors and toggles only exact committed defaults with go-code retention.");
