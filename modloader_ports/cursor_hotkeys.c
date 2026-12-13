@@ -431,6 +431,21 @@ static bool clear_hovered_plan(uint32_t id,uintptr_t client) {
     QOL_TRACE("Cursor Hotkeys 1.4.4: full clear owner=%u actions=%u points=%d snapshot=%d empty-request=%d.",id,count,points,snapshot_ok,empty_sent);
     return removed||(have_count&&points>1);
 }
+#ifdef R5K_QOL_UI
+static bool collect_plan_owners_113(uintptr_t client,uint32_t *ids,unsigned capacity,unsigned *count){
+    uintptr_t entities[waypoint_pool_limit_113];
+    *count=0;
+    if(!read_at(client+entity_pool_offset_113,entities,sizeof entities))return false;
+    for(unsigned i=1;i<waypoint_pool_limit_113;i++){
+        uintptr_t table=0,type=0;uint32_t id=0;
+        if(!entities[i]||!read_at(entities[i],&table,8)||!read_at(table+8,&type,8)||
+           type!=human_type_113||!plan_edit_human(entities[i],client,&id)||id!=i)continue;
+        if(*count>=capacity)return false;
+        ids[(*count)++]=id;
+    }
+    return true;
+}
+#endif
 static bool clear_every_plan(uintptr_t client,uintptr_t map) {
     int saved_size=0;
     if(!read_at(client+0xfe280,&saved_size,4)||saved_size<=0||saved_size>524288) {
@@ -439,16 +454,7 @@ static bool clear_every_plan(uintptr_t client,uintptr_t map) {
     uintptr_t head=0,node=0,human=0;uint32_t ids[1024];unsigned count=0,scanned=0;
 #ifdef R5K_QOL_UI
     if(basic_113){
-        uintptr_t entities[waypoint_pool_limit_113];
-        if(!read_at(client+entity_pool_offset_113,entities,sizeof entities))return false;
-        for(unsigned i=1;i<waypoint_pool_limit_113;i++){
-            uintptr_t table=0,type=0;
-            uint32_t id=0;
-            if(!entities[i]||!read_at(entities[i],&table,8)||!read_at(table+8,&type,8)||
-                type!=human_type_113||!friendly_human(entities[i],client,&id)||id!=i)continue;
-            if(count>=sizeof ids/sizeof ids[0])return false;
-            ids[count++]=id;
-        }
+        if(!collect_plan_owners_113(client,ids,sizeof ids/sizeof ids[0],&count))return false;
     }else
 #endif
     {
@@ -469,7 +475,7 @@ static bool clear_every_plan(uintptr_t client,uintptr_t map) {
     protected_plan_client=client;protected_plan_map=map;
     bool changed=false;
     for(unsigned i=0;i<count;++i)changed|=clear_hovered_plan(ids[i],client);
-    QOL_TRACE("Alt+C: cleared live orders for %u friendly troops; saved plan preserved (%d bytes).",count,saved_size);
+    QOL_TRACE("Alt+C: cleared live orders for %u controlled characters; saved plan preserved (%d bytes).",count,saved_size);
     return changed;
 }
 static int preserve_plan_save(DK2ML_Regs *regs,void *user) {
@@ -720,21 +726,61 @@ static bool read_action_wheel(ActionWheelContext *context) {
 }
 
 #ifdef R5K_QOL_UI
+static bool switch_action_wheel(uintptr_t wheel);
+
+// The native wheel already contains the enabled actions for this context.
+// Reuse the same verified GUI event fields as the grenade/suppression scanners.
+static bool has_native_action_button(void *node,unsigned depth,unsigned *visited,NativeWheelCommand command){
+    if(!node||depth>12||++*visited>512||!api->GuiIsShown(node))return false;
+    uintptr_t click=(uintptr_t)node+264,actions=0;int count=0;unsigned char accepts=0;
+    if(read_at((uintptr_t)node+144,&accepts,1)&&accepts&&
+       read_at(click+16,&count,4)&&count>0&&count<=32&&read_at(click+8,&actions,8))
+        for(int i=0;i<count;i++){
+            uintptr_t a=0;uint32_t kind=0,event=0;int32_t param=0;
+            if(read_at(actions+i*8,&a,8)&&a&&read_at(a+8,&kind,4)&&kind==6&&
+               read_at(a+40,&event,4)&&event==command.event&&
+               read_at(a+64,&param,4)&&param==command.param)return true;
+        }
+    void *children[128];int n=api->GuiChildren(node,children,128);
+    if(n<0||n>128)return false;
+    for(int i=0;i<n;i++)if(has_native_action_button(children[i],depth+1,visited,command))return true;
+    return false;
+}
+static bool simple_action_available(ActionWheelContext *context,NativeWheelCommand command,
+                                    bool allow_shared,bool require_matching_owner,bool npc_edit){
+    if(!api->GuiChildren)return false;
+    unsigned visited=0;
+    if(has_native_action_button((void*)context->wheel,0,&visited,command))return true;
+    // The target/path pages are native alternatives for the same waypoint.
+    if(!api->GuiFind||!api->GuiClick||!switch_action_wheel(context->wheel))return false;
+    ActionWheelContext next;
+    if(!read_action_wheel_owned(&next,allow_shared,require_matching_owner)||
+       next.client!=context->client||next.waypoint_id!=context->waypoint_id||
+       next.waypoint!=context->waypoint||next.human!=context->human||next.human_id!=context->human_id||
+       (npc_edit&&!plan_edit_human(next.human,next.client,&next.human_id)))return false;
+    *context=next;visited=0;
+    if(has_native_action_button((void*)context->wheel,0,&visited,command))return true;
+    // Don't leave a manually opened wheel on another page on a failed hotkey.
+    if(pending!=2)switch_action_wheel(context->wheel);
+    return false;
+}
 static void dispatch_xml_free_wheel(unsigned binding){
     NativeWheelCommand command=native_wheel_command(&xml_free_events,binding);
     ActionWheelContext context;
     uintptr_t gui=0;
-    // Resolve shared-owner contexts for deletion, then apply the stricter
-    // local NPC plan-edit policy. Run/go-codes keep their existing rules.
-    bool plan_edit=binding=='C'||binding==BIND_CLEAR_PATH;
-    bool allow_shared=plan_edit||binding=='G'||waypoint_order_code(binding)!=0;
-    if(!command.event||!read_action_wheel_owned(&context,allow_shared,allow_shared||binding==BIND_CROUCH)||
-       (plan_edit&&!plan_edit_human(context.human,context.client,&context.human_id))||
+    // Existing shared Run/go-code rules remain intact. Crouch uses the
+    // same authoritative local NPC eligibility as individual plan edits.
+    bool npc_edit=binding=='C'||binding==BIND_CLEAR_PATH||binding==BIND_CROUCH;
+    bool allow_shared=npc_edit||binding=='G'||waypoint_order_code(binding)!=0;
+    if(!command.event||!read_action_wheel_owned(&context,allow_shared,allow_shared)||
+       (npc_edit&&!plan_edit_human(context.human,context.client,&context.human_id))||
        !read_at(global_gui,&gui,sizeof gui)||!gui)return;
-    // Keep the tested order/go-code toggle behavior, including retained go-codes.
+    // Matching existing orders remain removable, including retained go-codes.
     if(!try_toggle_order_113(binding)){
+        bool simple=binding=='G'||binding=='R'||binding=='T'||binding==BIND_CROUCH;
+        if(simple&&!simple_action_available(&context,command,allow_shared,allow_shared,npc_edit))return;
+        if(!read_at(global_gui,&gui,sizeof gui)||!gui)return;
         NativeWheelParams parameters={.owner=context.wheel,.iParam1=command.param};
-        // The old XML ran exactly this event then Hide on the same wheel.
         waypoint_event_113((void*)gui,command.event,&parameters);
     }
     uintptr_t current=0;
@@ -742,6 +788,20 @@ static void dispatch_xml_free_wheel(unsigned binding){
        api->GuiIsShown((void*)current))api->GuiShow((void*)current,0);
 }
 #endif
+
+// Only close the wheel opened by this hotkey, not a manually opened menu
+// or a different waypoint. Native Hide runs the usual OnClose cleanup.
+static void dismiss_temporary_hotkey_wheel(unsigned binding,uintptr_t wheel,uint32_t wp){
+#ifdef R5K_QOL_UI
+    if(!hotkeys_114||pending!=2||dispatch_key!=binding||!wheel||!wp)return;
+    state current={0};uint32_t current_wp=0;
+    if(get_state(&current)&&current.playing&&!current.other_panel&&current.wheel_open&&
+       current.wheel==wheel&&read_at(wheel+wheel_id_offset_113,&current_wp,4)&&current_wp==wp)
+        api->GuiShow((void*)wheel,0);
+#else
+    (void)binding;(void)wheel;(void)wp;
+#endif
+}
 
 static bool switch_action_wheel(uintptr_t wheel) {
     static const char *const switches[]={"#switch_to_path_options","#switch_to_target_options"};
@@ -841,8 +901,9 @@ static void button_input_post(DK2ML_Regs *regs,void *user) {
         dispatch_xml_free_wheel(binding);
 #endif
     else dispatch_door(binding);
-    // The button's own OnClick owns Hide/OnClose, just as a manual click does.
-    // Do not inject Escape or perform additional input cleanup here.
+    // Normal clicks own their cleanup. Rejected requests may return before
+    // Hide; close only the original synthetic wheel, never a new context.
+    dismiss_temporary_hotkey_wheel(binding,wheel,wp);
 }
 
 

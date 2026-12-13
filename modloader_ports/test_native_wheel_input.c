@@ -16,10 +16,23 @@ static uintptr_t npc_server_ptr;
 static uint32_t wheel_target;
 static unsigned event_seen,param_seen,events,changes,hides;
 static bool replay;
+static unsigned char simple_buttons[4][320],simple_events[4][80];
+static uintptr_t simple_event_lists[4];
+static unsigned simple_visible;
+static int mock_children(void *item,void **out,int max){
+    if(item!=wheel)return 0;
+    assert(max>=4);
+    for(unsigned i=0;i<4;i++)out[i]=simple_buttons[i];
+    return 4;
+}
 static int64_t mock_state(void){return 1;}
 static int mock_replay(void){return replay;}
 static int mock_menu(void){return 0;}
-static int mock_shown(void *item){return item==wheel&&!wheel[128];}
+static int mock_shown(void *item){
+    if(item==wheel)return !wheel[128];
+    for(unsigned i=0;i<4;i++)if(item==simple_buttons[i])return !!(simple_visible&(1u<<i));
+    return 0;
+}
 static void mock_show(void *item,int show){assert(item==wheel&&!show);wheel[128]=1;++hides;}
 static bool mock_event(void *gamegui,unsigned event,const void *parameters){
     assert(gamegui==gui&&parameters);
@@ -38,6 +51,16 @@ static void reset(void){
     number(human,0x10,2);number(human,0x32c,1);number(client,0x10583c,0);
     number(waypoint,496,0);number(waypoint,552,0);
     event_seen=param_seen=events=changes=hides=0;
+    simple_visible=15;
+    for(unsigned i=0;i<4;i++){
+        simple_buttons[i][144]=1;
+        number(simple_buttons[i],280,1);
+        ptr(simple_buttons[i],272,&simple_event_lists[i]);
+        simple_event_lists[i]=(uintptr_t)simple_events[i];
+        number(simple_events[i],8,6);
+        number(simple_events[i],40,i==3?89:81);
+        number(simple_events[i],64,(const unsigned[]){8,1,9,0}[i]);
+    }
 }
 // Exercise the actual O synchronization builder: the final buddy waypoint
 // must be a persistent ungated pie, not the former Wait for clear.
@@ -242,7 +265,7 @@ int main(void){
     test_door_without_wait_for_clear();
     test_door_sync_open_anchor();
     static const DK2ML_API loader={.GetGameState=mock_state,.IsReplaying=mock_replay,
-        .IsGameMenuOpen=mock_menu,.GuiShow=mock_show,.GuiIsShown=mock_shown};
+        .IsGameMenuOpen=mock_menu,.GuiShow=mock_show,.GuiIsShown=mock_shown,.GuiChildren=mock_children};
     api=&loader;basic_113=hotkeys_114=true;running_state=1;
     gui_ptr=(uintptr_t)gui;manager_ptr=(uintptr_t)manager;client_ptr=(uintptr_t)client;
     global_gui=(uintptr_t)&gui_ptr;global_manager=(uintptr_t)&manager_ptr;
@@ -285,6 +308,20 @@ int main(void){
         assert(events==1&&event_seen==82&&hides==1);
         reset();number(waypoint,496,xml_free_events.crouch_action);number(waypoint,552,2);dispatch_xml_free_wheel(BIND_CROUCH);
         assert(!events&&changes==1&&hides==1);
+        // A visible but disabled button, or an absent button, cannot add an action.
+        reset();simple_visible&=~(1u<<2);dispatch_xml_free_wheel(BIND_CROUCH);
+        assert(!events&&!changes&&!hides);
+        reset();simple_buttons[1][144]=0;dispatch_xml_free_wheel('R');
+        assert(!events&&!changes&&!hides);
+        reset();simple_visible&=~1u;dispatch_xml_free_wheel('G');
+        assert(!events&&!changes&&!hides);
+        // Rejects close only the original synthetic wheel, not manual/new wheels.
+        reset();pending=2;dispatch_key='R';simple_buttons[1][144]=0;
+        dispatch_xml_free_wheel('R');assert(!events&&!hides);
+        dismiss_temporary_hotkey_wheel('R',(uintptr_t)wheel,2);assert(!hides);
+        dismiss_temporary_hotkey_wheel('G',(uintptr_t)wheel,1);assert(!hides);
+        dismiss_temporary_hotkey_wheel('R',(uintptr_t)wheel,1);assert(hides==1);
+        reset();pending=0;dismiss_temporary_hotkey_wheel('R',(uintptr_t)wheel,1);assert(!hides);
         reset();number(human,0x32c,8);dispatch_xml_free_wheel(BIND_CROUCH);
         assert(!events&&!changes&&!hides);
         reset();number(human,0x10,3);dispatch_xml_free_wheel(BIND_CROUCH);
@@ -350,6 +387,16 @@ int main(void){
                 dispatch_xml_free_wheel(key);
                 assert(events==(unsigned)qol_build_114b&&hides==(unsigned)qol_build_114b);
                 if(qol_build_114b)assert(event_seen==(k?82u:83u));
+                // Alt+C uses this exact owner collector; only locally controlled
+                // NPCs on the validated build participate.
+                uint32_t owner_ids[4];unsigned owner_count=0;
+                assert(collect_plan_owners_113((uintptr_t)client,owner_ids,4,&owner_count));
+                assert(owner_count==(unsigned)qol_build_114b);
+                if(owner_count)assert(owner_ids[0]==2);
+                wheel[128]=0;events=hides=0;
+                dispatch_xml_free_wheel(BIND_CROUCH);
+                assert(events==(unsigned)qol_build_114b&&hides==(unsigned)qol_build_114b);
+                if(qol_build_114b)assert(event_seen==81&&param_seen==9);
                 // Rejected contexts must not dispatch the destructive event.
                 wheel[128]=0;events=hides=0;ptr(client,0xfe318,base_panel);
                 dispatch_xml_free_wheel(key);assert(!events&&!hides);ptr(client,0xfe318,NULL);
@@ -358,7 +405,10 @@ int main(void){
                 number(npc_actor,0x138,4);
                 dispatch_xml_free_wheel(key);assert(!events&&!hides);number(npc_actor,0x138,category);
                 npc_actor[0x1520]=0;
-                dispatch_xml_free_wheel(key);assert(!events&&!hides);npc_actor[0x1520]=1;
+                dispatch_xml_free_wheel(key);assert(!events&&!hides);
+                dispatch_xml_free_wheel(BIND_CROUCH);assert(!events&&!hides);
+                assert(collect_plan_owners_113((uintptr_t)client,owner_ids,4,&owner_count)&&!owner_count);
+                npc_actor[0x1520]=1;
                 number(human,0x32c,8);
                 dispatch_xml_free_wheel(key);assert(!events&&!hides);number(human,0x32c,9);
                 human[0x333]=0;
