@@ -143,13 +143,11 @@ static void interaction_apply(const InteractionHover *hover,bool body){
            !interaction_can_control((const void *)hover->raw))return;
         if(rec.action){
             if(!interaction_matches_default(hover,&rec)){
-                if(api->Log)api->Log("DIAG-X committed action is not the native default: owner=%u target=%u action=%u equipment=%u.",rec.owner,rec.target,rec.action,rec.equipment);
                 return;
             }
             if(rec.go_code)change_waypoint_action_113((void *)hover->raw,0,0,0);
             else interaction_delete((void *)hover->raw);
             if(play_gui_click)play_gui_click();
-            if(api->Log)api->Log("DIAG-X native removal requested: owner=%u target=%u action=%u equipment=%u retained code=%u.",rec.owner,rec.target,rec.action,rec.equipment,rec.go_code);
             return;
         }
         // An existing code-only marker is not a new path hover. Leave it
@@ -162,7 +160,6 @@ static void interaction_apply(const InteractionHover *hover,bool body){
     }else if(!read_at(interaction_hover_origin,anchor,12)||
              !read_at(interaction_hover_index,&index,4))return;
     if(!interaction_finite(anchor)||!interaction_main_index(hover->human,index,body)){
-        if(api->Log)api->Log("DIAG-X invalid main-path hover: owner=%u raw=%u index=%d body=%d.",hover->owner,hover->raw_id,index,body);
         return;
     }
     // Prefer the preview just refreshed by the native idle update. Rebuild
@@ -173,20 +170,17 @@ static void interaction_apply(const InteractionHover *hover,bool body){
         const void *entity=(const void *)(body||hover->raw==preview?hover->human:hover->raw);
         if(!interaction_build((void *)hover->input,entity,copy,index)||
            !interaction_preview_record(hover,index,body,&preview,&rec)){
-            if(api->Log)api->Log("DIAG-X native preview unavailable after rebuild: owner=%u raw=%u index=%d body=%d.",hover->owner,hover->raw_id,index,body);
             return;
         }
     }
     if(!rec.action||!interaction_entity(hover->client,rec.target,&target)||
        !interaction_can_control((const void *)preview)){
-        if(api->Log)api->Log("DIAG-X no controllable default offer: owner=%u target=%u action=%u equipment=%u index=%d.",rec.owner,rec.target,rec.action,rec.equipment,rec.index);
         return;
     }
     // The exact singleton's full native 84-byte payload remains untouched.
     // Standalone event 34 sends the main-path branch bit. No path-edit event.
     interaction_create((void *)preview);
     if(play_gui_click)play_gui_click();
-    if(api->Log)api->Log("DIAG-X native creation requested: owner=%u target=%u action=%u equipment=%u index=%d body=%d.",rec.owner,rec.target,rec.action,rec.equipment,rec.index,body);
 }
 typedef struct {InteractionHover hover;POINT point;} InteractionRequest;
 static InteractionRequest interaction_pending;
@@ -220,7 +214,6 @@ static void interaction_post(void){
        !GetCursorPos(&point)||!ScreenToClient(window,&point)||
        point.x!=request.point.x||point.y!=request.point.y||
        !interaction_read_hover(&live)||!interaction_same_hover(&request.hover,&live)){
-        if(api->Log)api->Log("DIAG-X cancelled: idle hover or input scope changed.");
         return;
     }
     bool body=live.raw==live.human&&cursor_hits_body(live.client,live.human);
