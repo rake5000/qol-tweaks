@@ -86,6 +86,7 @@ static uintptr_t auto_toggle_current;
 static bool position_only_available=true;
 static uintptr_t global_gui,global_manager;
 static uintptr_t global_client_113,waypoint_type_113,human_type_113;
+static uintptr_t npc_plan_server_slot,npc_plan_server_type;
 enum { waypoint_pool_limit_113=12000 };
 static int wheel_id_offset_113,entity_pool_offset_113,action_offset_113,go_code_offset_113,owner_offset_113;
 static int wheel_offset,hidden_offset,list_offset,count_offset;
@@ -283,6 +284,40 @@ static bool owned_human(uintptr_t human,uintptr_t client,uint32_t *id,bool allow
 static bool friendly_human(uintptr_t human,uintptr_t client,uint32_t *id) {
     return owned_human(human,client,id,false);
 }
+// Keep the exclusive-owner policy for ordinary actors. NPC Control can OR the
+// local bit into an existing NPC owner mask; allow this only in a local 114-B
+// mission and only while the matching authoritative NPC is still controllable.
+static bool plan_edit_human(uintptr_t human,uintptr_t client,uint32_t *id) {
+    if(friendly_human(human,client,id))return true;
+#ifdef R5K_QOL_UI
+    uintptr_t server=0,remote=0,client_map=0,server_map=0,table=0,fn=0,templ=0,actor=0;
+    uint32_t mode=0,type=0,server_id=0,server_category=0;
+    unsigned char hvt=0,surrendered=0,controlled=0;
+    float hp=0,server_hp=0;
+    if(!hotkeys_114||!qol_build_114b||!npc_plan_server_slot||!npc_plan_server_type||
+        !api->IsReplaying||api->IsReplaying()||
+        !owned_human(human,client,id,true)||*id>=waypoint_pool_limit_113||
+        !read_at(client+0x7e208,&mode,4)||mode!=8||
+        !read_at(client+0xfe318,&remote,8)||remote||
+        !read_at(npc_plan_server_slot,&server,8)||!server||
+        !read_at(client+0x28,&client_map,8)||!client_map||
+        !read_at(server+0x28,&server_map,8)||!server_map||
+        !read_at(human,&table,8)||!table||!read_at(table+8,&fn,8)||fn!=human_type_113||
+        !read_at(human+0x28,&hp,4)||!(hp>0)||
+        !read_at(human+0x20,&templ,8)||!templ||
+        !read_at(templ+0x100,&type,4)||type<1||type>3)return false;
+    if(type==1&&(!read_at(templ+0x37d,&hvt,1)||!hvt||
+        !read_at(human+0x332,&surrendered,1)||!surrendered))return false;
+    return read_at(server+0x2e8+8*(uintptr_t)*id,&actor,8)&&actor&&
+        read_at(actor,&table,8)&&table&&read_at(table+8,&fn,8)&&fn==npc_plan_server_type&&
+        read_at(actor+0x10,&server_id,4)&&server_id==*id&&
+        read_at(actor+0x138,&server_category,4)&&server_category==type&&
+        read_at(actor+0x28,&server_hp,4)&&server_hp>0&&
+        read_at(actor+0x1520,&controlled,1)&&controlled;
+#else
+    return false;
+#endif
+}
 static bool cursor_hits_body(uintptr_t client,uintptr_t human) {
     POINT mouse;RECT area;float eye[3],view[16],projection[16],low[3],high[3];
     unsigned camera_offset=0x107274,projection_offset=176;
@@ -319,7 +354,7 @@ static uint32_t body_under_cursor(void) {
     // owner. A pie marker may cover the body, so raw entity identity is NOT a
     // body test. The independent camera ray still rejects path-only hover.
     uintptr_t human=((hover_fn)hovered_human_fn)();
-    if(!friendly_human(human,client,&id)||!cursor_hits_body(client,human))return 0;
+    if(!plan_edit_human(human,client,&id)||!cursor_hits_body(client,human))return 0;
     QOL_TRACE("Cursor Hotkeys 1.4.4: C body target owner=%u raw-hover=%u.",id,slot);
     return id;
 }
@@ -342,7 +377,7 @@ static bool clear_hovered_plan(uint32_t id,uintptr_t client) {
     if(basic_113){limit=waypoint_pool_limit_113;pool_offset=entity_pool_offset_113;}
 #endif
     if(!id||id>=limit||!read_at(client+pool_offset+id*8,&human,8)||
-        !friendly_human(human,client,&checked_id)||checked_id!=id)return false;
+        !plan_edit_human(human,client,&checked_id)||checked_id!=id)return false;
     // Gather first: removing visuals can change the intrusive action list.
     uintptr_t head=0,node=0,wp=0,waypoints[4096];unsigned count=0,scanned=0;
     bool snapshot_ok;
@@ -689,11 +724,12 @@ static void dispatch_xml_free_wheel(unsigned binding){
     NativeWheelCommand command=native_wheel_command(&xml_free_events,binding);
     ActionWheelContext context;
     uintptr_t gui=0;
-    // NPC Control retains the original owner bits when granting local control.
-    // Run and go-codes use native shared ownership; destructive plan edits and
-    // other actions retain their original exclusive-owner checks.
-    bool allow_shared=binding=='G'||waypoint_order_code(binding)!=0;
+    // Resolve shared-owner contexts for deletion, then apply the stricter
+    // local NPC plan-edit policy. Run/go-codes keep their existing rules.
+    bool plan_edit=binding=='C'||binding==BIND_CLEAR_PATH;
+    bool allow_shared=plan_edit||binding=='G'||waypoint_order_code(binding)!=0;
     if(!command.event||!read_action_wheel_owned(&context,allow_shared,allow_shared||binding==BIND_CROUCH)||
+       (plan_edit&&!plan_edit_human(context.human,context.client,&context.human_id))||
        !read_at(global_gui,&gui,sizeof gui)||!gui)return;
     // Keep the tested order/go-code toggle behavior, including retained go-codes.
     if(!try_toggle_order_113(binding)){
@@ -1402,6 +1438,14 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
             api->GetTypeSize("Equipment_Client")!=88)return 1;
         wheel_clicked_event=(unsigned)clicked;
         human_type_113=(uintptr_t)api->ResolveSymbol("Human_Client::GetType");
+        npc_plan_server_slot=npc_plan_server_type=0;
+        if(hotkeys_114&&qol_build_114b){
+            uintptr_t slot=(uintptr_t)api->ResolveSymbol("g_pGameServer");
+            uintptr_t type=(uintptr_t)api->ResolveSymbol("Human_Server::GetType");
+            if(slot==image+0x103bc18&&type==image+0x2a2320){
+                npc_plan_server_slot=slot;npc_plan_server_type=type;
+            }
+        }
         hovered_human_fn=(uintptr_t)api->ResolveSymbol("GameInput::GetHoveredHuman");
         delete_path_fn=(uintptr_t)api->ResolveSymbol("Human_Client::DeletePathFromIndexOnward");
         remove_visuals_fn=(uintptr_t)api->ResolveSymbol("ActionWP_Client::RemoveVisuals");

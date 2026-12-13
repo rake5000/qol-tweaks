@@ -11,6 +11,8 @@ int qol_capture_key(unsigned message,unsigned key){(void)message;(void)key;retur
 static unsigned char gui[0x100],manager[0x90],wheel[864],base_panel[8],modal_panel[8];
 static unsigned char client[0x105840],waypoint[600],human[1200],vtable[16];
 static uintptr_t gui_ptr,manager_ptr,client_ptr,captures[2],potential_ptr;
+static unsigned char npc_template[0x380],npc_client_table[16],npc_server_table[16],npc_server[0x308],npc_actor[0x1540];
+static uintptr_t npc_server_ptr;
 static uint32_t wheel_target;
 static unsigned event_seen,param_seen,events,changes,hides;
 static bool replay;
@@ -32,6 +34,7 @@ static void ptr(void *p,size_t off,const void *value){memcpy((unsigned char*)p+o
 static void number(void *p,size_t off,uint32_t value){memcpy((unsigned char*)p+off,&value,4);}
 static void reset(void){
     wheel[128]=0;human[0x333]=1;number(wheel,856,1);
+    npc_plan_server_slot=npc_plan_server_type=0;
     number(human,0x10,2);number(human,0x32c,1);number(client,0x10583c,0);
     number(waypoint,496,0);number(waypoint,552,0);
     event_seen=param_seen=events=changes=hides=0;
@@ -323,6 +326,47 @@ int main(void){
             reset();number(human,0x32c,masks[m]);uint32_t id=0;
             assert(!friendly_human((uintptr_t)human,(uintptr_t)client,&id));
             ActionWheelContext context;assert(!read_action_wheel(&context));
+        }
+        // Only exact-build local, living, controlled NPCs get shared-owner deletion.
+        // Old profiles and other commands keep the original exclusive-owner policy.
+        for(unsigned category=1;category<=3;++category){
+            for(unsigned k=0;k<2;++k){
+                reset();number(human,0x32c,9);
+                npc_server_ptr=(uintptr_t)npc_server;
+                npc_plan_server_slot=(uintptr_t)&npc_server_ptr;npc_plan_server_type=3;
+                human_type_113=2;
+                ptr(human,0,npc_client_table);ptr(npc_client_table,8,(void*)2);
+                ptr(human,0x20,npc_template);number(npc_template,0x100,category);
+                npc_template[0x37d]=1;human[0x332]=1;
+                float hp=100;memcpy(human+0x28,&hp,4);
+                ptr(client,0x28,base_panel);ptr(npc_server,0x28,base_panel);
+                number(client,0x7e208,8);ptr(client,0xfe318,NULL);
+                ptr(npc_server,0x2e8+16,npc_actor);
+                ptr(npc_actor,0,npc_server_table);ptr(npc_server_table,8,(void*)3);
+                number(npc_actor,0x10,2);number(npc_actor,0x138,category);
+                memcpy(npc_actor+0x28,&hp,4);npc_actor[0x1520]=1;
+                unsigned key=k?BIND_CLEAR_PATH:'C';uint32_t id=0;
+                assert(plan_edit_human((uintptr_t)human,(uintptr_t)client,&id)==qol_build_114b);
+                dispatch_xml_free_wheel(key);
+                assert(events==(unsigned)qol_build_114b&&hides==(unsigned)qol_build_114b);
+                if(qol_build_114b)assert(event_seen==(k?82u:83u));
+                // Rejected contexts must not dispatch the destructive event.
+                wheel[128]=0;events=hides=0;ptr(client,0xfe318,base_panel);
+                dispatch_xml_free_wheel(key);assert(!events&&!hides);ptr(client,0xfe318,NULL);
+                number(npc_template,0x100,0);
+                dispatch_xml_free_wheel(key);assert(!events&&!hides);number(npc_template,0x100,category);
+                number(npc_actor,0x138,4);
+                dispatch_xml_free_wheel(key);assert(!events&&!hides);number(npc_actor,0x138,category);
+                npc_actor[0x1520]=0;
+                dispatch_xml_free_wheel(key);assert(!events&&!hides);npc_actor[0x1520]=1;
+                number(human,0x32c,8);
+                dispatch_xml_free_wheel(key);assert(!events&&!hides);number(human,0x32c,9);
+                human[0x333]=0;
+                dispatch_xml_free_wheel(key);assert(!events&&!hides);human[0x333]=1;
+                replay=true;dispatch_xml_free_wheel(key);assert(!events&&!hides);replay=false;
+                dispatch_xml_free_wheel('R');assert(!events&&!hides);
+                dispatch_xml_free_wheel('T');assert(!events&&!hides);
+            }
         }
         reset();number(client,0x10583c,2);number(human,0x32c,12);
         dispatch_xml_free_wheel('G');assert(events==1&&event_seen==81&&hides==1);
