@@ -11,7 +11,7 @@ This is my personal collection of quality-of-life improvements designed to remov
 [h2]Customizable hotkeys[/h2]
 [b]26 configurable hotkeys[/b] for issuing orders, editing plans and managing go-codes without constantly opening the action wheel.
 
-[b]Quick orders:[/b] Sprint, crouch / stand (default: Shift+G), reload, hold on contact, wait for clear, throw grenades and order suppressive fire. Default Interaction (X) toggles the offered interaction at the hovered path point (DK2 114-B).
+[b]Quick orders:[/b] Sprint, crouch / stand (default: Shift+G), reload, hold on contact, wait for clear, throw grenades and order suppressive fire. Default Interaction (X) toggles the offered interaction at a hovered trooper or path point without opening the action wheel (DK2 114-B).
 
 [b]Quick plan editing:[/b] Delete individual waypoints, clear a trooper&apos;s remaining orders or reset the entire squad&apos;s plan with a single keypress.
 
@@ -46,8 +46,11 @@ If a second trooper is nearby, he automatically moves into position to provide c
 [img]https://i.imgur.com/QihneJam.png[/img]
 
 
+[h2]FOV preview[/h2]
+Keep the blue field-of-view preview fully visible while drawing orders. Disable FOV preview fading is enabled by default and can be turned off in Orders &amp; Shortcuts.
+
 [h2]Make it your own[/h2]
-Customize hotkeys and tweak module settings directly in-game without having to leave your mission.
+Customize hotkeys and tweak module settings directly in-game without having to leave your mission. Use the Clear button to unbind a hotkey; Backspace and Delete can be assigned like other keys. Escape cancels assignment. Rake5000 Gameplay Tweaks now has six focused settings tabs.
 
 [hr][/hr]
 
@@ -58,7 +61,7 @@ Customize hotkeys and tweak module settings directly in-game without having to l
 
 [b]2. After enabling the mod, fully quit and reopen the game[/b] so Modloader can load the module.
 
-Tested with Door Kickers 2 [b]v1.14 on Windows[/b].
+Tested with Door Kickers 2 [b]v1.14 (114-B) on Windows[/b] and Modloader 2.0.2. If you also use Rake5000 Gameplay Tweaks, update both mods together to avoid conflicting FOV preview patches.
 
 [hr][/hr]
 
@@ -71,4 +74,4 @@ https://github.com/rake5000/qol-tweaks/
 [h1]Credits[/h1]
 Special thanks to gabrweu for creating Door Kickers 2 Modloader.
 
-[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="Version 0.3.30-dev: Default Interaction plays the native GUI click sound when submitting an add or removal request." languageMod="" tags="UI,Other" ugcId="3846437095"/>
+[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="QOL Tweaks 0.4.0: Added Default Interaction (X): toggle the game&apos;s offered interaction on a hovered trooper or path point without opening the action wheel (114-B). Added Disable FOV preview fading, enabled by default; moved this option from Rake5000 Gameplay Tweaks. Reorganized the shared settings window, with six focused Gameplay Tweaks tabs, yellow headings and aligned controls. Improved hotkey customization: dedicated Clear buttons, Backspace and Delete are bindable, Escape cancels assignment." languageMod="" tags="UI,Other" ugcId="3846437095"/>
