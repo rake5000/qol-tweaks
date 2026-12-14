@@ -160,6 +160,7 @@ static void draw_shared_menu(void) {
     };
     static const char *const squad_reset[]={"Rake5000.Settings.TrooperFollow",NULL};
     static const char *const display_reset[]={"Rake5000.Settings.ReinforcementOverlay",NULL};
+    static const char *const intel_reset[]={"Rake5000.Settings.MissionIntel",NULL};
     bool gameplay_available=false;
     for(unsigned i=0;i<sizeof gameplay_pages/sizeof gameplay_pages[0];i++)
         if(any_provider(gameplay_pages[i].providers))gameplay_available=true;
@@ -205,6 +206,11 @@ static void draw_shared_menu(void) {
                 }
                 end_tab_bar();
             }
+        }
+        if(any_provider(intel_reset)&&menu_tab("Mission Intel")){
+            reset_modules=intel_reset;
+            menu_heading("Mission Intel");
+            draw_provider("Rake5000.Settings.MissionIntel",&found);
         }
         if(get_provider("Rake5000.Settings.RTSCamera")&&menu_tab("Tactical Orbit Camera")){
             menu_heading("Tactical Orbit Camera");
