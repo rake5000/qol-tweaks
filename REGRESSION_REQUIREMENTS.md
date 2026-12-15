@@ -170,3 +170,7 @@ The maintainer reported that both O and Shift+O stopped working after the NPC ho
 - Run Open & center-check solo and with a buddy from a few steps away. Repeat on the opposite side. Check for sudden position jumps, a brief turn away, stalled retreat or a missed pie. Verify ordinary door opening and subsequent movement remain normal. Check the log for rejection or timeout. Repeat alongside Gameplay Tweaks.
 - Verify the preview brightness ready message after the first frame. Toggle Disable FOV preview fading while drawing pie, look and strafe at short cursor distances. Check suppression retains native fading in both modes. Restart to confirm the saved setting.
 - The 115 preview at 185f00 loads R14D from action +1f0 at 186661 and XMM14 from the 1.0 constant at 186025. Replace only [1867a7,1867b9), leaving the zeroing of XMM9 and the jump to 18682c intact. Preserve the native calculation for action 17 decimal and for the disabled option. The later opacity multiplier at 186c64 remains native. Reject unexpected bytes, constants and an existing patch.
+
+### 0.4.9 release promotion
+
+The installed 0.4.9-dev DLL matched the local build receipt for 199c5a6ec33d9155913b8b5dc3d8955c3b7d478e on DK2 1.15. The build log recorded 26 PASS lines and successful offline initialization. The runtime log confirmed the door handoff guard, Speed Changer and FOV brightness. The maintainer confirmed the in-game result. The release changes only the manifest version, documentation and Workshop metadata. The stable binary has not been built or deployed as part of this promotion.

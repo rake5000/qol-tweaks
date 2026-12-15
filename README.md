@@ -1,12 +1,13 @@
 # QOL Tweaks
 
-Windows x64 native module for Door Kickers 2 114-A and 114-B (silent update), and a DK2 1.15 development candidate, with Modloader 2.0.2 (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game-speed controls and shared settings.
+Windows x64 native module for Door Kickers 2 1.15 and 1.14 (114-A and 114-B), with Modloader 2.0.2 (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game-speed controls and shared settings.
 
-## 0.4.9-dev
+## Version 0.4.9
 
+- Added DK2 1.15 support while retaining 1.14 profiles, saved settings and custom hotkeys.
 - Restored the DK2 1.15 door retreat position correction for paired Open & center-check orders and the facing correction for solo and paired orders. Removed temporary per-order tracing after the 0.4.8-dev trial.
 - Ported Disable FOV preview fading to 1.15. The existing preference applies to pie, look and strafe previews. Suppression retains native fading.
-- Local build, regression checks and in-game validation of this integrated candidate are pending.
+- Updated door and go-code settings help to use action names so it stays accurate after rebinding.
 
 ## Version 0.4.5
 

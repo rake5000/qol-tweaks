@@ -61,7 +61,7 @@ Customize hotkeys and tweak module settings directly in-game without having to l
 
 [b]2. After enabling the mod, fully quit and reopen the game[/b] so Modloader can load the module.
 
-Previously tested with Door Kickers 2 [b]v1.14 (114-B) on Windows[/b] and Modloader 2.0.2. Development candidate for v1.15; local validation pending. If you also use Rake5000 Gameplay Tweaks, update both mods together to avoid conflicting FOV preview patches.
+Tested with Door Kickers 2 [b]v1.15 on Windows[/b] and Modloader 2.0.2. Retains support for v1.14. If you also use Rake5000 Gameplay Tweaks, update both mods together to avoid conflicting FOV preview patches.
 
 [hr][/hr]
 
@@ -74,4 +74,4 @@ https://github.com/rake5000/qol-tweaks/
 [h1]Credits[/h1]
 Special thanks to gabrweu for creating Door Kickers 2 Modloader.
 
-[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="QOL Tweaks 0.4.5: Added a configurable smoke grenade hotkey (Ctrl+Shift+F), preserving native Shift+F Go Silent / Go Loud. Improved NPC action hotkeys and included eligible controlled NPCs in Alt+C plan clearing. Added a dedicated Mission Intel settings tab when that module is installed." languageMod="" tags="UI,Other" ugcId="3846437095"/>
+[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="QOL Tweaks 0.4.9 adds Door Kickers 2 v1.15 support, restores the door position and facing fixes for Open &amp; center-check, and brings back Disable FOV preview fading. Updated settings help stays accurate with custom hotkeys." languageMod="" tags="UI,Other" ugcId="3846437095"/>
