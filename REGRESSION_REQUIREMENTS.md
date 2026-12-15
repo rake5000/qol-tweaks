@@ -147,3 +147,7 @@ The maintainer reported that both O and Shift+O stopped working after the NPC ho
 
 - Shift+G accepts the same authoritative local NPC eligibility as C/Shift+C. Existing shared Run and go-code behavior is retained. Adding sprint, reload, crouch or movement/contact mode requires a visible, enabled matching native action button (including native alternate pages). Matching existing-order toggles preserve go-codes. Unsupported actions do not submit an event; only the original hotkey-opened wheel is dismissed on rejection. Preserve the existing strict grenade, suppression and door ownership checks.
 - Alt+C enumerates the same eligible characters as individual plan clearing, retains saved-plan protection, and excludes uncontrolled/shared non-NPC actors. The production fixture checks all three NPC categories and lost control. Test in-game with NPCs and ordinary troopers, unavailable or exhausted equipment, existing-order toggles, door shortcuts, manual ring menus and native Alt. Build locally; no Actions run.
+
+## Smoke grenade shortcut (0.4.4-dev)
+
+- Shift+F opens the native smoke targeting mode only for a usable GRENADE item with an enabled THROW_GRENADE wheel action and a smoke-named internal equipment ID. Verify available and depleted smoke, both wheel pages, existing flash/frag separation, stale waypoint rejection, custom key persistence and preservation of an existing Shift+F assignment. No automatic throw or alternative grenade selection. Smoke equipment whose internal name does not contain `smoke` remains unclassified pending verified data.

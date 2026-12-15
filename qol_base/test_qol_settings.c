@@ -89,6 +89,19 @@ int main(void){
  assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('X',0)=='R');
  assert(WritePrivateProfileStringW(L"Bindings",L"Action82",NULL,binding_path));
  assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('X',0)==BIND_DEFAULT_INTERACTION);
+ // Adding smoke must preserve a previously customized Shift+F.
+ assert(qol_resolve_key('F',QOL_SHIFT)==BIND_SMOKE);
+ assert(WritePrivateProfileStringW(L"Bindings",L"Action82",L"326",binding_path));
+ assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('F',QOL_SHIFT)=='R');
+ assert(WritePrivateProfileStringW(L"Bindings",L"Action82",NULL,binding_path));
+ assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('F',QOL_SHIFT)==BIND_SMOKE);
+ // An explicitly unbound or rebound smoke shortcut survives loading.
+ assert(WritePrivateProfileStringW(L"Bindings",L"Action262",L"0",binding_path));
+ assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('F',QOL_SHIFT)==0);
+ assert(WritePrivateProfileStringW(L"Bindings",L"Action262",L"72",binding_path));
+ assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('H',0)==BIND_SMOKE);
+ assert(WritePrivateProfileStringW(L"Bindings",L"Action262",NULL,binding_path));
+ assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('F',QOL_SHIFT)==BIND_SMOKE);
  assert(binding_control_width()==426.0f);
  const Vec2 test_size={12,34};
  assert(draw_button("ABI fixture",&test_size)&&plain_calls==1&&ex_calls==0);
@@ -161,6 +174,6 @@ int main(void){
  assert(bindings[0].key=='G'&&bindings[19].key=='M');
  puts("PASS: 1.13 exposes all sections and retains saved bindings.");
  assert(DeleteFileW(binding_path));assert(RemoveDirectoryW(unique));
- puts("PASS: all 26 bindings, exact modifiers, cross-section conflict rejection, rebind persistence, capture/cancel/unbind, five groups and fixed reset defaults with callbacks after value restoration.");
+ puts("PASS: all configurable bindings, exact modifiers, cross-section conflict rejection, rebind persistence, capture/cancel/unbind, five groups and fixed reset defaults with callbacks after value restoration.");
  return 0;
 }

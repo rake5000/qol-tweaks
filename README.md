@@ -15,7 +15,7 @@ The maintainer validated development candidate `3768592e572583a0c299af158e451911
 
 ## Features
 
-- 26 configurable hotkeys for movement, weapons, actions, plan editing, go-codes and game speed.
+- 27 configurable hotkeys for movement, weapons, actions, plan editing, go-codes and game speed.
 - Assign go-codes A-D and toggle automatic execution.
 - Adjust game speed during play and watch replays at normal speed.
 - Display trooper names on hover or permanently, with configurable size and spacing.
@@ -52,6 +52,10 @@ For maintainer development in the unified local-first workspace, use `"Update DK
 Run `Install QOL Tweaks.cmd` from the repository root, or `powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy-local.ps1`. The installer compiles and runs the existing regression suite locally using Zig 0.16.0, identifies the exact supported game build, stages the complete source package, retains a verified backup and installs the DLL and package assets together. It does not invoke GitHub Actions. Optional `-GameFolder`, `-Zig` and `-Symtest` parameters select explicit local paths. The executable and PDB are only read for identification; `-Symtest` is optional and its use is recorded in the deployment receipt. If Zig is unavailable, the installer may acquire the pinned tool via Python/pip into the ignored `build/` directory, without changing global tools.
 
 The repository's `package/` contains the complete mod-specific non-generated payload supplied by the maintainer, including the Workshop artwork, textures, marker and metadata. No `gui/waypoints.xml` or prebuilt module is included. Backups and deployment receipts are under `%LOCALAPPDATA%\KillHouseGames\DoorKickers2\qol-deployments`, outside the uploaded mod directory. A receipt records the Git revision, source dirty status, game and DLL hashes, and local test status. Review the Workshop changelog and smoke-test before manually publishing. Routine Git pushes should include only source, assets and instructions; do not upload DLLs or launch Actions.
+
+## 0.4.4-dev
+
+Adds configurable Smoke grenade (Shift+F) in Orders & Shortcuts. Uses the existing native grenade wheel selection with positive quantity and enabled action checks. Smoke equipment is recognized by a case-insensitive `smoke` substring in its internal equipment name after the native grenade type/action checks; equipment with opaque names needs explicit identification. Existing F, Ctrl+F and Alt+F are unchanged. Existing custom Shift+F bindings take priority over the new default.
 
 ## 0.4.3-dev
 

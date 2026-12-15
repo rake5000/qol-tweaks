@@ -24,7 +24,7 @@
 #endif
 
 
-__declspec(dllexport) const char *DESCRIPTION = "Ctrl+S suppressive fire, F Flash/9-bang, Ctrl+F Frag, G Sprint, R Reload, T movement/contact mode, V wait for clear, Shift+1-4 go codes; Ctrl+1-4 autoexecution, C clears a hovered trooper's full plan; elsewhere C/Shift+C use existing wheel cancellation.";
+__declspec(dllexport) const char *DESCRIPTION = "Ctrl+S suppressive fire, F Flash/9-bang, Shift+F Smoke, Ctrl+F Frag, G Sprint, R Reload, T movement/contact mode, V wait for clear, Shift+1-4 go codes; Ctrl+1-4 autoexecution, C clears a hovered trooper's full plan; elsewhere C/Shift+C use existing wheel cancellation.";
 
 static uintptr_t image;
 #include "port_common.h"
@@ -209,6 +209,9 @@ static bool try_toggle_order(unsigned binding);
 #ifdef R5K_QOL_UI
 static bool try_toggle_order_113(unsigned binding);
 #endif
+static bool is_grenade_binding(unsigned binding){
+    return binding==BIND_FLASH||binding==BIND_FRAG||binding==BIND_SMOKE;
+}
 static void dispatch_grenade(unsigned binding);
 static void dispatch_door(unsigned binding);
 static void dispatch_suppression(void);
@@ -235,7 +238,7 @@ static LRESULT close_waypoint_wheel(WNDPROC forward,HWND window) {
 }
 
 static LRESULT send_toggle_key(WNDPROC forward,HWND window,UINT message,WPARAM key,LPARAM data,unsigned binding) {
-    bool grenade=binding==BIND_FLASH||binding==BIND_FRAG;
+    bool grenade=is_grenade_binding(binding);
     bool suppression=binding==BIND_SUPPRESSION;
     bool door=binding==BIND_DOOR||binding==BIND_DOOR_ONLY;
 #ifdef R5K_QOL_UI
@@ -829,7 +832,7 @@ static void dispatch_grenade(unsigned binding) {
     if(!read_action_wheel(&context)) {
         api->Log("Grenade hotkey: no valid friendly trooper context; no order placed.");return;
     }
-    GrenadeChoice best={.human=context.human,.slot=27,.desired=binding==BIND_FRAG?2:1};
+    GrenadeChoice best={.human=context.human,.slot=27,.desired=binding==BIND_SMOKE?3:binding==BIND_FRAG?2:1};
     scan_grenade_buttons((void*)context.wheel,0,&best);
     if(!best.button&&switch_action_wheel(context.wheel)) {
         if(!refresh_action_wheel(&context))return;
@@ -837,7 +840,7 @@ static void dispatch_grenade(unsigned binding) {
         scan_grenade_buttons((void*)context.wheel,0,&best);
     }
     if(!best.button) {
-        api->Log("Grenade hotkey: no available %s action; no order placed.",best.desired==1?"flash/9-bang":"frag");
+        api->Log("Grenade hotkey: no available %s action; no order placed.",best.desired==1?"flash/9-bang":best.desired==2?"frag":"smoke");
         api->GuiShow((void*)context.wheel,0);
         return;
     }
@@ -894,7 +897,7 @@ static void button_input_post(DK2ML_Regs *regs,void *user) {
     QOL_TRACE("Cursor native button: stable waypoint=%u after %llu ms / %u input updates; dispatch key=%u.",
         wp,(unsigned long long)(now-native_button_since),native_button_updates,binding);
     native_button_since=0;native_button_updates=0;
-    if(binding==BIND_FLASH||binding==BIND_FRAG)dispatch_grenade(binding);
+    if(is_grenade_binding(binding))dispatch_grenade(binding);
     else if(binding==BIND_SUPPRESSION)dispatch_suppression();
 #ifdef R5K_QOL_UI
     else if(hotkeys_114&&(binding==BIND_CROUCH||native_wheel_command(&xml_free_events,binding).event))
@@ -1161,7 +1164,7 @@ static LRESULT CALLBACK hotkey_proc(HWND window, UINT message, WPARAM wp, LPARAM
 #ifdef R5K_QOL_UI
                 !hotkeys_114&&
 #endif
-                wp!=BIND_FLASH&&wp!=BIND_FRAG&&wp!=BIND_DOOR&&wp!=BIND_DOOR_ONLY&&wp!=BIND_SUPPRESSION)
+                !is_grenade_binding((unsigned)wp)&&wp!=BIND_DOOR&&wp!=BIND_DOOR_ONLY&&wp!=BIND_SUPPRESSION)
                 CallWindowProcW(forward, window, WM_KEYUP, wp, scan | 0xc0000001u);
         }
         return 0;
@@ -1390,7 +1393,7 @@ static void on_present(void *runtime) {
     request_window = window;
     pending = 1;
     deadline = now + 750;
-    QOL_TRACE("Cursor Hotkeys: %c at cursor; waiting for wheel.",key==BIND_SUPPRESSION?'S':key==BIND_FRAG?'F':(key==BIND_DOOR||key==BIND_DOOR_ONLY)?'O':(char)key);
+    QOL_TRACE("Cursor Hotkeys: %c at cursor; waiting for wheel.",key==BIND_SUPPRESSION?'S':(key==BIND_FRAG||key==BIND_SMOKE)?'F':(key==BIND_DOOR||key==BIND_DOOR_ONLY)?'O':(char)key);
 }
 
 
