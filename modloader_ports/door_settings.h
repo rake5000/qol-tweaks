@@ -42,7 +42,7 @@ static void draw_door_settings(void) {
  if(door_distance_slider("Breaching distance from door center##cursor_hotkeys",door_distance_type,&door_breach_distance,&door_breach_min,&door_breach_max,"%.2f m",0))door_breach_changed(NULL,NULL);
  if(door_distance_slider("Retreat distance after opening##cursor_hotkeys",door_distance_type,&door_sidestep_distance,&door_distance_min,&door_distance_max,"%.2f m",0))door_retreat_changed(NULL,NULL);
  if(door_distance_slider("Buddy staging distance##cursor_hotkeys",door_distance_type,&door_buddy_spacing,&door_buddy_min,&door_buddy_max,"%.2f m",0))door_buddy_changed(NULL,NULL);
- imgui_text("Position along the wall from door center. O positions, opens and retreats while aiming.");
+ imgui_text("Position along the wall from door center. Open & center-check positions, opens and retreats while aiming.");
 
 }
 #endif
@@ -70,12 +70,12 @@ static bool configure_door_settings(void) {
  door_distance_type=(int)value;
 #endif
  DK2ML_Option o={0};o.structSize=sizeof(o);o.type=DK2ML_OPTION_BOOL;
- o.label="Auto-execute go-codes";o.tooltip="Applies A-D autoexecution to this mission and sets the default for future missions. Individual Ctrl+1-4 toggles remain available.";
+ o.label="Auto-execute go-codes";o.tooltip="Applies A-D autoexecution to this mission and sets the default for future missions. Individual go-code autoexecution hotkeys remain available.";
  o.value=&autoexecute_go_codes;o.onChange=autoexecute_changed;
  if(api->AddOption(&o)!=DK2ML_OK)return false;
 #ifndef R5K_QOL_UI
  memset(&o,0,sizeof(o));o.structSize=sizeof(o);o.type=DK2ML_OPTION_FLOAT;
- o.label="Breaching distance from door center";o.tooltip="Along-wall distance from closed-door center. O positions, opens and retreats while aiming; saves live and applies to next O.";
+ o.label="Breaching distance from door center";o.tooltip="Along-wall distance from closed-door center. Open & center-check positions, opens and retreats while aiming; changes apply to the next sequence.";
  o.value=&door_breach_distance;o.min=door_breach_min;o.max=door_breach_max;o.format="%.2f m";o.onChange=door_breach_changed;
  if(api->AddOption(&o)!=DK2ML_OK)return false;
  o.label="Retreat distance after opening";o.tooltip="Additional distance along the wall from breaching position after opening. Saves live; applies to next O.";

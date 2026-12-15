@@ -61,6 +61,10 @@ Run `Install QOL Tweaks.cmd` from the repository root, or `powershell -NoProfile
 
 The repository's `package/` contains the complete mod-specific non-generated payload supplied by the maintainer, including the Workshop artwork, textures, marker and metadata. No `gui/waypoints.xml` or prebuilt module is included. Backups and deployment receipts are under `%LOCALAPPDATA%\KillHouseGames\DoorKickers2\qol-deployments`, outside the uploaded mod directory. A receipt records the Git revision, source dirty status, game and DLL hashes, and local test status. Review the Workshop changelog and smoke-test before manually publishing. Routine Git pushes should include only source, assets and instructions; do not upload DLLs or launch Actions.
 
+## 0.4.6-dev
+
+Use action names instead of fixed configurable hotkey chords in go-code and door-sequence settings help. Existing bindings, settings and behavior remain unchanged.
+
 ## 0.4.5-dev
 
 Changes the smoke grenade default to Ctrl+Shift+F to leave the native Shift+F Go Silent / Go Loud command available. Alt remains reserved for state toggles. Existing saved custom bindings are preserved; if the earlier development default was saved, rebind Smoke grenade to Ctrl+Shift+F or reset Orders & Shortcuts.
