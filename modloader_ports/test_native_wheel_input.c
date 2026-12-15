@@ -132,6 +132,28 @@ static void test_door_sync_handoff_window(void){
     assert(door_sync_hold_caller(0x2a837f));
     assert(door_sync_hold_caller(0x2be758));
     assert(!door_sync_hold_caller(0x2a6ab1));
+    assert(!door_sync_hold_caller(0x2d6229));
+    qol_build_115=true;
+    const uintptr_t returns[]={0x2d6229,0x2d6278,0x2d62a0,0x2d6386,0x2eccbf,0x2d4136,0x2eaa1d};
+    unsigned char calls[][5]={
+      {0xe8,0x77,0x6a,0,0},{0xe8,0x28,0x6a,0,0},{0xe8,0,0x6a,0,0},
+      {0xe8,0x1a,0x69,0,0},{0xe8,0xe1,0xff,0xfe,0xff},{0xe8,0xba,0x2e,0,0},{0xe8,0x93,0xfe,0xf2,0xff}};
+    uintptr_t saved_image=image;
+    for(unsigned i=0;i<7;i++){
+        uintptr_t target=i<5?0x2dcca0:i==5?0x2d6ff0:0x21a8b0;
+        image=(uintptr_t)calls[i]+5-returns[i];
+        assert(door_sync_hold_caller(returns[i])==(i<5));
+        assert(!door_sync_hold_caller(returns[i]+1));
+        assert(door_sync_call_matches(returns[i],target));
+        calls[i][1]^=1;
+        assert(!door_sync_call_matches(returns[i],target));
+        calls[i][1]^=1;calls[i][0]=0xe9;
+        assert(!door_sync_call_matches(returns[i],target));
+    }
+    assert(!door_sync_hold_caller(0x2a82f5));
+    assert(!door_sync_hold_caller(0x2be758));
+    image=saved_image;qol_build_115=false;
+    puts("PASS: 115 door standing callers and direct call targets, including wrong profile and changed bytes.");
     puts("PASS: native handoff hold is bounded and limited to verified movement/collision callers.");
 }
 static void test_door_sync_solo_pie(void){

@@ -291,6 +291,10 @@ static void position_only_post(void) {
  if(door_sync_hold_ready&&!position_buddy.active)memcpy(&solo_opening_index,ordered+168+72,4);
 #endif
  door_sync_track(map,id,position_request.door,(float[2]){sync_target[0],sync_target[2]},position_buddy.active,solo_opening_index);
+#ifdef R5K_QOL_UI
+ if(qol_build_115)api->Log("DOOR-115 %s plan owner=%u door=%u handoff=%d",position_buddy.active?"paired":"solo",
+  (unsigned)id,(unsigned)position_request.door,door_sync_hold_ready);
+#endif
  ((notify_fn)path_notify_fn)((void*)human,(void*)(human+0xd90),0,position_request.count,4,ordered,false);
  if(buddy&&position_buddy.active) {
   ((notify_fn)path_notify_fn)((void*)buddy,(void*)(buddy+0xd90),0,position_buddy.count,(int)(sizeof position_buddy.look/84),position_buddy.look,false);

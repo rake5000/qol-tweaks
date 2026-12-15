@@ -164,3 +164,11 @@ The maintainer reported that both O and Shift+O stopped working after the NPC ho
 - Speed Changer owns only the nine bytes at `3044f5..3044fd`. Preserve the seven-byte state load at `3044ea..3044f0` for Gameplay Tweaks' separate post-poll integration. Verify vanilla/disabled speed, custom speed, native slow motion, paused/mission-end transitions, replay isolation, and focus changes. No game-speed field write.
 - Verify hotkeys and saved custom bindings, main-path and body Default Interaction, plan deletion and saved-plan behavior, local controlled NPC ownership, normal door opening, solo/paired O, go-code execution, pie right-drag cycling, selected and hovered names, replay speed, and shared settings after restart. Regression-check 114-B independently.
 - The 115 full-brightness patch and optional O retreat anchor/standing/facing correction remain pending additional native evidence. Check native FOV fading and baseline door sequence separately. Do not label those optional paths initialized until installed. Offline `QOL Tweaks 1.15 ready:` means core registration only; native frame-patch status and experimental O status are separate.
+
+## Experimental 0.4.8-dev door handoff on 115
+
+This branch trials the optional corrections deferred in 0.4.7-dev. It leaves FOV fading unchanged. The constructor uses SetTransform. The correction calls the separate SetTransformRaw helper to reposition only the paired synchronization marker. The original owner, route, pending action, empty queue and 120-tick limit still apply.
+
+- After restart look for DOOR-115 experimental sync=1 raw=1 handoff=1. A zero leaves the experimental corrections off. Report the full log for any rejection.
+- Run Open & center-check solo and with a buddy from a few steps away. Repeat on the opposite side. Check for sudden position jumps, a brief turn away, stalled retreat or a missed pie. Verify ordinary door opening and subsequent movement remain normal.
+- Look for the matching solo or paired plan and the first standing and facing hold messages per plan. Only paired plans should log a reanchored barrier. A plan alone confirms no correction. Check for timeout and rejection messages. Repeat alongside Gameplay Tweaks, then check 114-B separately before integration.
