@@ -94,6 +94,12 @@ int qol_pie_brightness_init(const DK2ML_API *loader){
  const unsigned version=loader->GetGameVersion();
  uintptr_t base=0;
  pie_modern=version>=113;pie_114_b=false;
+ if(version==115){
+  // The new fade block uses a different register contract. Preserve the native
+  // suppression fade until the action register and full-brightness source are verified.
+  loader->Log("Pie preview brightness: unavailable on 115 pending native fade register evidence; retaining vanilla preview.");
+  return 0;
+ }
  if(version==114){
   if(!qol_select_114(loader,&base))return 0;
   pie_114_b=qol_build_114b;

@@ -177,6 +177,11 @@ static void door_sync_install_handoff(void){
  api->Log("Door retreat handoff guard: %s",door_sync_hold_ready?"ready (114-B)":"unavailable; native fallback");
 }
 static void door_sync_bind_transform(void){
+ if(qol_build_115){
+  door_sync_transform=NULL;
+  api->Log("Door retreat anchor correction unavailable on 115: native constructor uses SetTransform with additional collision/pathfinding side effects; retaining baseline synchronization.");
+  return;
+ }
  // Verified from the original native constructor in both exact 114 PEs:
  // A calls 20c790 at 2d48f7; B calls 1fd8b0 at 2bcd78.
  // Both take (entity, origin, 3x3 matrix, scale) and refresh native bounds.
@@ -261,7 +266,7 @@ static bool install_door_completion_sync(void) {
   api->GetTypeSize("List<ActionWP_Server *>")==24&&
   api->GetFieldOffset("List<ActionWP_Server *>","m_list")==8&&
   api->GetFieldOffset("List<ActionWP_Server *>","m_elements")==16&&
-  hook_named("Human_Server::TryToSyncAfterWaypoint",QOL114(0x2d46e0,0x2bcb30),door_sync_pre,door_sync_post);
+  hook_named("Human_Server::TryToSyncAfterWaypoint",QOL_PROFILE(0x2d46e0,0x2bcb30,0x2ea800),door_sync_pre,door_sync_post);
   if(installed&&door_sync_transform)door_sync_install_handoff();
   return installed;
  }

@@ -259,6 +259,36 @@ static void test_default_interaction(void){
     puts("PASS: native idle interaction submits the untouched preview, validates main-path/body anchors and toggles only exact committed defaults with go-code retention.");
 }
 
+static unsigned mock_version_115(void){return 115;}
+static void test_pie_capture_115(void){
+    static const DK2ML_API loader={.GetGameVersion=mock_version_115};
+    static const unsigned char initial[]={0xb9,3,0,0,0,0xe8,0xd1,0xca,0x10,0};
+    static const unsigned char compare[]={0x3b,0xd6,0x74,0x0e};
+    static const unsigned char capture[]={0xba,5,0,0,0,0xeb,0x50,0xb9,3,0,0,0,0xe8,0xe8,0xba,0x10,0,0x84,0xc0,0x74,7,0xba,6,0,0,0,0xeb,0x3b,0x41,0xf6,0xc3,1,0x74,0x47};
+    unsigned char *mem=VirtualAlloc(NULL,0x145000,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);
+    assert(mem);
+    uintptr_t old_image=image;
+    const DK2ML_API *old_api=api;
+    image=(uintptr_t)mem;api=&loader;
+    qol_build_115=true;qol_build_114b=false;
+    memcpy(mem+0x143485,initial,sizeof initial);
+    memcpy(mem+0x14452e,compare,sizeof compare);
+    memcpy(mem+0x1444d7,capture,sizeof capture);
+    assert(pie_capture_matches());
+    mem[0x14452e]^=1;assert(!pie_capture_matches());mem[0x14452e]^=1;
+    mem[0x143485]^=1;assert(!pie_capture_matches());mem[0x143485]^=1;
+    mem[0x1444d7]^=1;assert(!pie_capture_matches());mem[0x1444d7]^=1;
+    assert(pie_capture_matches());
+    pie_install_frame(NULL,NULL);
+    assert(pie_patch_ready);
+    assert(pie_capture_change==image+0x14452e&&pie_capture_cycle_113==image+0x1444f9&&pie_capture_look_update==image+0x144540);
+    assert(mem[0x1444d7]==0xff&&mem[0x1444d8]==0x25&&mem[0x1444de]==0xff&&mem[0x1444df]==0x25);
+    pie_patch_ready=false;
+    image=old_image;api=old_api;
+    assert(VirtualFree(mem,0,MEM_RELEASE));
+    puts("PASS: 115 pie capture native instruction guards and bridge destinations.");
+}
+
 int main(void){
     test_door_sync_solo_pie();
     test_door_sync_handoff_window();
@@ -281,8 +311,9 @@ int main(void){
     ptr(client,744+8,waypoint);ptr(client,744+16,human);
     ptr(waypoint,0,vtable);ptr(vtable,8,(void*)1);number(waypoint,544,2);
     number(human,0x10,2);number(human,0x32c,1);
-    for(unsigned profile=0;profile<2;++profile){
-        qol_build_114b=profile!=0;
+    for(unsigned profile=0;profile<3;++profile){
+        qol_build_114b=profile==1;qol_build_115=profile==2;
+        bool shared_profile=profile!=0;
         reset();
         state s={0};
         number(manager,128,0);assert(get_basic_state(&s)&&s.wheel_open&&!s.other_panel);
@@ -383,20 +414,20 @@ int main(void){
                 number(npc_actor,0x10,2);number(npc_actor,0x138,category);
                 memcpy(npc_actor+0x28,&hp,4);npc_actor[0x1520]=1;
                 unsigned key=k?BIND_CLEAR_PATH:'C';uint32_t id=0;
-                assert(plan_edit_human((uintptr_t)human,(uintptr_t)client,&id)==qol_build_114b);
+                assert(plan_edit_human((uintptr_t)human,(uintptr_t)client,&id)==shared_profile);
                 dispatch_xml_free_wheel(key);
-                assert(events==(unsigned)qol_build_114b&&hides==(unsigned)qol_build_114b);
-                if(qol_build_114b)assert(event_seen==(k?82u:83u));
+                assert(events==(unsigned)shared_profile&&hides==(unsigned)shared_profile);
+                if(shared_profile)assert(event_seen==(k?82u:83u));
                 // Alt+C uses this exact owner collector; only locally controlled
                 // NPCs on the validated build participate.
                 uint32_t owner_ids[4];unsigned owner_count=0;
                 assert(collect_plan_owners_113((uintptr_t)client,owner_ids,4,&owner_count));
-                assert(owner_count==(unsigned)qol_build_114b);
+                assert(owner_count==(unsigned)shared_profile);
                 if(owner_count)assert(owner_ids[0]==2);
                 wheel[128]=0;events=hides=0;
                 dispatch_xml_free_wheel(BIND_CROUCH);
-                assert(events==(unsigned)qol_build_114b&&hides==(unsigned)qol_build_114b);
-                if(qol_build_114b)assert(event_seen==81&&param_seen==9);
+                assert(events==(unsigned)shared_profile&&hides==(unsigned)shared_profile);
+                if(shared_profile)assert(event_seen==81&&param_seen==9);
                 // Rejected contexts must not dispatch the destructive event.
                 wheel[128]=0;events=hides=0;ptr(client,0xfe318,base_panel);
                 dispatch_xml_free_wheel(key);assert(!events&&!hides);ptr(client,0xfe318,NULL);
@@ -471,6 +502,8 @@ int main(void){
         atomic_store(&native_button_request,0);
     }
     test_default_interaction();
+    test_pie_capture_115();
+    puts("PASS: 115 XML-free native wheel dispatch and shared NPC ownership with unchanged rejection cases.");
     puts("PASS: XML-free native wheel dispatch, all ten migrated events, toggle retention, shared NPC ownership, exclusive plan-edit guards and capture-independent scope on both 114 profiles.");
     return 0;
 }

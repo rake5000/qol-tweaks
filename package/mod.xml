@@ -1,4 +1,4 @@
-<Mod title="QOL Tweaks" gameVersion="114" author="Rake5000" description="[h1]Less clicking. More playing.[/h1]
+<Mod title="QOL Tweaks" gameVersion="115" author="Rake5000" description="[h1]Less clicking. More playing.[/h1]
 After spending thousands of hours playing Door Kickers 2, there are a few things I wish were a little less tedious.
 
 This is my personal collection of quality-of-life improvements designed to remove unnecessary clicks, make complex plans easier to manage and give you more control over how you play.
@@ -11,7 +11,7 @@ This is my personal collection of quality-of-life improvements designed to remov
 [h2]Customizable hotkeys[/h2]
 [b]27 configurable hotkeys[/b] for issuing orders, editing plans and managing go-codes without constantly opening the action wheel.
 
-[b]Quick orders:[/b] Sprint, crouch / stand (default: Shift+G), reload, hold on contact, wait for clear, throw grenades (F flash, Ctrl+F frag, Ctrl+Shift+F smoke) and order suppressive fire. Default Interaction (X) toggles the offered interaction at a hovered trooper or path point without opening the action wheel (DK2 114-B).
+[b]Quick orders:[/b] Sprint, crouch / stand (default: Shift+G), reload, hold on contact, wait for clear, throw grenades (F flash, Ctrl+F frag, Ctrl+Shift+F smoke) and order suppressive fire. Default Interaction (X) toggles the offered interaction at a hovered trooper or path point without opening the action wheel (DK2 114-B and 115).
 
 [b]Quick plan editing:[/b] Delete individual waypoints, clear a trooper&apos;s remaining orders or reset the entire squad&apos;s plan with a single keypress.
 
@@ -61,7 +61,7 @@ Customize hotkeys and tweak module settings directly in-game without having to l
 
 [b]2. After enabling the mod, fully quit and reopen the game[/b] so Modloader can load the module.
 
-Tested with Door Kickers 2 [b]v1.14 (114-B) on Windows[/b] and Modloader 2.0.2. If you also use Rake5000 Gameplay Tweaks, update both mods together to avoid conflicting FOV preview patches.
+Previously tested with Door Kickers 2 [b]v1.14 (114-B) on Windows[/b] and Modloader 2.0.2. Development candidate for v1.15; local validation pending. FOV preview brightness and the experimental door retreat correction are pending additional 115 native evidence. If you also use Rake5000 Gameplay Tweaks, update both mods together to avoid conflicting FOV preview patches.
 
 [hr][/hr]
 

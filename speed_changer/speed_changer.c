@@ -36,6 +36,7 @@ typedef void (*log_fn)(HMODULE, int, const char *);
 extern void speed_step_stub(void);
 #if defined(R5K_QOL_NATIVE) && defined(R5K_QOL_UI)
 extern void speed_step_stub_114(void);
+extern void speed_step_stub_115(void);
 #endif
 uintptr_t speed_replay_slot, speed_resume;
 float speed_selected_factor = 1.0f;
@@ -94,6 +95,7 @@ static const unsigned char expected_112[8] = {0xf3,0x0f,0x59,0x83,0x10,0xe2,0x07
 static const unsigned char expected_113[8] = {0xf3,0x0f,0x59,0x87,0x10,0xe2,0x07,0x00};
 static const unsigned char expected_114b[8]={0xf3,0x0f,0x59,0x87,0x10,0xe2,0x07,0x00};
 static const unsigned char expected_114[9]={0xf3,0x41,0x0f,0x10,0x8e,0x10,0xe2,0x07,0x00};
+static const unsigned char expected_115[9]={0xf3,0x41,0x0f,0x59,0x85,0x10,0xe2,0x07,0x00};
 static const unsigned char *original_instruction=expected_112;
 static size_t original_length=sizeof expected_112;
 
@@ -143,25 +145,37 @@ static bool install(void) {
     IMAGE_DOS_HEADER dos;
     IMAGE_NT_HEADERS64 nt;
     unsigned char bytes[9];
-    bool current=false,v114=false,v114b=false;
+    bool current=false,v114=false,v114b=false,v115=false;
 #ifdef R5K_QOL_UI
     current=speed_113;
     v114=speed_114;
     v114b=v114&&qol_build_114b;
+    v115=v114&&qol_build_115;
 #endif
     image = (uintptr_t)GetModuleHandleW(NULL);
     if (!read_at(image, &dos, sizeof(dos)) || dos.e_magic != IMAGE_DOS_SIGNATURE ||
         !read_at(image + dos.e_lfanew, &nt, sizeof(nt)) ||
         nt.Signature != IMAGE_NT_SIGNATURE ||
         nt.FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64 ||
-        nt.FileHeader.TimeDateStamp != (v114b?0x6b0fe9fc:v114?0x6b0f18c3:current?0x6b0a766b:0x68cb9cfb) ||
-        nt.OptionalHeader.SizeOfImage != (v114b?0x14a5000:v114?0x14c6000:current?0x14a4000:0x1476000)) return false;
-    target = (unsigned char *)(image + (v114b?0x2d3516:v114?0x2ec6a7:current?0x2d2d36:0x2c3059));
-    original_instruction=v114b?expected_114b:v114?expected_114:current?expected_113:expected_112;
+        nt.FileHeader.TimeDateStamp != (v115?0x6b212e63:v114b?0x6b0fe9fc:v114?0x6b0f18c3:current?0x6b0a766b:0x68cb9cfb) ||
+        nt.OptionalHeader.SizeOfImage != (v115?0x155d000:v114b?0x14a5000:v114?0x14c6000:current?0x14a4000:0x1476000)) return false;
+    target = (unsigned char *)(image + (v115?0x3044f5:v114b?0x2d3516:v114?0x2ec6a7:current?0x2d2d36:0x2c3059));
+    original_instruction=v115?expected_115:v114b?expected_114b:v114?expected_114:current?expected_113:expected_112;
     original_length=v114&&!v114b?sizeof expected_114:sizeof expected_112;
     if (!read_at((uintptr_t)target, bytes, original_length) ||
         memcmp(bytes, original_instruction, original_length)) return false;
-    if(v114b){
+    if(v115){
+        // Guard exactly the MOVAPS, multiply and continuation. The preceding
+        // state-load instruction at 3044ea belongs to Gameplay Tweaks' future
+        // post-poll integration and is never displaced by this patch.
+        static const unsigned char prelude_115[]={0x41,0x0f,0x28,0xc7};
+        static const unsigned char continuation_115[]={0xf3,0x0f,0x2c,0xf8,0x83,0xff,1,0x41,0x0f,0x4c,0xfc};
+        static const unsigned char loop_115[]={0x0f,0x85,0xc6,0xf3,0xff,0xff};
+        unsigned char check[sizeof continuation_115];
+        if(!read_at(image+0x3044f1,check,sizeof prelude_115)||memcmp(check,prelude_115,sizeof prelude_115)||
+           !read_at(image+0x3044fe,check,sizeof continuation_115)||memcmp(check,continuation_115,sizeof continuation_115)||
+           !read_at(image+0x304fb4,check,sizeof loop_115)||memcmp(check,loop_115,sizeof loop_115))return false;
+    }else if(v114b){
         // B restores the one-use polling gate. RCX is copied from RDI just
         // before MULSS, so the existing consolidated bridge's RCX contract
         // is equivalent without a new register-writing assembly path.
@@ -179,10 +193,10 @@ static bool install(void) {
     }
     trampoline = allocate_near((uintptr_t)target);
     if (!trampoline) return false;
-    speed_replay_slot = current?0:image + 0x137cdb8;
+    speed_replay_slot = v115?image+0x145e520:current?0:image + 0x137cdb8;
     speed_resume = (uintptr_t)(target + original_length);
 #if defined(R5K_QOL_NATIVE) && defined(R5K_QOL_UI)
-    jump_to(trampoline, v114&&!v114b?(const void *)&speed_step_stub_114:(const void *)&speed_step_stub);
+    jump_to(trampoline, v115?(const void *)&speed_step_stub_115:v114&&!v114b?(const void *)&speed_step_stub_114:(const void *)&speed_step_stub);
 #else
     jump_to(trampoline, (const void *)&speed_step_stub);
 #endif
@@ -256,7 +270,7 @@ static void on_present(void *runtime) {
         native_api->GetGameState()==speed_running_state&&!native_api->IsGameMenuOpen()&&
         read_at(image+
 #ifdef R5K_QOL_UI
-            (speed_114?QOL114(0x105d400,0x1039c60):0x1038c40)
+            (speed_114?QOL_PROFILE(0x105d400,0x1039c60,0x10ec2b0):0x1038c40)
 #else
             0x1038c40
 #endif
@@ -376,7 +390,7 @@ int qol_speed_init(const DK2ML_API *loader,const DK2ML_PluginInfo *info){
     (void)info;native_api=loader;
     unsigned version=loader->GetGameVersion();
 #ifdef R5K_QOL_UI
-    speed_114=version==114;
+    speed_114=QOL_NATIVE_VERSION(version);
     speed_113=version==113||speed_114;
 #endif
     if((version!=112&&!speed_113)||GetModuleHandleW(L"DK2SpeedChanger.addon64"))return 1;
@@ -395,6 +409,10 @@ int qol_speed_init(const DK2ML_API *loader,const DK2ML_PluginInfo *info){
     uintptr_t client_rva=v114?0x105d400:0x1038c40;
 #ifdef R5K_QOL_UI
     if(v114&&qol_build_114b){update_rva=0x2d3260;client_rva=0x1039c60;}
+    if(v114&&qol_build_115){
+        update_rva=0x304090;client_rva=0x10ec2b0;
+        if((uintptr_t)loader->ResolveSymbol("g_replayFileUncompressed")!=image+0x145e520)return 1;
+    }
 #endif
     if(speed_113&&(!loader->IsReplaying||!loader->IsGameMenuOpen||!loader->GetGameState||
         (uintptr_t)loader->ResolveSymbol("GameServer::Update")!=image+update_rva||
@@ -418,7 +436,7 @@ int qol_speed_init(const DK2ML_API *loader,const DK2ML_PluginInfo *info){
 #ifdef R5K_QOL_UI
     if(v114&&!qol_build_114b){
         void *update=loader->ResolveSymbol("GameServer::Update");
-        if((uintptr_t)update!=image+0x2ec270||
+        if((uintptr_t)update!=image+update_rva||
            loader->CreateSafeHook(update,speed_gate_114_pre,speed_gate_114_post,NULL)!=DK2ML_OK||
            loader->EnableHook(update)!=DK2ML_OK)return 1;
     }else

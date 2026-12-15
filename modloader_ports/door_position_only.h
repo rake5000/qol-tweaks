@@ -310,9 +310,9 @@ static bool init_position_only(void) {
   position_resize_fn=(uintptr_t)api->ResolveSymbol("Waypoints::Resize");
   position_bounds_fn=(uintptr_t)api->ResolveSymbol("Path::UpdateWaypointsBounds");
   position_coarse_reserve_fn=(uintptr_t)api->ResolveSymbol("List<Vector2>::Reserve");
-  if(position_query_fn!=image+QOL114(0x9d5d0,0x9ffe0)||position_resize_fn!=image+QOL114(0x282ef0,0x271e40)||
-     position_bounds_fn!=image+QOL114(0x1a72b0,0x19cc70)||position_coarse_reserve_fn!=image+QOL114(0x257c0,0x284a0)||
-     (uintptr_t)api->ResolveSymbol("ActionWP_Client::GetDefaultAction")!=image+QOL114(0x959b0,0x997c0))return false;
+  if(position_query_fn!=image+QOL_PROFILE(0x9d5d0,0x9ffe0,0xa60f0)||position_resize_fn!=image+QOL_PROFILE(0x282ef0,0x271e40,0x2975b0)||
+     position_bounds_fn!=image+QOL_PROFILE(0x1a72b0,0x19cc70,0x1b49b0)||position_coarse_reserve_fn!=image+QOL_PROFILE(0x257c0,0x284a0,0x27e70)||
+     (uintptr_t)api->ResolveSymbol("ActionWP_Client::GetDefaultAction")!=image+QOL_PROFILE(0x959b0,0x997c0,0x9e4e0))return false;
   static const struct {const char *type,*field;int offset;} fields[]={
    {"sActionWP","type",0},{"sActionWP","targetId",4},{"sActionWP","direction",8},
    {"sActionWP","v1",20},{"sActionWP","v2",32},{"sActionWP","inventoryItem",44},
@@ -342,9 +342,11 @@ static bool init_position_only(void) {
    static const unsigned char default_call[]={0xe8,0x90,0x7e,0xff,0xff};
    static const unsigned char query_call_b[]={0xe8,0xba,0xf9,0xf6,0xff};
    static const unsigned char default_call_b[]={0xe8,0x40,0x97,0xff,0xff};
+   static const unsigned char query_call_115[]={0xe8,0x22,0x50,0xf6,0xff};
+   static const unsigned char default_call_115[]={0xe8,0xa6,0x7e,0xff,0xff};
    unsigned char bytes[5];
-   if(!read_at(image+QOL114(0x1385bb,0x130621),bytes,sizeof bytes)||memcmp(bytes,QOL114(query_call,query_call_b),sizeof bytes)||
-      !read_at(image+QOL114(0x9db1b,0xa007b),bytes,sizeof bytes)||memcmp(bytes,QOL114(default_call,default_call_b),sizeof bytes))return false;
+   if(!read_at(image+QOL_PROFILE(0x1385bb,0x130621,0x1410c9),bytes,sizeof bytes)||memcmp(bytes,QOL_PROFILE(query_call,query_call_b,query_call_115),sizeof bytes)||
+      !read_at(image+QOL_PROFILE(0x9db1b,0xa007b,0xa6635),bytes,sizeof bytes)||memcmp(bytes,QOL_PROFILE(default_call,default_call_b,default_call_115),sizeof bytes))return false;
   }
   return install_door_completion_sync();
  }

@@ -297,7 +297,7 @@ static bool plan_edit_human(uintptr_t human,uintptr_t client,uint32_t *id) {
     uint32_t mode=0,type=0,server_id=0,server_category=0;
     unsigned char hvt=0,surrendered=0,controlled=0;
     float hp=0,server_hp=0;
-    if(!hotkeys_114||!qol_build_114b||!npc_plan_server_slot||!npc_plan_server_type||
+    if(!hotkeys_114||!(qol_build_114b||qol_build_115)||!npc_plan_server_slot||!npc_plan_server_type||
         !api->IsReplaying||api->IsReplaying()||
         !owned_human(human,client,id,true)||*id>=waypoint_pool_limit_113||
         !read_at(client+0x7e208,&mode,4)||mode!=8||
@@ -344,7 +344,7 @@ static uint32_t body_under_cursor(void) {
     uintptr_t input=0,client=0;uint32_t slot=0,id=0;
     uintptr_t client_slot=image+0xff0ea8,input_slot=image+0xfe8a68;
 #ifdef R5K_QOL_UI
-    if(basic_113){client_slot=global_client_113;input_slot=image+(hotkeys_114?QOL114(0x1032ea0,0x100f700):0x100e6e0);}
+    if(basic_113){client_slot=global_client_113;input_slot=image+(hotkeys_114?QOL_PROFILE(0x1032ea0,0x100f700,0x10c1d40):0x100e6e0);}
 #endif
     if(!read_at(input_slot,&input,8)||!input||
         !read_at(client_slot,&client,8)||!client)return 0;
@@ -496,7 +496,7 @@ static int preserve_plan_save(DK2ML_Regs *regs,void *user) {
     uintptr_t caller=(uintptr_t)regs->stack[0]-image;
 #ifdef R5K_QOL_UI
     if(basic_113){
-        if(caller==(hotkeys_114?QOL114(0x18f6b6,0x18597f):0x18563f)&&(uintptr_t)DK2ML_Arg(regs,3)==client+0x7e280)return DK2ML_SKIP_ORIGINAL;
+        if(caller==(hotkeys_114?QOL_PROFILE(0x18f6b6,0x18597f,0x19c044):0x18563f)&&(uintptr_t)DK2ML_Arg(regs,3)==client+0x7e280)return DK2ML_SKIP_ORIGINAL;
     }else
 #endif
     if(preserve_automatic_plan(caller,(uintptr_t)DK2ML_Arg(regs,3),
@@ -551,8 +551,8 @@ static bool resolve_go_code_toggle_113(void) {
     int64_t unchecked=0;
     // These layouts and the unchecked case were checked against the 1.13 handler.
     if(!global_client_113||!waypoint_type_113||!waypoint_event_113||
-        (hotkeys_114&&(uintptr_t)waypoint_event_113!=image+QOL114(0xf0b10,0xe4c30))||
-        (hotkeys_114&&qol_build_114b&&waypoint_type_113!=image+0x97740)||
+        (hotkeys_114&&(uintptr_t)waypoint_event_113!=image+QOL_PROFILE(0xf0b10,0xe4c30,0xf57e0))||
+        (hotkeys_114&&(qol_build_114b||qol_build_115)&&waypoint_type_113!=image+(qol_build_115?0x9bfe0:0x97740))||
         user_data!=848||id!=8||action!=496||go_code!=56||owner!=48||entity_pool_offset_113!=744||
         api->GetTypeSize("GUI::sEventParams")!=24||
         api->GetEnumValue("GUI::Events::eEventType","GUI_GAME_WAYPOINT_GOCODE_UNCHECKED",&unchecked)!=DK2ML_OK||
@@ -569,7 +569,7 @@ static bool resolve_action_toggle_113(void) {
     int64_t remove=0,ignore=-1,none=-1;
     change_waypoint_action_113=(void*)api->ResolveSymbol("ActionWP_Client::OnChangeAction");
     if(!change_waypoint_action_113||
-        (hotkeys_114&&qol_build_114b&&(uintptr_t)change_waypoint_action_113!=image+0x9b0e0)||
+        (hotkeys_114&&(qol_build_114b||qol_build_115)&&(uintptr_t)change_waypoint_action_113!=image+(qol_build_115?0xa0740:0x9b0e0))||
         api->GetEnumValue("GUI::Events::eEventType","GUI_GAME_WAYPOINT_DELETE",&remove)!=DK2ML_OK||remove!=82||
         api->GetEnumValue("eActionType","ACTION_IGNORE",&ignore)!=DK2ML_OK||ignore!=0||
         api->GetEnumValue("Inventory::eType","NONE",&none)!=DK2ML_OK||none!=0)return false;
@@ -1424,7 +1424,7 @@ static bool install_window_bridge(void) {
     native_window_proc = (WNDPROC)api->ResolveSymbol("WndProc");
     if (!native_window_proc) return false;
 #ifdef R5K_QOL_UI
-    if(hotkeys_114&&qol_build_114b&&(uintptr_t)native_window_proc!=image+0x241270)return false;
+    if(hotkeys_114&&(qol_build_114b||qol_build_115)&&(uintptr_t)native_window_proc!=image+(qol_build_115?0x262ea0:0x241270))return false;
 #endif
     original_proc = bridge_forward;
     return api->CreateSafeHook((void *)native_window_proc, window_pre, NULL, NULL) == DK2ML_OK &&
@@ -1445,8 +1445,8 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
     (void)info;
 #ifdef R5K_QOL_UI
     const unsigned version=loader->GetGameVersion();
-    if(version!=112&&version!=113&&version!=114)return 1;
-    hotkeys_114=version==114;
+    if(version!=112&&version!=113&&!QOL_NATIVE_VERSION(version))return 1;
+    hotkeys_114=QOL_NATIVE_VERSION(version);
     basic_113=version!=112;
     if(basic_113){
         api=loader;
@@ -1455,9 +1455,9 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
         if(hotkeys_114){if(!qol_select_114(loader,&image))return 1;}
         else image=camera-0x187c20;
         if(hotkeys_114){
-            if((uintptr_t)api->ResolveSymbol("g_pGameInput")!=image+QOL114(0x1032ea0,0x100f700)||
-               (uintptr_t)api->ResolveSymbol("g_pGameGUI")!=image+QOL114(0x10315d8,0x100de38)||
-               (uintptr_t)api->ResolveSymbol("g_pGUIManager")!=image+QOL114(0x1030940,0x100d1a0)||
+            if((uintptr_t)api->ResolveSymbol("g_pGameInput")!=image+QOL_PROFILE(0x1032ea0,0x100f700,0x10c1d40)||
+               (uintptr_t)api->ResolveSymbol("g_pGameGUI")!=image+QOL_PROFILE(0x10315d8,0x100de38,0x10c0478)||
+               (uintptr_t)api->ResolveSymbol("g_pGUIManager")!=image+QOL_PROFILE(0x1030940,0x100d1a0,0x10bf7d0)||
                api->GetFieldOffset("GameClient","m_autoGoCodes")!=0xfe2c0||
                api->GetFieldOffset("Human_Client","m_ownerMask")!=0x32c||
                api->GetFieldOffset("Human_Client","m_isControlable")!=0x333||
@@ -1472,11 +1472,12 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
                 IMAGE_DOS_HEADER dos;IMAGE_NT_HEADERS64 nt;
                 static const unsigned char save_call[]={0xe8,0xaa,0x3f,0x05,0};
                 static const unsigned char save_call_b[]={0xe8,0xe1,0xfe,0x04,0};
+                static const unsigned char save_call_115[]={0xe8,0xec,0x6c,0x05,0};
                 unsigned char check[sizeof save_call];
                 if(!read_at(image,&dos,sizeof dos)||dos.e_magic!=IMAGE_DOS_SIGNATURE||
                    !read_at(image+dos.e_lfanew,&nt,sizeof nt)||nt.Signature!=IMAGE_NT_SIGNATURE||
-                   nt.FileHeader.TimeDateStamp!=QOL114(0x6b0f18c3,0x6b0fe9fc)||nt.OptionalHeader.SizeOfImage!=QOL114(0x14c6000,0x14a5000)||
-                   !read_at(image+QOL114(0x18f6b1,0x18597a),check,sizeof check)||memcmp(check,QOL114(save_call,save_call_b),sizeof check))return 1;
+                   nt.FileHeader.TimeDateStamp!=QOL_PROFILE(0x6b0f18c3,0x6b0fe9fc,0x6b212e63)||nt.OptionalHeader.SizeOfImage!=QOL_PROFILE(0x14c6000,0x14a5000,0x155d000)||
+                   !read_at(image+QOL_PROFILE(0x18f6b1,0x18597a,0x19c03f),check,sizeof check)||memcmp(check,QOL_PROFILE(save_call,save_call_b,save_call_115),sizeof check))return 1;
             }
         }
         if(!resolve_basic_hotkeys()){
@@ -1503,10 +1504,10 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
         wheel_clicked_event=(unsigned)clicked;
         human_type_113=(uintptr_t)api->ResolveSymbol("Human_Client::GetType");
         npc_plan_server_slot=npc_plan_server_type=0;
-        if(hotkeys_114&&qol_build_114b){
+        if(hotkeys_114&&(qol_build_114b||qol_build_115)){
             uintptr_t slot=(uintptr_t)api->ResolveSymbol("g_pGameServer");
             uintptr_t type=(uintptr_t)api->ResolveSymbol("Human_Server::GetType");
-            if(slot==image+0x103bc18&&type==image+0x2a2320){
+            if(slot==image+(qol_build_115?0x10ee298:0x103bc18)&&type==image+(qol_build_115?0x2ce0e0:0x2a2320)){
                 npc_plan_server_slot=slot;npc_plan_server_type=type;
             }
         }
@@ -1516,9 +1517,9 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
         net_event_fn=(uintptr_t)api->ResolveSymbol("Entity_Common::Net_AddReliableEvent");
         write_bits_fn=(uintptr_t)api->ResolveSymbol("BitPacker::WriteBits");
         write_varuint_fn=(uintptr_t)api->ResolveSymbol("BitPacker::WriteVarUInt");
-        if(human_type_113!=image+(hotkeys_114?QOL114(0xaade0,0xaa3b0):0xaa050)||hovered_human_fn!=image+(hotkeys_114?QOL114(0x13e330,0x135fd0):0x135e60)||
-            delete_path_fn!=image+(hotkeys_114?QOL114(0xb92d0,0xb7ba0):0xb7830)||remove_visuals_fn!=image+(hotkeys_114?QOL114(0x99fc0,0x9cbf0):0x9c890)||
-            net_event_fn!=image+(hotkeys_114?QOL114(0x20ea90,0x1fecd0):0x1fe630)||write_bits_fn!=image+(hotkeys_114?QOL114(0x234ed0,0x2284a0):0x227e00)||write_varuint_fn!=image+(hotkeys_114?QOL114(0x2354f0,0x228ad0):0x228430)||
+        if(human_type_113!=image+(hotkeys_114?QOL_PROFILE(0xaade0,0xaa3b0,0xb2c90):0xaa050)||hovered_human_fn!=image+(hotkeys_114?QOL_PROFILE(0x13e330,0x135fd0,0x148080):0x135e60)||
+            delete_path_fn!=image+(hotkeys_114?QOL_PROFILE(0xb92d0,0xb7ba0,0xc1820):0xb7830)||remove_visuals_fn!=image+(hotkeys_114?QOL_PROFILE(0x99fc0,0x9cbf0,0xa20b0):0x9c890)||
+            net_event_fn!=image+(hotkeys_114?QOL_PROFILE(0x20ea90,0x1fecd0,0x21ced0):0x1fe630)||write_bits_fn!=image+(hotkeys_114?QOL_PROFILE(0x234ed0,0x2284a0,0x248390):0x227e00)||write_varuint_fn!=image+(hotkeys_114?QOL_PROFILE(0x2354f0,0x228ad0,0x248a50):0x228430)||
             api->GetFieldOffset("Human_Client","m_path")!=3472||
             api->GetFieldOffset("GameClient","m_savedPlan")!=0x7e280||
             api->GetFieldOffset("GameClient","m_savedPlanSize")!=0xfe280||
@@ -1530,12 +1531,13 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
         static const unsigned char shift_branch[]={0xe9,0x1a,0x17,0,0};
         static const unsigned char shift_branch_114[]={0xe9,0x8e,0x10,0,0};
         static const unsigned char shift_branch_b[]={0xe9,0x2a,0x17,0,0};
+        static const unsigned char shift_branch_115[]={0xe9,0xfe,0x15,0,0};
         auto_toggle_current=hotkeys_114?(uintptr_t)api->ResolveSymbol("GameClient::ToggleAutoGo"):image+0x189ab0;
         void *auto_toggle=(void*)auto_toggle_current;
-        if(global_client_113!=image+(hotkeys_114?QOL114(0x105d400,0x1039c60):0x1038c40)||
-            (hotkeys_114&&auto_toggle_current!=image+QOL114(0x1946f0,0x189e00))||
-            (uintptr_t)api->ResolveSymbol("GameClient::ExecuteGoCode")!=image+(hotkeys_114?QOL114(0x193640,0x1886b0):0x188370)||
-            (image==(uintptr_t)GetModuleHandleW(NULL)&&memcmp((void*)(image+(hotkeys_114?QOL114(0x19365d,0x1886d1):0x188391)),hotkeys_114?QOL114(shift_branch_114,shift_branch_b):shift_branch,sizeof shift_branch)))return 1;
+        if(global_client_113!=image+(hotkeys_114?QOL_PROFILE(0x105d400,0x1039c60,0x10ec2b0):0x1038c40)||
+            (hotkeys_114&&auto_toggle_current!=image+QOL_PROFILE(0x1946f0,0x189e00,0x1a0ad0))||
+            (uintptr_t)api->ResolveSymbol("GameClient::ExecuteGoCode")!=image+(hotkeys_114?QOL_PROFILE(0x193640,0x1886b0,0x19f4b0):0x188370)||
+            (image==(uintptr_t)GetModuleHandleW(NULL)&&memcmp((void*)(image+(hotkeys_114?QOL_PROFILE(0x19365d,0x1886d1,0x19f4cd):0x188391)),hotkeys_114?QOL_PROFILE(shift_branch_114,shift_branch_b,shift_branch_115):shift_branch,sizeof shift_branch)))return 1;
         // Keep the tested core usable even if an experimental binding fails.
         if(hotkeys_114)position_only_available=false;
         if(configure(loader,"Enable additional hotkeys","Waypoint-wheel movement, reload, go-code and path shortcuts.",true)||
@@ -1544,24 +1546,30 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
             (!hotkeys_114&&!init_position_only())||
             api->CreateSafeHook(auto_toggle,observe_go_code,NULL,NULL)!=DK2ML_OK||
             api->EnableHook(auto_toggle)!=DK2ML_OK||
-            !hook_named("GameInput::CheckKeyboardEvents",hotkeys_114?QOL114(0x134a30,0x12cb50):0x12c9e0,NULL,input_post)||
-            !hook_named("GameInput::Update",hotkeys_114?QOL114(0x1378b0,0x12f9e0):0x12f870,NULL,button_input_post)||
-            !hook_named("SavedPlan::Save",hotkeys_114?QOL114(0x1e3660,0x1d5860):0x1d51c0,preserve_plan_save,NULL)||
-            !hook_named("SavedPlan::Load",hotkeys_114?QOL114(0x1e3e00,0x1d6750):0x1d60b0,NULL,saved_plan_loaded)||
+            !hook_named("GameInput::CheckKeyboardEvents",hotkeys_114?QOL_PROFILE(0x134a30,0x12cb50,0x13d420):0x12c9e0,NULL,input_post)||
+            !hook_named("GameInput::Update",hotkeys_114?QOL_PROFILE(0x1378b0,0x12f9e0,0x1402d0):0x12f870,NULL,button_input_post)||
+            !hook_named("SavedPlan::Save",hotkeys_114?QOL_PROFILE(0x1e3660,0x1d5860,0x1f2d30):0x1d51c0,preserve_plan_save,NULL)||
+            !hook_named("SavedPlan::Load",hotkeys_114?QOL_PROFILE(0x1e3e00,0x1d6750,0x1f3810):0x1d60b0,NULL,saved_plan_loaded)||
             api->Subscribe(DK2ML_EVENT_MAP_LOADED,defaults_loaded,NULL)!=DK2ML_OK||
             !install_window_bridge()||
             api->Subscribe(DK2ML_EVENT_FRAME,frame,NULL)!=DK2ML_OK||
             !configure_pie_right_drag())return 1;
         if(hotkeys_114){
             position_only_available=init_position_only();
-            api->Log(position_only_available?
+            api->Log(qol_build_115?(position_only_available?
+                "O-DIAG 1.15 automated door sequence ready: native query, path layouts and synchronization verified.":
+                "O-DIAG 1.15 automated door sequence unavailable: binding or layout guard failed."):(position_only_available?
                 "O-DIAG 1.14 automated door sequence ready: native query, path layouts and synchronization verified.":
-                "O-DIAG 1.14 automated door sequence unavailable: binding or layout guard failed.");
-            api->Log("Cursor Hotkeys 1.14: waypoint shortcuts and normal door opening ready.");
-            api->Log("Cursor Hotkeys 1.14: XML-free wheel events ready.");
-            if(qol_build_114b)api->Log(init_default_interaction()?
-                "Default Interaction: 114-B native idle-preview bindings ready.":
-                "Default Interaction unavailable: native binding or layout guard failed.");
+                "O-DIAG 1.14 automated door sequence unavailable: binding or layout guard failed."));
+            api->Log(qol_build_115?"Cursor Hotkeys 1.15: waypoint shortcuts and normal door opening ready.":"Cursor Hotkeys 1.14: waypoint shortcuts and normal door opening ready.");
+            api->Log(qol_build_115?"Cursor Hotkeys 1.15: XML-free wheel events ready.":"Cursor Hotkeys 1.14: XML-free wheel events ready.");
+            if(qol_build_114b||qol_build_115){
+                bool interaction_ready=init_default_interaction();
+                api->Log(interaction_ready?
+                    (qol_build_115?"Default Interaction: 115 native idle-preview bindings ready.":"Default Interaction: 114-B native idle-preview bindings ready."):
+                    "Default Interaction unavailable: native binding or layout guard failed.");
+                if(qol_build_115&&!interaction_ready)return 1;
+            }
         }
         else api->Log("Cursor Hotkeys 1.13: waypoint shortcuts and both door commands ready.");
         return 0;

@@ -26,7 +26,8 @@ static int speed_gate_114_pre(DK2ML_Regs *regs,void *user){
     (void)user;
     InterlockedExchange(&speed_update_armed,0);
     speed_server_owner=(uintptr_t)DK2ML_Arg(regs,0);
-    if(speed_server_owner&&native_enabled&&installed&&!rejected&&!speed_replay_114)
+    if(speed_server_owner&&native_enabled&&installed&&!rejected&&!speed_replay_114&&
+       (!qol_build_115||!native_api->IsReplaying()))
         InterlockedExchange(&speed_update_armed,-1);
     return DK2ML_CALL_ORIGINAL;
 }

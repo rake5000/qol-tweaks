@@ -120,7 +120,8 @@ $exe = Join-Path $GameFolder 'DoorKickers2.exe'; $pdb = Join-Path $GameFolder 'D
 $exeHash = Hash-File $exe; $pdbHash = Hash-File $pdb
 $profiles = @(
     @{Id='114-A'; Exe='4b453c079e52102fd4598de86855b374d290059bd30b82a8e7f73168df518e40'; Pdb='1ed8f0fbd19c2d9b65f9025d29d8ab64f61c244ef3fca54ca14ae21f2a6ac8d4'},
-    @{Id='114-B'; Exe='9847f612b2ccd97f98a0d8dcddfdbae53e23bc24ad6531db8c5e56b8b0a93b90'; Pdb='43a2b965f8852c77de8f6f5ec9b77f266b67c766eca6397088ab9ed2bc4d5cfd'}
+    @{Id='114-B'; Exe='9847f612b2ccd97f98a0d8dcddfdbae53e23bc24ad6531db8c5e56b8b0a93b90'; Pdb='43a2b965f8852c77de8f6f5ec9b77f266b67c766eca6397088ab9ed2bc4d5cfd'},
+    @{Id='115'; Exe='1c9fda2b94e75838c8908f41ab955d4254af4b765e618527c7e584b7fd1180f8'; Pdb='320f819a76dff2197c8c1c889a9c6fdd90b4cfe395e3affc5878984b0c7bcbbe'}
 )
 $matchesProfile = @($profiles | Where-Object { $_.Exe -ceq $exeHash -and $_.Pdb -ceq $pdbHash })
 if ($matchesProfile.Count -ne 1) { throw 'Unrecognized EXE/PDB pair. No deployment performed.' }

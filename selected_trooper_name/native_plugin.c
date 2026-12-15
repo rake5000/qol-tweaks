@@ -64,7 +64,7 @@ static void draw_settings(void){
 }
 static const R5K_SettingsModule settings={sizeof(R5K_SettingsModule),"Selected Trooper Name",draw_settings};
 static void*get_font(void){
-    uintptr_t manager=pointer(image+(names_114?QOL114(0x105d450,0x1039cb0):names_113?0x105d440:0xff0ef0));if(!manager)return NULL;
+    uintptr_t manager=pointer(image+(names_114?QOL_PROFILE(0x105d450,0x1039cb0,0x10ec300):names_113?0x105d440:0xff0ef0));if(!manager)return NULL;
     int count=*(int*)(manager+0x10);uintptr_t fonts=pointer(manager+8);
     if(count<1||count>256||!fonts)return NULL;
     for(int j=0;j<count;j++){
@@ -125,7 +125,7 @@ static void draw_name_overlay(const DK2ML_Event *event,void *user){
     capture_count=0;
     if(!count)return;
     if(modal_captures_input())return;
-    uintptr_t client=pointer(image+(names_114?QOL114(0x105d400,0x1039c60):0x105d3f0)),context=pointer(imgui_context_slot);
+    uintptr_t client=pointer(image+(names_114?QOL_PROFILE(0x105d400,0x1039c60,0x10ec2b0):0x105d3f0)),context=pointer(imgui_context_slot);
     if(!client||!context)return;
     uintptr_t font=pointer(context+15248),viewports=pointer(context+16432);
     uintptr_t viewport=viewports?pointer(viewports):0;
@@ -174,10 +174,10 @@ static void draw_name_overlay(const DK2ML_Event *event,void *user){
 static int before_status(DK2ML_Regs*r,void*u){(void)u;r->scratch[0]=DK2ML_Arg(r,0);r->scratch[1]=DK2ML_Arg(r,5);return 0;}
 static void after_status(DK2ML_Regs*r,void*u){
     (void)u;if(!enabled)return;
-    uintptr_t human=r->scratch[0],input=pointer(image+(names_114?QOL114(0x1032ea0,0x100f700):names_113?0x1032e90:0xfe8a68));
+    uintptr_t human=r->scratch[0],input=pointer(image+(names_114?QOL_PROFILE(0x1032ea0,0x100f700,0x10c1d40):names_113?0x1032e90:0xfe8a68));
     LabelList*list=(void*)r->scratch[1];
     if(!input||!human||!list_valid(list)||(!names_113&&!pointer(image+0xff0e98)))return;
-    uintptr_t client=pointer(image+(names_114?QOL114(0x105d400,0x1039c60):names_113?0x105d3f0:0xff0ea8));if(!client||!eligible_human(human,client))return;
+    uintptr_t client=pointer(image+(names_114?QOL_PROFILE(0x105d400,0x1039c60,0x10ec2b0):names_113?0x105d3f0:0xff0ea8));if(!client||!eligible_human(human,client))return;
     bool selected=(uintptr_t)selected_human((void*)input)==human;
     if(!wants_name(selected,!selected&&!always_names&&hover_names&&hover_target_matches(human)))return;
     for(unsigned i=0;i<capture_count;++i)if(captures[i].human==human)return;
@@ -268,7 +268,7 @@ static void draw_names(uintptr_t renderer){
     if(!names_113&&api->IsGameMenuOpen())return;
     uintptr_t client=0;
     if(names_113){
-        client=pointer(image+(names_114?QOL114(0x105d400,0x1039c60):0x105d3f0));
+        client=pointer(image+(names_114?QOL_PROFILE(0x105d400,0x1039c60,0x10ec2b0):0x105d3f0));
         if(!client)return;
     }
     void *font=get_font();
@@ -329,8 +329,8 @@ static void finish_draw_labels(DK2ML_Regs *regs,void *user){
 static bool resolve(void**out,const char*name,unsigned rva){*out=api->ResolveSymbol(name);if((uintptr_t)*out!=image+rva){api->Log("Unsupported game symbol: %s",name);return false;}return true;}
 DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API*loader,const DK2ML_PluginInfo*info){
     (void)info;api=loader;
-    unsigned version=api->GetGameVersion();if(version!=112&&version!=113&&version!=114)return 1;
-    names_114=version==114;
+    unsigned version=api->GetGameVersion();if(version!=112&&version!=113&&!QOL_NATIVE_VERSION(version))return 1;
+    names_114=QOL_NATIVE_VERSION(version);
     names_113=version!=112;
     lookup_localized_text=(const char*(*)(const char*,bool,const char*))
         api->ResolveSymbol("?GetTextForId@Loca@@YAPEBDPEBD_N1@Z");
@@ -339,10 +339,10 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API*loader,const DK2ML_PluginInfo*
     if(names_114){if(!qol_select_114(loader,&image))return 1;}
     else image=(uintptr_t)base_symbol-(names_113?0x1920e0:0x187f70);
     if(names_114){
-        if((uintptr_t)api->ResolveSymbol("g_pGameClient")!=image+QOL114(0x105d400,0x1039c60)||
-           (uintptr_t)api->ResolveSymbol("g_pGameInput")!=image+QOL114(0x1032ea0,0x100f700)||
-           (uintptr_t)api->ResolveSymbol("g_pRenderer")!=image+QOL114(0x105d3f0,0x1039c50)||
-           (uintptr_t)api->ResolveSymbol("CFontManager::mInstance")!=image+QOL114(0x105d450,0x1039cb0)||
+        if((uintptr_t)api->ResolveSymbol("g_pGameClient")!=image+QOL_PROFILE(0x105d400,0x1039c60,0x10ec2b0)||
+           (uintptr_t)api->ResolveSymbol("g_pGameInput")!=image+QOL_PROFILE(0x1032ea0,0x100f700,0x10c1d40)||
+           (uintptr_t)api->ResolveSymbol("g_pRenderer")!=image+QOL_PROFILE(0x105d3f0,0x1039c50,0x10ec2a0)||
+           (uintptr_t)api->ResolveSymbol("CFontManager::mInstance")!=image+QOL_PROFILE(0x105d450,0x1039cb0,0x10ec300)||
            api->GetFieldOffset("Human_Client","m_ownerMask")!=0x32c||
            api->GetFieldOffset("Human_Client","m_isControlable")!=0x333||
            api->GetFieldOffset("Entity_Common","m_health")!=40)return 1;
@@ -350,8 +350,8 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API*loader,const DK2ML_PluginInfo*
             const IMAGE_DOS_HEADER *dos=(const void*)image;
             if(dos->e_magic!=IMAGE_DOS_SIGNATURE)return 1;
             const IMAGE_NT_HEADERS64 *nt=(const void*)(image+dos->e_lfanew);
-            if(nt->Signature!=IMAGE_NT_SIGNATURE||nt->FileHeader.TimeDateStamp!=QOL114(0x6b0f18c3,0x6b0fe9fc)||
-               nt->OptionalHeader.SizeOfImage!=QOL114(0x14c6000,0x14a5000))return 1;
+            if(nt->Signature!=IMAGE_NT_SIGNATURE||nt->FileHeader.TimeDateStamp!=QOL_PROFILE(0x6b0f18c3,0x6b0fe9fc,0x6b212e63)||
+               nt->OptionalHeader.SizeOfImage!=QOL_PROFILE(0x14c6000,0x14a5000,0x155d000))return 1;
         }
     }
     if(!names_113&&image==(uintptr_t)GetModuleHandleW(NULL)&&memcmp((void*)(image+0xdfbe7),"\x48\x8b\x0d\x02\x13\xf1\x00",7))return 1;
@@ -367,10 +367,10 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API*loader,const DK2ML_PluginInfo*
         api->GetFieldOffset("Camera","m_left")!=(int)camera_left||
         api->GetFieldOffset("GameClient","m_viewport")!=(int)client_viewport||
         (names_113&&api->GetFieldOffset("GameClient","m_camera")!=(int)client_camera))return 1;
-    if(!resolve((void**)&hovered_human,"GameInput::GetHoveredHuman",names_114?QOL114(0x13e330,0x135fd0):names_113?0x13e210:0x137160)||
-        !resolve((void**)&selected_human,"GameInput::GetSelectedHuman",names_114?QOL114(0x13e290,0x135f30):names_113?0x13e170:0x137090)||
-        !resolve((void**)&build_letters,"Render2D::BuildFontLetters",names_114?QOL114(0x1b4110,0x1aa9a0):names_113?0x1b3a30:0x1a87f0)||
-        !resolve((void**)&print_text,"Render2D::PrintText_Immediate",names_114?QOL114(0x1b5910,0x1ab6e0):names_113?0x1b5230:0x1a97d0)||
+    if(!resolve((void**)&hovered_human,"GameInput::GetHoveredHuman",names_114?QOL_PROFILE(0x13e330,0x135fd0,0x148080):names_113?0x13e210:0x137160)||
+        !resolve((void**)&selected_human,"GameInput::GetSelectedHuman",names_114?QOL_PROFILE(0x13e290,0x135f30,0x147fe0):names_113?0x13e170:0x137090)||
+        !resolve((void**)&build_letters,"Render2D::BuildFontLetters",names_114?QOL_PROFILE(0x1b4110,0x1aa9a0,0x1c29c0):names_113?0x1b3a30:0x1a87f0)||
+        !resolve((void**)&print_text,"Render2D::PrintText_Immediate",names_114?QOL_PROFILE(0x1b5910,0x1ab6e0,0x1c4160):names_113?0x1b5230:0x1a97d0)||
         (!names_113&&!resolve((void**)&map_to_screen,"?ConvertMapToScreenCoords@GameClient@@QEBA?AVVector2@@VVector3@@@Z",0x184d70)))return 1;
 
     checkbox=(void*)api->ResolveSymbol("ImGui::Checkbox");slider=(void*)api->ResolveSymbol("ImGui::SliderScalar");text=(void*)api->ResolveSymbol("ImGui::Text");
@@ -385,21 +385,21 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API*loader,const DK2ML_PluginInfo*
     const char*labels[]={"Enable trooper names","Name size","Gap below feet","Show names on trooper or path hover","Always show trooper names"};void*values[]={&enabled,&size,&gap,&hover_names,&always_names};
     for(int j=0;j<5;j++){options[j].structSize=sizeof(DK2ML_Option);options[j].type=(j==1||j==2)?DK2ML_OPTION_INT:DK2ML_OPTION_BOOL;options[j].label=labels[j];options[j].value=values[j];options[j].min=j==1?9:0;options[j].max=j==1?24:40;options[j].onChange=save;if(api->AddOption(options+j)!=DK2ML_OK)return 1;}
     if(api->PublishInterface("Rake5000.Settings.SelectedTrooperName",R5K_SETTINGS_API_VERSION,&settings)!=DK2ML_OK)return 1;
-    void*target;if(!resolve(&target,"BatchLOSBlockerAndCoverAndROE",names_114?QOL114(0x176280,0x169590):names_113?0x176150:0x1699c0))return 1;
+    void*target;if(!resolve(&target,"BatchLOSBlockerAndCoverAndROE",names_114?QOL_PROFILE(0x176280,0x169590,0x17e470):names_113?0x176150:0x1699c0))return 1;
     if(api->CreateSafeHook(target,before_status,after_status,NULL)!=DK2ML_OK||api->EnableHook(target)!=DK2ML_OK)return 1;
-    void*gui;if(!resolve(&gui,"GameRenderer::RenderGUIItems",names_114?QOL114(0x1615a0,0x156240):names_113?0x161470:0x156b70)||api->CreateSafeHook(gui,draw_label,finish_draw_labels,NULL)!=DK2ML_OK||api->EnableHook(gui)!=DK2ML_OK)return 1;
+    void*gui;if(!resolve(&gui,"GameRenderer::RenderGUIItems",names_114?QOL_PROFILE(0x1615a0,0x156240,0x169cc0):names_113?0x161470:0x156b70)||api->CreateSafeHook(gui,draw_label,finish_draw_labels,NULL)!=DK2ML_OK||api->EnableHook(gui)!=DK2ML_OK)return 1;
     if(names_113){
         imgui_context_slot=(uintptr_t)api->ResolveSymbol("GImGui");
         gui_manager_slot=(uintptr_t)api->ResolveSymbol("g_pGUIManager");
         game_gui_slot=(uintptr_t)api->ResolveSymbol("g_pGameGUI");
         // The recovered renderer must use the exact foreground draw-list and
         // modal-stack contracts, never the older pre-GUI native text pass.
-        if(names_114&&(imgui_context_slot!=image+QOL114(0x105f400,0x103bc60)||
-            gui_manager_slot!=image+QOL114(0x1030940,0x100d1a0)||
-            game_gui_slot!=image+QOL114(0x10315d8,0x100de38)||
+        if(names_114&&(imgui_context_slot!=image+QOL_PROFILE(0x105f400,0x103bc60,0x10ee2e0)||
+            gui_manager_slot!=image+QOL_PROFILE(0x1030940,0x100d1a0,0x10bf7d0)||
+            game_gui_slot!=image+QOL_PROFILE(0x10315d8,0x100de38,0x10c0478)||
             !lookup_localized_text||
-            ((uintptr_t)lookup_localized_text!=image+QOL114(0x197710,0x18c6f0)&&
-             (uintptr_t)lookup_localized_text!=image+QOL114(0x1977c0,0x18c7a0))))return 1;
+            ((qol_build_115||(uintptr_t)lookup_localized_text!=image+QOL114(0x197710,0x18c6f0))&&
+             (uintptr_t)lookup_localized_text!=image+QOL_PROFILE(0x1977c0,0x18c7a0,0x1a3920))))return 1;
         if(!imgui_context_slot||!gui_manager_slot||!game_gui_slot||
             api->GetFieldOffset("GameGUI","m_pWaypointMenu")!=8||
             api->GetFieldOffset("Entity_Common","m_minWorld")!=208||
@@ -412,9 +412,9 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API*loader,const DK2ML_PluginInfo*
             (names_114&&(api->GetFieldOffset("ImVector<ImGuiViewportP *>","Data")!=8||
              api->GetFieldOffset("ImVector<ImGuiViewportP *>","Size")!=0))||
             api->GetFieldOffset("ImGuiViewport","Pos")!=4||api->GetFieldOffset("ImGuiViewport","Size")!=12||
-            !resolve((void**)&viewport_draw_list,"GetViewportDrawList",names_114?QOL114(0x2fcb00,0x2e3810):0x2fc350)||
-            !resolve((void**)&measure_overlay_text,"ImFont::CalcTextSizeA",names_114?QOL114(0x31f950,0x306070):0x31f1a0)||
-            !resolve((void**)&render_overlay_char,"ImFont::RenderChar",names_114?QOL114(0x31fd00,0x3062e0):0x31f550)||
+            !resolve((void**)&viewport_draw_list,"GetViewportDrawList",names_114?QOL_PROFILE(0x2fcb00,0x2e3810,0x315890):0x2fc350)||
+            !resolve((void**)&measure_overlay_text,"ImFont::CalcTextSizeA",names_114?QOL_PROFILE(0x31f950,0x306070,0x339a00):0x31f1a0)||
+            !resolve((void**)&render_overlay_char,"ImFont::RenderChar",names_114?QOL_PROFILE(0x31fd00,0x3062e0,0x339de0):0x31f550)||
             api->Subscribe(DK2ML_EVENT_FRAME,draw_name_overlay,NULL)!=DK2ML_OK)return 1;
     }
     api->Log(names_113?"Trooper names foreground overlay ready: selected/body-or-path-hover/all friendly names, footprint anchor and localization.":"Ready 1.2.0: selected/body-or-path-hover/all friendly trooper names, native camera-projected labels. Author Rake5000.");return 0;

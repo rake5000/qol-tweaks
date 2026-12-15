@@ -94,8 +94,8 @@ static void frame(const DK2ML_Event *event, void *user) {
 DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInfo *info) {
     (void)info;
     const unsigned version=loader->GetGameVersion();
-    if(version!=112&&version!=113&&version!=114)return 1;
-    const bool replay_114=version==114;
+    if(version!=112&&version!=113&&!QOL_NATIVE_VERSION(version))return 1;
+    const bool replay_114=QOL_NATIVE_VERSION(version);
     replay_113=version!=112;
     if(replay_113){
         // Verified against the 1.13 snapshot function and the symbol pack.
@@ -116,11 +116,11 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
             IMAGE_DOS_HEADER dos;IMAGE_NT_HEADERS64 nt;
             if(!read_at(image,&dos,sizeof dos)||dos.e_magic!=IMAGE_DOS_SIGNATURE||
                !read_at(image+dos.e_lfanew,&nt,sizeof nt)||nt.Signature!=IMAGE_NT_SIGNATURE||
-               nt.FileHeader.TimeDateStamp!=QOL114(0x6b0f18c3,0x6b0fe9fc)||nt.OptionalHeader.SizeOfImage!=QOL114(0x14c6000,0x14a5000))return 1;
+               nt.FileHeader.TimeDateStamp!=QOL_PROFILE(0x6b0f18c3,0x6b0fe9fc,0x6b212e63)||nt.OptionalHeader.SizeOfImage!=QOL_PROFILE(0x14c6000,0x14a5000,0x155d000))return 1;
         }
     }else image=(uintptr_t)loader->ResolveSymbol("GameClient::UpdateCamera")-0x187f70;
     if (configure(loader, "Play replays at normal speed", "Plays recorded action at 100% speed and keeps the mission-ending slowdown.", replay_113) ||
-        !hook_named("GameClient::AdvanceSnapshot", replay_114?QOL114(0x18de50,0x1839c0):replay_113?0x183510:0x183990, advance_pre, advance_post) ||
+        !hook_named("GameClient::AdvanceSnapshot", replay_114?QOL_PROFILE(0x18de50,0x1839c0,0x199a80):replay_113?0x183510:0x183990, advance_pre, advance_post) ||
         api->Subscribe(DK2ML_EVENT_FRAME, frame, NULL) != DK2ML_OK) return 1;
     api->Log("Ready: normal-speed replay action and original mission-ending slowdown.");
     return 0;
