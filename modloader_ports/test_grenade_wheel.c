@@ -80,10 +80,10 @@ int main(void) {
     begin_case(0,0,1,1);dispatch_grenade(BIND_FRAG);
     assert(!action_clicks&&switch_clicks==1&&!hidden);
     // Smoke shares the native wheel path; never select a flash or frag.
-    assert(resolve_binding('F',true,false,false)==BIND_SMOKE);
+    assert(resolve_binding('F',true,true,false)==BIND_SMOKE);
     assert(resolve_binding('F',false,false,false)==BIND_FLASH);
     assert(resolve_binding('F',false,true,false)==BIND_FRAG);
-    assert(!resolve_binding('F',true,true,false)&&!resolve_binding('F',false,false,true));
+    assert(!resolve_binding('F',true,false,false)&&!resolve_binding('F',false,false,true));
     assert(grenade_kind("Smoke Grenade")==3&&grenade_kind("mod_M18_SMOKE_1x")==3);
     assert(grenade_kind("Flashbang")==1&&grenade_kind("FOG_Frag_1x")==2);
     assert(!grenade_kind("Unidentified Grenade")&&!grenade_kind(NULL));

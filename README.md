@@ -53,9 +53,13 @@ Run `Install QOL Tweaks.cmd` from the repository root, or `powershell -NoProfile
 
 The repository's `package/` contains the complete mod-specific non-generated payload supplied by the maintainer, including the Workshop artwork, textures, marker and metadata. No `gui/waypoints.xml` or prebuilt module is included. Backups and deployment receipts are under `%LOCALAPPDATA%\KillHouseGames\DoorKickers2\qol-deployments`, outside the uploaded mod directory. A receipt records the Git revision, source dirty status, game and DLL hashes, and local test status. Review the Workshop changelog and smoke-test before manually publishing. Routine Git pushes should include only source, assets and instructions; do not upload DLLs or launch Actions.
 
+## 0.4.5-dev
+
+Changes the smoke grenade default to Ctrl+Shift+F to leave the native Shift+F Go Silent / Go Loud command available. Alt remains reserved for state toggles. Existing saved custom bindings are preserved; if the earlier development default was saved, rebind Smoke grenade to Ctrl+Shift+F or reset Orders & Shortcuts.
+
 ## 0.4.4-dev
 
-Adds configurable Smoke grenade (Shift+F) in Orders & Shortcuts. Uses the existing native grenade wheel selection with positive quantity and enabled action checks. Smoke equipment is recognized by a case-insensitive `smoke` substring in its internal equipment name after the native grenade type/action checks; equipment with opaque names needs explicit identification. Existing F, Ctrl+F and Alt+F are unchanged. Existing custom Shift+F bindings take priority over the new default.
+Added configurable Smoke grenade (initial development default Shift+F) in Orders & Shortcuts. Uses the existing native grenade wheel selection with positive quantity and enabled action checks. Smoke equipment is recognized by a case-insensitive `smoke` substring in its internal equipment name after the native grenade type/action checks; equipment with opaque names needs explicit identification. Existing F, Ctrl+F and Alt+F are unchanged. Existing custom Shift+F bindings take priority over the new default.
 
 ## 0.4.3-dev
 

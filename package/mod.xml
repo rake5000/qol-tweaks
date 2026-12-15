@@ -11,7 +11,7 @@ This is my personal collection of quality-of-life improvements designed to remov
 [h2]Customizable hotkeys[/h2]
 [b]27 configurable hotkeys[/b] for issuing orders, editing plans and managing go-codes without constantly opening the action wheel.
 
-[b]Quick orders:[/b] Sprint, crouch / stand (default: Shift+G), reload, hold on contact, wait for clear, throw grenades (F flash, Ctrl+F frag, Shift+F smoke) and order suppressive fire. Default Interaction (X) toggles the offered interaction at a hovered trooper or path point without opening the action wheel (DK2 114-B).
+[b]Quick orders:[/b] Sprint, crouch / stand (default: Shift+G), reload, hold on contact, wait for clear, throw grenades (F flash, Ctrl+F frag, Ctrl+Shift+F smoke) and order suppressive fire. Default Interaction (X) toggles the offered interaction at a hovered trooper or path point without opening the action wheel (DK2 114-B).
 
 [b]Quick plan editing:[/b] Delete individual waypoints, clear a trooper&apos;s remaining orders or reset the entire squad&apos;s plan with a single keypress.
 
@@ -74,4 +74,4 @@ https://github.com/rake5000/qol-tweaks/
 [h1]Credits[/h1]
 Special thanks to gabrweu for creating Door Kickers 2 Modloader.
 
-[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="QOL Tweaks 0.4.4-dev: Added configurable Smoke grenade (Shift+F). QOL Tweaks 0.4.0: Added Default Interaction (X): toggle the game&apos;s offered interaction on a hovered trooper or path point without opening the action wheel (114-B). Added Disable FOV preview fading, enabled by default; moved this option from Rake5000 Gameplay Tweaks. Reorganized the shared settings window, with six focused Gameplay Tweaks tabs, yellow headings and aligned controls. Improved hotkey customization: dedicated Clear buttons, Backspace and Delete are bindable, Escape cancels assignment." languageMod="" tags="UI,Other" ugcId="3846437095"/>
+[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="QOL Tweaks 0.4.5-dev: Added configurable Smoke grenade (Ctrl+Shift+F), preserving native Shift+F Go Silent / Go Loud. QOL Tweaks 0.4.0: Added Default Interaction (X): toggle the game&apos;s offered interaction on a hovered trooper or path point without opening the action wheel (114-B). Added Disable FOV preview fading, enabled by default; moved this option from Rake5000 Gameplay Tweaks. Reorganized the shared settings window, with six focused Gameplay Tweaks tabs, yellow headings and aligned controls. Improved hotkey customization: dedicated Clear buttons, Backspace and Delete are bindable, Escape cancels assignment." languageMod="" tags="UI,Other" ugcId="3846437095"/>

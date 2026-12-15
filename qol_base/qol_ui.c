@@ -23,7 +23,7 @@ static QolBinding bindings[]={
  B("Increase game speed",3,QOL_SPEED_UP,VK_ADD,0),B("Decrease game speed",3,QOL_SPEED_DOWN,VK_SUBTRACT,0),
  B("Toggle normal / custom speed",3,QOL_SPEED_TOGGLE,VK_MULTIPLY,0),
  B("Default Interaction",0,BIND_DEFAULT_INTERACTION,'X',0),
- B("Smoke grenade",0,BIND_SMOKE,'F',QOL_SHIFT),
+ B("Smoke grenade",0,BIND_SMOKE,'F',QOL_CTRL|QOL_SHIFT),
  B("Toggle all auto-execute",1,QOL_AUTO_ALL,VK_OEM_2,0)
 };
 #undef B

@@ -89,19 +89,19 @@ int main(void){
  assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('X',0)=='R');
  assert(WritePrivateProfileStringW(L"Bindings",L"Action82",NULL,binding_path));
  assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('X',0)==BIND_DEFAULT_INTERACTION);
- // Adding smoke must preserve a previously customized Shift+F.
- assert(qol_resolve_key('F',QOL_SHIFT)==BIND_SMOKE);
- assert(WritePrivateProfileStringW(L"Bindings",L"Action82",L"326",binding_path));
- assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('F',QOL_SHIFT)=='R');
+ // Adding smoke must preserve a previously customized Ctrl+Shift+F.
+ assert(qol_resolve_key('F',QOL_CTRL|QOL_SHIFT)==BIND_SMOKE);
+ assert(WritePrivateProfileStringW(L"Bindings",L"Action82",L"838",binding_path));
+ assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('F',QOL_CTRL|QOL_SHIFT)=='R');
  assert(WritePrivateProfileStringW(L"Bindings",L"Action82",NULL,binding_path));
- assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('F',QOL_SHIFT)==BIND_SMOKE);
+ assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('F',QOL_CTRL|QOL_SHIFT)==BIND_SMOKE);
  // An explicitly unbound or rebound smoke shortcut survives loading.
  assert(WritePrivateProfileStringW(L"Bindings",L"Action262",L"0",binding_path));
- assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('F',QOL_SHIFT)==0);
+ assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('F',QOL_CTRL|QOL_SHIFT)==0);
  assert(WritePrivateProfileStringW(L"Bindings",L"Action262",L"72",binding_path));
  assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('H',0)==BIND_SMOKE);
  assert(WritePrivateProfileStringW(L"Bindings",L"Action262",NULL,binding_path));
- assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('F',QOL_SHIFT)==BIND_SMOKE);
+ assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('F',QOL_CTRL|QOL_SHIFT)==BIND_SMOKE);
  assert(binding_control_width()==426.0f);
  const Vec2 test_size={12,34};
  assert(draw_button("ABI fixture",&test_size)&&plain_calls==1&&ex_calls==0);
@@ -112,7 +112,7 @@ int main(void){
  assert(qol_ui_prepare(&loader)==0);
  puts("PASS: ImGui Button and ButtonEx use the correct two- and three-argument ABIs.");
  for(size_t i=0;i<COUNT(bindings);i++){assert(!qol_conflicts(bindings,COUNT(bindings),i));assert(qol_resolve_key(bindings[i].key,bindings[i].mods)==(unsigned)bindings[i].action);}
- assert(qol_resolve_key('F',0)=='F');assert(qol_resolve_key('F',QOL_CTRL)==256);assert(qol_resolve_key('F',QOL_CTRL|QOL_SHIFT)==0);
+ assert(qol_resolve_key('F',0)=='F');assert(qol_resolve_key('F',QOL_CTRL)==256);assert(qol_resolve_key('F',QOL_CTRL|QOL_SHIFT)==BIND_SMOKE);assert(qol_resolve_key('F',QOL_SHIFT)==0);assert(qol_resolve_key('F',QOL_ALT)==0);
  assert(qol_resolve_key('1',QOL_SHIFT)=='1');assert(qol_resolve_key('1',QOL_CTRL)==QOL_AUTO_A);
  // Native widget change must reject a duplicate, including across sections.
  DK2ML_Option key_option={0};key_option.type=DK2ML_OPTION_KEY;
