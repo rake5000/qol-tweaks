@@ -6,7 +6,7 @@ typedef struct {
  uintptr_t human,opening,barrier;
  uint32_t opening_id,barrier_id,hold_tick;
  int opening_index;
- bool paired,hold_started,hold_expired,logged_standing,logged_facing;
+ bool paired,hold_started,hold_expired;
 } DoorSyncPlan;
 static SRWLOCK door_sync_lock=SRWLOCK_INIT;
 static DoorSyncPlan door_sync_plans[32];static uintptr_t door_sync_map;static unsigned door_sync_slot;
@@ -106,13 +106,13 @@ static void door_sync_arm_handoff(uintptr_t human,uintptr_t opening,uintptr_t ba
   if(p->owner!=owner||!p->paired)continue;
   p->human=human;p->opening=opening;p->barrier=barrier;
   p->opening_id=oid;p->barrier_id=bid;p->opening_index=index;
-  p->hold_started=false;p->hold_expired=false;p->logged_standing=p->logged_facing=false;break;
+  p->hold_started=false;p->hold_expired=false;break;
  }
  ReleaseSRWLockExclusive(&door_sync_lock);
 }
-static bool door_sync_hold_handoff(uintptr_t human,bool facing){
+static bool door_sync_hold_handoff(uintptr_t human){
  if(!enabled||!door_sync_hold_ready||!human)return false;
- bool hold=false,started=false,expired=false,report=false,paired=false;uint32_t owner=0,tick=0;
+ bool hold=false,started=false,expired=false;uint32_t owner=0,tick=0;
  AcquireSRWLockExclusive(&door_sync_lock);
  for(unsigned i=0;i<32;++i){
   DoorSyncPlan *p=&door_sync_plans[i];
@@ -148,22 +148,17 @@ static bool door_sync_hold_handoff(uintptr_t human,bool facing){
   bool was_started=p->hold_started;
   hold=door_sync_hold_window(p,tick,(move&1)==0);
   started=!was_started&&p->hold_started;expired=p->hold_expired;
-  if(hold&&qol_build_115){
-   bool *logged=facing?&p->logged_facing:&p->logged_standing;
-   report=!*logged;*logged=true;paired=p->paired;
-  }
   if(started&&!p->paired){p->opening=head;p->opening_id=id;}
   break;
  }
  ReleaseSRWLockExclusive(&door_sync_lock);
- if(report)api->Log("DOOR-115 %s %s hold active owner=%u tick=%u",paired?"paired":"solo",facing?"facing":"standing",owner,tick);
  if(expired)api->Log("DOOR-RETREAT handoff timeout owner=%u t=%u; native fallback",owner,tick);
  return hold;
 }
 static int door_sync_standing_pre(DK2ML_Regs *regs,void *user){
  (void)user;regs->scratch[0]=0;
  if(door_sync_hold_caller((uintptr_t)regs->stack[0]-image)&&
-    door_sync_hold_handoff((uintptr_t)DK2ML_Arg(regs,0),false))regs->scratch[0]=1;
+    door_sync_hold_handoff((uintptr_t)DK2ML_Arg(regs,0)))regs->scratch[0]=1;
  return DK2ML_CALL_ORIGINAL;
 }
 static void door_sync_standing_post(DK2ML_Regs *regs,void *user){
@@ -173,7 +168,7 @@ static int door_sync_orientation_pre(DK2ML_Regs *regs,void *user){
  (void)user;
  // Preserve facing only during this brief, verified action handoff.
  if((uintptr_t)regs->stack[0]-image==(qol_build_115?0x2d4136:0x2a6ab1)&&
-    door_sync_hold_handoff((uintptr_t)DK2ML_Arg(regs,0),true))return DK2ML_SKIP_ORIGINAL;
+    door_sync_hold_handoff((uintptr_t)DK2ML_Arg(regs,0)))return DK2ML_SKIP_ORIGINAL;
  return DK2ML_CALL_ORIGINAL;
 }
 static bool door_sync_call_matches(uintptr_t ret,uintptr_t target){
@@ -197,7 +192,7 @@ static void door_sync_install_handoff(void){
  bool standing=hook_named("Human_Server::CmdMovementIsStanding",qol_build_115?0x2dcca0:0x2aede0,door_sync_standing_pre,door_sync_standing_post);
  bool orientation=hook_named("Human_Server::UpdateOrientationOnWaypoints",qol_build_115?0x2d6ff0:0x2a8fe0,door_sync_orientation_pre,NULL);
  door_sync_hold_ready=standing&&orientation;
- api->Log("Door retreat handoff guard: %s",door_sync_hold_ready?(qol_build_115?"ready (115 experimental)":"ready (114-B)"):"unavailable; native fallback");
+ api->Log("Door retreat handoff guard: %s",door_sync_hold_ready?(qol_build_115?"ready (115)":"ready (114-B)"):"unavailable; native fallback");
 }
 static void door_sync_bind_transform(void){
  // The 115 constructor calls SetTransform. Bind the separate raw helper
@@ -277,7 +272,6 @@ static void door_sync_post(DK2ML_Regs *regs,void *user) {
 #ifdef R5K_QOL_UI
   if(hotkeys_114&&door_sync_transform){
    if(door_sync_reanchor(human,(uintptr_t)regs->scratch[1],barrier,opening_index)){
-    if(qol_build_115)api->Log("DOOR-115 paired barrier reanchored index=%d",opening_index);
     door_sync_arm_handoff(human,(uintptr_t)regs->scratch[1],barrier,opening_index);
    }else api->Log("DOOR-RETREAT barrier reanchor rejected: opening route or native barrier snapshot does not match.");
   }
@@ -297,9 +291,9 @@ static bool install_door_completion_sync(void) {
   hook_named("Human_Server::TryToSyncAfterWaypoint",QOL_PROFILE(0x2d46e0,0x2bcb30,0x2ea800),door_sync_pre,door_sync_post);
   if(qol_build_115)door_sync_hold_ready=false;
   if(installed&&door_sync_transform)door_sync_install_handoff();
-  if(qol_build_115){
-   api->Log("DOOR-115 experimental sync=%d raw=%d handoff=%d",installed,door_sync_transform!=NULL,door_sync_hold_ready);
-   if(!door_sync_hold_ready)door_sync_transform=NULL;
+  if(qol_build_115&&!door_sync_hold_ready){
+   door_sync_transform=NULL;
+   api->Log("Door retreat correction unavailable on 115, retaining baseline synchronization.");
   }
   return installed;
  }

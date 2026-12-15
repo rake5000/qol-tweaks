@@ -61,7 +61,7 @@ Customize hotkeys and tweak module settings directly in-game without having to l
 
 [b]2. After enabling the mod, fully quit and reopen the game[/b] so Modloader can load the module.
 
-Previously tested with Door Kickers 2 [b]v1.14 (114-B) on Windows[/b] and Modloader 2.0.2. Development candidate for v1.15; local validation pending. FOV preview brightness and the experimental door retreat correction are pending additional 115 native evidence. If you also use Rake5000 Gameplay Tweaks, update both mods together to avoid conflicting FOV preview patches.
+Previously tested with Door Kickers 2 [b]v1.14 (114-B) on Windows[/b] and Modloader 2.0.2. Development candidate for v1.15; local validation pending. If you also use Rake5000 Gameplay Tweaks, update both mods together to avoid conflicting FOV preview patches.
 
 [hr][/hr]
 

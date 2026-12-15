@@ -2,6 +2,12 @@
 
 Windows x64 native module for Door Kickers 2 114-A and 114-B (silent update), and a DK2 1.15 development candidate, with Modloader 2.0.2 (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game-speed controls and shared settings.
 
+## 0.4.9-dev
+
+- Restored the DK2 1.15 door retreat position correction for paired Open & center-check orders and the facing correction for solo and paired orders. Removed temporary per-order tracing after the 0.4.8-dev trial.
+- Ported Disable FOV preview fading to 1.15. The existing preference applies to pie, look and strafe previews. Suppression retains native fading.
+- Local build, regression checks and in-game validation of this integrated candidate are pending.
+
 ## Version 0.4.5
 
 - Added a configurable smoke grenade hotkey (Ctrl+Shift+F). Native Shift+F and existing grenade shortcuts remain unchanged.
@@ -64,8 +70,6 @@ The repository's `package/` contains the complete mod-specific non-generated pay
 ## 0.4.7-dev
 
 Initial DK2 1.15 migration against the exact executable/PDB pair documented in [native research](https://github.com/rake5000/dk2-symbol-checks/blob/78a6a0254010dd4c62761f8251c925eb8b65a8c9/handover/115/README.md). Adds the separate 115 profile, cursor and Default Interaction bindings, native door query and completion synchronization, pie right-drag, normal-speed replay, a dedicated Speed Changer bridge, name overlays and the 115 package and installer identity. Keeps the 114 profiles and configuration identities. Regression fixtures extend the existing replay, input, ownership, overlay and speed checks to 115.
-
-**Pending:** full-brightness FOV preview on 115 requires action-register and full-brightness register evidence; the experimental O retreat anchor correction and facing/standing handoff require review of the changed transform and standing call sites. These paths retain native fallback; 114 behavior is unchanged. The 115 readiness log reports core initialization, not validation of deferred patches or experimental behavior. No local build, regression execution, native validation or gameplay test has been performed for this candidate.
 
 ## 0.4.6-dev
 
