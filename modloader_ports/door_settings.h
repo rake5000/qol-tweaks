@@ -78,10 +78,10 @@ static bool configure_door_settings(void) {
  o.label="Breaching distance from door center";o.tooltip="Along-wall distance from closed-door center. Open & center-check positions, opens and retreats while aiming; changes apply to the next sequence.";
  o.value=&door_breach_distance;o.min=door_breach_min;o.max=door_breach_max;o.format="%.2f m";o.onChange=door_breach_changed;
  if(api->AddOption(&o)!=DK2ML_OK)return false;
- o.label="Retreat distance after opening";o.tooltip="Additional distance along the wall from breaching position after opening. Saves live; applies to next O.";
+ o.label="Retreat distance after opening";o.tooltip="Additional distance along the wall from breaching position after opening. Changes apply to the next Open & center-check sequence.";
  o.value=&door_sidestep_distance;o.min=door_distance_min;o.max=door_distance_max;o.onChange=door_retreat_changed;
  if(api->AddOption(&o)!=DK2ML_OK)return false;
- o.label="Buddy staging distance";o.tooltip="Distance out from breacher's planned opening position. Default 0.50 m. Saves live; applies to next O. Buddy selection range remains 1.50 m.";
+ o.label="Buddy staging distance";o.tooltip="Distance out from breacher's planned opening position. Default 0.50 m. Changes apply to the next Open & center-check sequence. Buddy selection range remains 1.50 m.";
  o.value=&door_buddy_spacing;o.min=door_buddy_min;o.max=door_buddy_max;o.onChange=door_buddy_changed;
  if(api->AddOption(&o)!=DK2ML_OK)return false;
  shared_settings.draw=draw_door_settings;
