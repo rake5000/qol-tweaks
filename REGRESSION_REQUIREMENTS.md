@@ -151,3 +151,8 @@ The maintainer reported that both O and Shift+O stopped working after the NPC ho
 ## Smoke grenade shortcut (0.4.5-dev)
 
 - Ctrl+Shift+F opens the native smoke targeting mode only for a usable GRENADE item with an enabled THROW_GRENADE wheel action and a smoke-named internal equipment ID. Verify available and depleted smoke, both wheel pages, existing flash/frag separation, stale waypoint rejection, custom key persistence and preservation of an existing Ctrl+Shift+F assignment. Verify native Shift+F and Alt+F remain unclaimed by default. No automatic throw or alternative grenade selection. Smoke equipment whose internal name does not contain `smoke` remains unclassified pending verified data.
+
+### 0.4.5 release promotion (2026-12-15)
+
+- The maintainer reported PASS for all five smoke hotkey checks on 0.4.5-dev (`7a39de24cdbddaa1f5e2f5d248a3914b69dc4055`): Ctrl+Shift+F smoke targeting, native Shift+F fire-mode toggle, F and Ctrl+F grenade selection, Alt+F throws-while-moving toggle, and smoke hotkey customization.
+- Promotion is explicitly approved. Stable source changes only manifest version, documentation and Workshop metadata. The other changes since 0.4.0 (NPC action/plan hotkeys and Mission Intel tab) are included in the dev branch promotion; this five-item result does not independently establish their runtime validation. Final local build, regression execution, binary identity and final artifact smoke test remain unverified in this conversation. No CI or publication initiated.

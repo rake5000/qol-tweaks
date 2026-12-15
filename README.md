@@ -2,6 +2,14 @@
 
 Windows x64 native module for Door Kickers 2 114-A and 114-B (silent update), with Modloader 2.0.2 (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game-speed controls and shared settings.
 
+## Version 0.4.5
+
+- Added a configurable smoke grenade hotkey (Ctrl+Shift+F). Native Shift+F and existing grenade shortcuts remain unchanged.
+- Improved action hotkeys for eligible controlled NPCs, including sprint, reload, crouch and movement/contact mode; Alt+C also clears eligible controlled NPC plans.
+- Added a dedicated Mission Intel settings tab when the optional module provides its settings interface.
+
+The maintainer confirmed all five smoke hotkey in-game checks on 0.4.5-dev (`7a39de24cdbddaa1f5e2f5d248a3914b69dc4055`). The stable release changes only the manifest version and documentation/Workshop metadata. Build and validate the final artifact locally before publishing.
+
 ## Version 0.4.0
 
 - Added Default Interaction (X): toggle the game's offered interaction on a hovered trooper or path point without opening the action wheel (114-B).
