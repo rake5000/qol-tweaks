@@ -11,7 +11,7 @@ $project = $PSScriptRoot
 $source = Join-Path $project 'qol_base'
 $build = Join-Path $project 'build'
 New-Item -ItemType Directory -Force -Path $build | Out-Null
-$sources=@('qol_base.c','qol_ui.c','hotkeys.c','replays.c','names.c','settings.c','speed.c','pie_brightness.c','pie_brightness.S','workshop_description.c','workshop_description.S','../speed_changer/speed_step.S') | ForEach-Object {Join-Path $source $_}
+$sources=@('qol_base.c','qol_ui.c','hotkeys.c','replays.c','names.c','settings.c','speed.c','pie_brightness.c','pie_brightness.S','workshop_description.c','../speed_changer/speed_step.S') | ForEach-Object {Join-Path $source $_}
 & $Zig cc -DR5K_QOL_NATIVE -DR5K_QOL_UI -shared -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror @sources -o (Join-Path $build 'Rake5000QOLBase.dll') -luser32 -lgdi32
 if($LASTEXITCODE -ne 0){throw 'QOL Tweaks build failed'}
 if ($RunTests) {
@@ -20,7 +20,7 @@ if ($RunTests) {
     & (Join-Path $build 'test_qol_settings.exe')
     if($LASTEXITCODE -ne 0){throw 'QOL settings tests failed'}
     $workshopTest=Join-Path $build 'test_workshop_description.exe'
-    & $Zig cc -target x86_64-windows-gnu -O0 -Wall -Wextra -Werror (Join-Path $source 'test_workshop_description.c') (Join-Path $source 'workshop_description.S') (Join-Path $source 'test_workshop_description.S') -o $workshopTest
+    & $Zig cc -target x86_64-windows-gnu -O0 -Wall -Wextra -Werror (Join-Path $source 'test_workshop_description.c') -o $workshopTest
     if($LASTEXITCODE -ne 0){throw 'Workshop description fixture build failed'}
     & $workshopTest
     if($LASTEXITCODE -ne 0){throw 'Workshop description fixture failed'}

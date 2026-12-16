@@ -134,7 +134,7 @@ DK2ML_Status qol_collect_option(const DK2ML_Option *option){
  if(strstr(label,"speed")||strstr(label,"Speed")||strstr(label,"replays"))entry->section=3;
  if(strstr(label,"trooper")||strstr(label,"Name size")||strstr(label,"Gap below"))entry->section=4;
  // Fixed defaults from the user's saved settings snapshot, 2026-11-17.
- if(option->type==DK2ML_OPTION_BOOL){entry->defaults.boolean=true;if(strstr(label,"on trooper or path hover")||strcmp(label,"Pie on right-drag by default")==0||strcmp(label,"Preserve Workshop descriptions")==0)entry->defaults.boolean=false;}
+ if(option->type==DK2ML_OPTION_BOOL){entry->defaults.boolean=true;if(strstr(label,"on trooper or path hover")||strcmp(label,"Pie on right-drag by default")==0)entry->defaults.boolean=false;}
  if(option->type==DK2ML_OPTION_INT){
   if(strstr(label,"Name size"))entry->defaults.integer=13;
   else if(strstr(label,"Gap below"))entry->defaults.integer=10;
@@ -148,9 +148,7 @@ DK2ML_Status qol_collect_option(const DK2ML_Option *option){
  return DK2ML_OK;
 }
 extern bool qol_pie_brightness_visible(void);
-extern bool qol_workshop_description_visible(void);
 static bool option_visible(const DK2ML_Option *o){
- if(strcmp(o->label,"Preserve Workshop descriptions")==0)return qol_workshop_description_visible();
  return strcmp(o->label,"Disable FOV preview fading")!=0||qol_pie_brightness_visible();
 }
 static void reset_settings(int page){
@@ -308,7 +306,7 @@ static void draw_option(DK2ML_Option *o){
   else if(o->type==DK2ML_OPTION_FLOAT){float low=o->min,high=o->max;changed=slider(label,scalar_float,o->value,&low,&high,o->format?o->format:"%.2f",0);}
   else if(o->type==DK2ML_OPTION_INT){int low=(int)o->min,high=(int)o->max;changed=slider(label,scalar_int,o->value,&low,&high,o->format?o->format:"%d",0);}
   if(changed&&o->onChange)o->onChange(o,o->user);
-  if(strcmp(label,"Play replays at normal speed")==0||strcmp(label,"Preserve Workshop descriptions")==0)text("%s",o->tooltip);
+  if(strcmp(label,"Play replays at normal speed")==0)text("%s",o->tooltip);
 }
 
 void qol_draw_settings(int page,void (*heading)(const char *)){

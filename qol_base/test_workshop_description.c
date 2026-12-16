@@ -2,77 +2,107 @@
 #include "workshop_description.c"
 #include <assert.h>
 
-extern unsigned char workshop_test_call(uint64_t original_id,uintptr_t caller,void *ugc,uint64_t handle,const char *description);
-static void *expected_ugc;
-static const char *expected_description;
-static unsigned calls;
-static unsigned char native_result;
-static unsigned char mock_setter(void *ugc,uint64_t handle,const char *description){
- assert(ugc==expected_ugc&&handle==UINT64_C(0x123456789abcdef0)&&description==expected_description);
- calls++;
- return native_result;
+typedef struct {unsigned char padding[0x28];const char *description;} FakeMod;
+static FakeMod *expected_mod;
+static bool native_valid;
+static unsigned validation_calls;
+static bool fake_validate(void *mod){
+ assert(mod==expected_mod);validation_calls++;return native_valid;
 }
-static void test_bridge(void){
- void *vtable[48]={0};
- vtable[47]=(void*)mock_setter;
- void *ugc=vtable;
- expected_ugc=&ugc;
- expected_description="Native description";
- const uint64_t handle=UINT64_C(0x123456789abcdef0);
- const uintptr_t caller=UINT64_C(0x140136c4f);
- workshop_mod_return=caller;
- workshop_preserve_description=false;
- native_result=1;
- assert(workshop_test_call(99,caller,&ugc,handle,expected_description)==1&&calls==1);
- workshop_preserve_description=true;
- workshop_test_call(99,caller,&ugc,handle,expected_description);
- assert(calls==1);
- // A newly created item has a populated update handle but original ID zero.
- assert(workshop_test_call(0,caller,&ugc,handle,expected_description)==1&&calls==2);
- // Map/editor and unknown callers must preserve native return and arguments.
- native_result=0;
- assert(workshop_test_call(99,UINT64_C(0x140049a5e),&ugc,handle,expected_description)==0&&calls==3);
- assert(workshop_test_call(99,caller+UINT64_C(0x100000000),&ugc,handle,expected_description)==0&&calls==4);
- // The original ID is 64-bit, not a 32-bit value.
- workshop_test_call(UINT64_C(0x100000000),caller,&ugc,handle,expected_description);
- assert(calls==4);
- workshop_preserve_description=false;
- assert(workshop_test_call(99,caller,&ugc,handle,expected_description)==0&&calls==5);
+static void test_preflight(void){
+ // UTF-8 byte budget, not character count. Two-byte characters fill exactly
+ // 8000 payload bytes. The next ASCII byte exceeds the limit.
+ char long_text[8002];
+ for(size_t i=0;i<8000;i+=2){long_text[i]=(char)0xc3;long_text[i+1]=(char)0xa4;}
+ long_text[8000]=0;long_text[8001]=0;
+ FakeMod mod={{0},long_text};expected_mod=&mod;
+ workshop_native_validate=fake_validate;native_valid=true;
+ assert(workshop_validate(&mod)&&validation_calls==1);
+ long_text[8000]='x';
+ assert(!workshop_validate(&mod)&&validation_calls==2);
+ mod.description=NULL;assert(workshop_validate(&mod)&&validation_calls==3);
+ mod.description="";assert(workshop_validate(&mod)&&validation_calls==4);
+ mod.description="shortened";assert(workshop_validate(&mod)&&validation_calls==5);
+ native_valid=false;assert(!workshop_validate(&mod)&&validation_calls==6);
+}
+static void populate(uintptr_t base){
+ static const unsigned char branch[]={0x84,0xc0,0x75,0x35};
+ static const unsigned char input_call[]={0xe8,0xfd,0xa3,0x21,0x00};
+ static const unsigned char copy_call[]={0xe8,0xf6,0x98,0x62,0x00};
+ static const unsigned char setter[]={0xff,0x90,0x78,0x01,0x00,0x00};
+ for(size_t i=0;i<WORKSHOP_PATCH_COUNT;i++){
+  const WorkshopPatch *p=&workshop_patches[i];memcpy((void*)(base+p->rva),p->original,p->size);
+ }
+ memcpy((void*)(base+0x136ff9),branch,sizeof branch);
+ memcpy((void*)(base+0x1354ae),input_call,sizeof input_call);
+ memcpy((void*)(base+0x136a75),copy_call,sizeof copy_call);
+ memcpy((void*)(base+0x2906cc),setter,sizeof setter);
+}
+static uintptr_t decoded_target(uintptr_t base,const WorkshopPatch *p,const unsigned char *instruction){
+ int32_t displacement;memcpy(&displacement,instruction+p->operand,4);
+ return base+p->rva+p->size+(intptr_t)displacement;
+}
+static void test_encode(void){
+ uintptr_t base=UINT64_C(0x140000000),buffer=base+0x1600000,relay=buffer+0x2000;
+ unsigned char bytes[WORKSHOP_PATCH_COUNT][7];
+ assert(workshop_encode(base,buffer,relay,bytes));
+ for(size_t i=0;i<WORKSHOP_PATCH_COUNT;i++){
+  const WorkshopPatch *p=&workshop_patches[i];
+  for(unsigned j=0;j<p->size;j++)if(j<p->operand||j>=p->operand+4)assert(bytes[i][j]==p->original[j]);
+  if(p->kind==CAPACITY){uint32_t capacity;memcpy(&capacity,bytes[i]+p->operand,4);assert(capacity==8001);}
+  else {
+   assert(decoded_target(base,p,bytes[i])==(p->kind==BUFFER_REF?buffer:relay));
+   assert(decoded_target(base,p,p->original)==base+(p->kind==BUFFER_REF?0x10c050c:0x136d50));
+  }
+ }
+ assert(!workshop_encode(base,base+UINT64_C(0x90000000),relay,bytes));
+ assert(!workshop_encode(base,buffer,base+UINT64_C(0x90000000),bytes));
+ assert(workshop_encode(base,base-0x10000,base-0x8000,bytes));
 }
 static void test_install(void){
  uintptr_t base=(uintptr_t)VirtualAlloc(NULL,qol115.image_size,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
- assert(base);
- // Five pushes, then 30h of locals: a synthetic prologue with the same stack contract.
- static const unsigned char frame[]={0x53,0x55,0x41,0x54,0x41,0x55,0x41,0x56,0x48,0x83,0xec,0x30};
- memcpy((void*)(base+0x290434),frame,sizeof frame);
- for(size_t i=0;i<sizeof workshop_guards/sizeof *workshop_guards;i++){
-  const WorkshopGuard *g=&workshop_guards[i];
-  memcpy((void*)(base+g->rva),g->bytes,g->size);
- }
+ assert(base);populate(base);
+ unsigned char *adjacent=(unsigned char*)(base+0x10c150c);
+ *adjacent=0x5a;
  assert(workshop_guard(base));
- unsigned char *site=(unsigned char*)(base+WORKSHOP_SETTER);
- unsigned char before[6];memcpy(before,site,sizeof before);
- unsigned char *stack=(unsigned char*)(base+0x290434+sizeof frame-1);
- *stack=0x38;assert(!workshop_install(base)&&!memcmp(before,site,6));*stack=0x30;
- for(size_t i=0;i<sizeof workshop_guards/sizeof *workshop_guards;i++){
-  unsigned char *p=(unsigned char*)(base+workshop_guards[i].rva);
+ for(size_t i=0;i<WORKSHOP_PATCH_COUNT;i++){
+  unsigned char *p=(unsigned char*)(base+workshop_patches[i].rva);
   *p^=1;assert(!workshop_install(base));*p^=1;
-  assert(!memcmp(before,site,6));
+  assert(workshop_guard(base));
  }
- assert(workshop_install(base)&&site[0]==0xff&&site[1]==0x15);
- int32_t disp;memcpy(&disp,site+2,sizeof disp);
- uintptr_t slot=(uintptr_t)(site+6)+(intptr_t)disp;
- void *destination;memcpy(&destination,(void*)slot,sizeof destination);
- assert(destination==(void*)workshop_description_bridge&&workshop_mod_return==base+WORKSHOP_MOD_RETURN);
- assert(!workshop_install(base)); // Existing or conflicting patch is not overwritten.
+ unsigned char *branch=(unsigned char*)(base+0x136ff9);
+ *branch^=1;assert(!workshop_install(base));*branch^=1;
+ assert(workshop_guard(base)&&workshop_install(base));
+ uintptr_t buffer=decoded_target(base,&workshop_patches[0],(const unsigned char*)(base+workshop_patches[0].rva));
+ const WorkshopPatch *preflight=&workshop_patches[WORKSHOP_PATCH_COUNT-1];
+ uintptr_t relay=decoded_target(base,preflight,(const unsigned char*)(base+preflight->rva));
+ assert(buffer&&relay>buffer&&relay-buffer>=8001);
+ unsigned char bytes[WORKSHOP_PATCH_COUNT][7];
+ assert(workshop_encode(base,buffer,relay,bytes));
+ for(size_t i=0;i<WORKSHOP_PATCH_COUNT;i++)
+  assert(!memcmp((const void*)(base+workshop_patches[i].rva),bytes[i],workshop_patches[i].size));
+ // The original field and adjacent metadata are untouched.
+ memset((void*)buffer,'a',8000);((char*)buffer)[8000]=0;
+ assert(workshop_fits((const char*)buffer)&&*adjacent==0x5a);
+ assert(!memcmp((void*)(base+0x2906cc),"\xff\x90\x78\x01\x00\x00",6));
  MEMORY_BASIC_INFORMATION mbi;
- assert(VirtualQuery((void*)slot,&mbi,sizeof mbi)&&mbi.Protect==PAGE_READONLY);
- assert(VirtualFree((void*)slot,0,MEM_RELEASE));
+ assert(VirtualQuery((void*)buffer,&mbi,sizeof mbi)&&mbi.Protect==PAGE_READWRITE);
+ assert(VirtualQuery((void*)relay,&mbi,sizeof mbi)&&mbi.Protect==PAGE_EXECUTE_READ);
+ assert(VirtualQuery((void*)(base+0x13708e),&mbi,sizeof mbi)&&mbi.Protect==PAGE_READWRITE);
+ assert(!workshop_install(base)); // Do not overwrite any pre-existing patch.
+ assert(workshop_native_validate==(void*)(base+0x136d50));
+ // Exercise the actual relay without executing any proprietary code.
+ FakeMod mod={{0},"edited description"};expected_mod=&mod;
+ native_valid=true;workshop_native_validate=fake_validate;
+ bool (*validate)(void*)=(void*)relay;
+ assert(validate(&mod));native_valid=false;assert(!validate(&mod));
+ // Synthetic image only: no game code can access these pages.
  assert(VirtualFree((void*)base,0,MEM_RELEASE));
+ assert(VirtualFree((void*)buffer,0,MEM_RELEASE));
+ workshop_native_validate=NULL;
 }
-DK2ML_Status qol_collect_option(const DK2ML_Option *o){(void)o;return DK2ML_OK;}
 int main(void){
- test_bridge();test_install();
- puts("PASS: Workshop upload bridge policy, 64-bit original ID and caller, native argument/return preservation, frame/byte guards and six-byte indirect CALL.");
+ test_preflight();test_encode();test_install();
+ puts("PASS: Workshop 8000-byte limit, native validation, all five references and two capacity operands, preflight relay, byte guards, native setter unchanged.");
  return 0;
 }

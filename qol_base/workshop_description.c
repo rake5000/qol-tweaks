@@ -4,152 +4,189 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
-#include <wchar.h>
 #include "../native/build_114.h"
-#include "qol_ui.h"
 
-// DK2 115 Workshop upload boundary, verified against the executable/PDB and
-// SteamUGC v020 in workshop-description(1).md (2026-12-16).
-enum { WORKSHOP_SETTER=0x2906cc, WORKSHOP_MOD_RETURN=0x136c4f };
+// Verified DK2 115 contracts: dk2-symbol-checks d2c2c9b,
+// handover/115/workshop-description.md. All RVAs are EXE-relative.
+enum { WORKSHOP_CAPACITY=8001, WORKSHOP_PATCH_COUNT=8 };
+typedef struct {
+ unsigned rva,size,operand;
+ enum { BUFFER_REF, CAPACITY, PREFLIGHT } kind;
+ unsigned char original[7];
+} WorkshopPatch;
+static const WorkshopPatch workshop_patches[WORKSHOP_PATCH_COUNT]={
+ {0x13708e,7,3,BUFFER_REF,{0x48,0x8d,0x15,0x77,0x94,0xf8,0x00}},
+ {0x137095,6,2,CAPACITY,{0x41,0xb8,0x00,0x10,0x00,0x00}},
+ {0x1370bb,7,2,BUFFER_REF,{0xc6,0x05,0x4a,0x94,0xf8,0x00,0x00}},
+ {0x135483,7,3,BUFFER_REF,{0x4c,0x8d,0x05,0x82,0xb0,0xf8,0x00}},
+ {0x1354a1,6,2,CAPACITY,{0x41,0xb9,0x00,0x10,0x00,0x00}},
+ {0x136a4d,7,3,BUFFER_REF,{0x48,0x8d,0x0d,0xb8,0x9a,0xf8,0x00}},
+ {0x136a68,7,3,BUFFER_REF,{0x48,0x8d,0x15,0x9d,0x9a,0xf8,0x00}},
+ {0x136ff4,5,1,PREFLIGHT,{0xe8,0x57,0xfd,0xff,0xff}}
+};
 static const DK2ML_API *workshop_api;
 static uintptr_t workshop_base;
-static bool workshop_installed,workshop_attempted,workshop_saved;
-static wchar_t workshop_config[MAX_PATH];
-// Referenced by the frameless Win64 bridge; never modify the caller's stack.
-bool workshop_preserve_description;
-uintptr_t workshop_mod_return;
-extern void workshop_description_bridge(void);
-
-typedef struct {unsigned rva;unsigned size;unsigned char bytes[24];} WorkshopGuard;
-static const WorkshopGuard workshop_guards[]={
- {0x135283,4,{0x49,0x8b,0x7d,0x08}},
- {0x13528a,7,{0x48,0x89,0xbd,0x00,0x1b,0x00,0x00}},
- {0x1361ce,7,{0x4c,0x8b,0xa5,0x00,0x1b,0x00,0x00}},
- {0x136bd9,10,{0x4d,0x85,0xe4,0x75,0x1a,0xe8,0xed,0x96,0x15,0x00}},
- {0x136be3,4,{0x49,0x89,0x45,0x08}},
- {0x136c4a,7,{0xe8,0xd1,0x97,0x15,0x00,0x84,0xc0}},
- {0x49a59,5,{0xe8,0xc2,0x69,0x24,0x00}},
- {0x290452,3,{0x4d,0x8b,0xe9}},
- {0x29067f,6,{0xff,0x90,0x68,0x01,0x00,0x00}},
- {0x2906a9,6,{0xff,0x90,0x70,0x01,0x00,0x00}},
- {0x2906af,13,{0x48,0x8d,0x0d,0xca,0xb0,0x60,0x00,0xff,0x15,0xbc,0x87,0x4d,0x00}},
- {0x2906bc,16,{0x48,0x8b,0x15,0xed,0x4a,0x60,0x00,0x4d,0x8b,0xc5,0x48,0x8b,0x08,0x48,0x8b,0x01}},
- {WORKSHOP_SETTER,6,{0xff,0x90,0x78,0x01,0x00,0x00}},
- {0x2906d2,13,{0x48,0x8d,0x0d,0xa7,0xb0,0x60,0x00,0xff,0x15,0x99,0x87,0x4d,0x00}},
- {0x2906f3,6,{0xff,0x90,0x80,0x01,0x00,0x00}},
- {0x2908dd,6,{0xff,0x90,0x10,0x02,0x00,0x00}}
-};
-static bool workshop_match(uintptr_t address,const void *expected,size_t size){
- unsigned char actual[24];SIZE_T got=0;
+static bool workshop_attempted;
+static bool (*workshop_native_validate)(void *);
+static bool workshop_matches(uintptr_t address,const void *expected,size_t size){
+ unsigned char actual[7];SIZE_T got=0;
  return size<=sizeof actual&&ReadProcessMemory(GetCurrentProcess(),(void*)address,actual,size,&got)&&got==size&&!memcmp(actual,expected,size);
 }
-// Verify the five register pushes and 30h local allocation underpinning
-// the outer return address at relay RSP+60h. Decode only these instructions.
-static bool workshop_frame_guard(uintptr_t base){
- unsigned char bytes[16];SIZE_T got=0;
- if(!ReadProcessMemory(GetCurrentProcess(),(void*)(base+0x290434),bytes,sizeof bytes,&got)||got!=sizeof bytes)return false;
- size_t pos=0;
- for(unsigned i=0;i<5;i++){
-  if(pos>=sizeof bytes)return false;
-  if(bytes[pos]==0x41)pos++;
-  if(pos>=sizeof bytes||bytes[pos]<0x50||bytes[pos]>0x57)return false;
-  pos++;
- }
- static const unsigned char sub[]={0x48,0x83,0xec,0x30};
- static const unsigned char sub_long[]={0x48,0x81,0xec,0x30,0,0,0};
- return (pos+sizeof sub<=sizeof bytes&&!memcmp(bytes+pos,sub,sizeof sub))||
-        (pos+sizeof sub_long<=sizeof bytes&&!memcmp(bytes+pos,sub_long,sizeof sub_long));
-}
 static bool workshop_guard(uintptr_t base){
- if(!workshop_frame_guard(base))return false;
- for(size_t i=0;i<sizeof workshop_guards/sizeof *workshop_guards;i++){
-  const WorkshopGuard *g=&workshop_guards[i];
-  if(!workshop_match(base+g->rva,g->bytes,g->size))return false;
+ static const unsigned char branch[]={0x84,0xc0,0x75,0x35};
+ static const unsigned char input_call[]={0xe8,0xfd,0xa3,0x21,0x00};
+ static const unsigned char copy_call[]={0xe8,0xf6,0x98,0x62,0x00};
+ static const unsigned char setter[]={0xff,0x90,0x78,0x01,0x00,0x00};
+ for(size_t i=0;i<WORKSHOP_PATCH_COUNT;i++){
+  const WorkshopPatch *p=&workshop_patches[i];
+  if(!workshop_matches(base+p->rva,p->original,p->size))return false;
+ }
+ return workshop_matches(base+0x136ff9,branch,sizeof branch)&&
+        workshop_matches(base+0x1354ae,input_call,sizeof input_call)&&
+        workshop_matches(base+0x136a75,copy_call,sizeof copy_call)&&
+        workshop_matches(base+0x2906cc,setter,sizeof setter);
+}
+static bool workshop_fits(const char *description){
+ if(!description)return true;
+ // Stop at the first NUL; do not read beyond a shorter native allocation.
+ for(size_t i=0;i<WORKSHOP_CAPACITY;i++)if(description[i]==0)return true;
+ return false;
+}
+static bool workshop_validate(void *mod){
+ if(!workshop_native_validate(mod))return false;
+ const char *description;
+ memcpy(&description,(const unsigned char*)mod+0x28,sizeof description);
+ if(workshop_fits(description))return true;
+ if(workshop_api)workshop_api->Log("Workshop description exceeds 8000 UTF-8 bytes; refusing to open upload dialog to avoid truncating the manifest.");
+ return false;
+}
+static bool workshop_encode(uintptr_t base,uintptr_t buffer,uintptr_t relay,unsigned char result[WORKSHOP_PATCH_COUNT][7]){
+ for(size_t i=0;i<WORKSHOP_PATCH_COUNT;i++){
+  const WorkshopPatch *p=&workshop_patches[i];
+  memcpy(result[i],p->original,p->size);
+  if(p->kind==CAPACITY){
+   const uint32_t capacity=WORKSHOP_CAPACITY;
+   memcpy(result[i]+p->operand,&capacity,4);
+  }else{
+   uintptr_t target=p->kind==BUFFER_REF?buffer:relay;
+   uintptr_t next=base+p->rva+p->size;
+   int64_t delta=(int64_t)target-(int64_t)next;
+   if(delta<INT32_MIN||delta>INT32_MAX)return false;
+   int32_t displacement=(int32_t)delta;
+   memcpy(result[i]+p->operand,&displacement,4);
+  }
  }
  return true;
 }
-// The CALL uses a RIP-relative pointer, not an inline pointer or a second call.
-// Allocate only a read-only pointer slot within positive signed disp32 reach.
-static void *workshop_near_slot(uintptr_t base,uintptr_t next){
+// Stable RW data and separate RX relay within signed rel32 reach of all sites.
+// Never enlarge the native 4096-byte field in place.
+static void *workshop_allocate(uintptr_t base,size_t size){
  SYSTEM_INFO si;GetSystemInfo(&si);
  uintptr_t gran=si.dwAllocationGranularity;
  uintptr_t candidate=(base+qol115.image_size+gran-1)&~(gran-1);
- uintptr_t limit=next+INT32_MAX;
- while(candidate<=limit){
+ uintptr_t limit=base+0x135483+INT32_MAX;
+ while(candidate<=limit&&size<=limit-candidate){
   MEMORY_BASIC_INFORMATION mbi;
   if(!VirtualQuery((void*)candidate,&mbi,sizeof mbi))break;
   uintptr_t end=(uintptr_t)mbi.BaseAddress+mbi.RegionSize;
   if(end<=candidate)break;
-  if(mbi.State==MEM_FREE&&end-candidate>=sizeof(void*)){
-   void *slot=VirtualAlloc((void*)candidate,sizeof(void*),MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
-   if(slot){
-    uintptr_t addr=(uintptr_t)slot;
-    if(addr>=next&&addr-next<=INT32_MAX)return slot;
-    VirtualFree(slot,0,MEM_RELEASE);
-   }
+  if(mbi.State==MEM_FREE&&size<=end-candidate){
+   void *allocation=VirtualAlloc((void*)candidate,size,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
+   if(allocation)return allocation;
   }
   candidate=(end+gran-1)&~(gran-1);
   if(candidate<end)break;
  }
  return NULL;
 }
+typedef struct {uintptr_t address;DWORD protection;} WorkshopPage;
+static void workshop_restore_pages(WorkshopPage *pages,size_t count,size_t page_size){
+ for(size_t i=0;i<count;i++){
+  DWORD ignored;
+  if(!VirtualProtect((void*)pages[i].address,page_size,pages[i].protection,&ignored)&&
+     !VirtualProtect((void*)pages[i].address,page_size,pages[i].protection,&ignored)&&workshop_api)
+   workshop_api->Log("Workshop description extension: failed to restore page protection at %p.",(void*)pages[i].address);
+ }
+}
+static bool workshop_apply(uintptr_t base,unsigned char bytes[WORKSHOP_PATCH_COUNT][7]){
+ SYSTEM_INFO si;GetSystemInfo(&si);
+ size_t page_size=si.dwPageSize;
+ WorkshopPage pages[WORKSHOP_PATCH_COUNT*2];size_t count=0;
+ if(!workshop_guard(base))return false;
+ // Acquire every affected page before writing any instruction. A failure
+ // leaves all stock bytes untouched, including the validation call.
+ for(size_t i=0;i<WORKSHOP_PATCH_COUNT;i++){
+  const WorkshopPatch *p=&workshop_patches[i];
+  uintptr_t first=(base+p->rva)&~(uintptr_t)(page_size-1);
+  uintptr_t last=(base+p->rva+p->size-1)&~(uintptr_t)(page_size-1);
+  for(uintptr_t address=first;;address+=page_size){
+   bool seen=false;for(size_t j=0;j<count;j++)if(pages[j].address==address)seen=true;
+   if(!seen){
+    DWORD protection;
+    if(!VirtualProtect((void*)address,page_size,PAGE_EXECUTE_READWRITE,&protection)){
+     workshop_restore_pages(pages,count,page_size);return false;
+    }
+    pages[count++]=(WorkshopPage){address,protection};
+   }
+   if(address==last)break;
+  }
+ }
+ if(!workshop_guard(base)){workshop_restore_pages(pages,count,page_size);return false;}
+ for(size_t i=0;i<WORKSHOP_PATCH_COUNT;i++){
+  const WorkshopPatch *p=&workshop_patches[i];memcpy((void*)(base+p->rva),bytes[i],p->size);
+ }
+ // All sites lie inside this range. On cache-flush failure roll back while
+ // every page is still writable; the new allocation can then be released.
+ bool ok=FlushInstructionCache(GetCurrentProcess(),(void*)(base+0x135483),0x1370c2-0x135483)!=0;
+ if(!ok){
+  for(size_t i=0;i<WORKSHOP_PATCH_COUNT;i++){
+   const WorkshopPatch *p=&workshop_patches[i];memcpy((void*)(base+p->rva),p->original,p->size);
+  }
+  FlushInstructionCache(GetCurrentProcess(),(void*)(base+0x135483),0x1370c2-0x135483);
+ }
+ workshop_restore_pages(pages,count,page_size);
+ return ok;
+}
 static bool workshop_install(uintptr_t base){
  if(!workshop_guard(base))return false;
- uintptr_t site=base+WORKSHOP_SETTER,next=site+6;
- void *slot=workshop_near_slot(base,next);
- if(!slot)return false;
- void *bridge=(void*)workshop_description_bridge;
- memcpy(slot,&bridge,sizeof bridge);
- DWORD old,ignored;
- if(!VirtualProtect(slot,sizeof bridge,PAGE_READONLY,&old)){VirtualFree(slot,0,MEM_RELEASE);return false;}
- unsigned char call[6]={0xff,0x15};
- int32_t displacement=(int32_t)((uintptr_t)slot-next);
- memcpy(call+2,&displacement,sizeof displacement);
- if(!workshop_guard(base)||!VirtualProtect((void*)site,sizeof call,PAGE_EXECUTE_READWRITE,&old)){
-  VirtualFree(slot,0,MEM_RELEASE);return false;
+ SYSTEM_INFO si;GetSystemInfo(&si);
+ size_t data_size=(WORKSHOP_CAPACITY+si.dwPageSize-1)&~(size_t)(si.dwPageSize-1);
+ unsigned char *buffer=workshop_allocate(base,data_size+si.dwPageSize);
+ if(!buffer)return false;
+ unsigned char *relay=buffer+data_size;
+ // Direct CALL to a frameless absolute tail jump. The C wrapper receives
+ // native RCX=sMod*, and the original return address and ABI stay intact.
+ const unsigned char jump[]={0xff,0x25,0,0,0,0};
+ void *target=(void*)workshop_validate;
+ memcpy(relay,jump,sizeof jump);memcpy(relay+sizeof jump,&target,sizeof target);
+ unsigned char bytes[WORKSHOP_PATCH_COUNT][7];DWORD old;
+ if(!workshop_encode(base,(uintptr_t)buffer,(uintptr_t)relay,bytes)||
+    !VirtualProtect(relay,si.dwPageSize,PAGE_EXECUTE_READ,&old)||
+    !FlushInstructionCache(GetCurrentProcess(),relay,14)){
+  VirtualFree(buffer,0,MEM_RELEASE);return false;
  }
- workshop_mod_return=base+WORKSHOP_MOD_RETURN;
- memcpy((void*)site,call,sizeof call);
- VirtualProtect((void*)site,sizeof call,old,&ignored);
- FlushInstructionCache(GetCurrentProcess(),(void*)site,sizeof call);
- // Slot and relay remain valid for the game process lifetime.
+ workshop_native_validate=(void*)(base+0x136d50);
+ if(!workshop_apply(base,bytes)){
+  workshop_native_validate=NULL;VirtualFree(buffer,0,MEM_RELEASE);return false;
+ }
+ // Both allocations remain valid for the game process lifetime. The native
+ // serializer allocates its own description; it never owns this buffer.
  return true;
 }
-static void workshop_changed(const DK2ML_Option *o,void *u){
- (void)o;(void)u;
- if(!workshop_installed){workshop_preserve_description=workshop_saved;return;}
- if(WritePrivateProfileStringW(L"Workshop",L"PreserveDescription",workshop_preserve_description?L"1":L"0",workshop_config))
-  workshop_saved=workshop_preserve_description;
- else {workshop_preserve_description=workshop_saved;workshop_api->Log("Workshop descriptions: could not save preference.");}
-}
-bool qol_workshop_description_visible(void){return workshop_installed;}
 static void workshop_frame(const DK2ML_Event *event,void *user){
  (void)event;(void)user;
  if(workshop_attempted)return;
  workshop_attempted=true;
- workshop_installed=workshop_install(workshop_base);
- if(workshop_installed)workshop_api->Log("Workshop description preservation: ready; enabled=%u",(unsigned)workshop_preserve_description);
- else workshop_api->Log("Workshop description preservation: unavailable (native upload guard or relay allocation failed).");
+ // First frame, before the Mods dialog can be opened. Symtest may have a
+ // synthetic image; never patch it or an unverified live executable.
+ if(!qol114_mapped_identity(workshop_base,&qol115)||!workshop_install(workshop_base))
+  workshop_api->Log("Workshop description extension: unavailable (native guard or allocation failed).");
+ else workshop_api->Log("Workshop description extension: ready (8000 UTF-8 bytes).");
 }
 int qol_workshop_description_init(const DK2ML_API *loader){
  if(loader->GetGameVersion()!=115)return 0;
  uintptr_t base=0;
  if(!qol_select_114(loader,&base)||!qol_build_115)return 0;
- if((uintptr_t)loader->ResolveSymbol("UGC_BeginUpdate")!=base+0x290420||
-    (uintptr_t)loader->ResolveSymbol("GameGUI::Mods_OnUpload")!=base+0x136fb0||
-    (uintptr_t)loader->ResolveSymbol("Editor::PublishToWorkshop")!=base+0x49150||
-    !workshop_guard(base)){
-  loader->Log("Workshop description preservation: unavailable (native upload bindings changed).");return 0;
- }
- const wchar_t *dir=loader->GetConfigDir();
- if(!dir||!dir[0]||wcslen(dir)+wcslen(L"workshop.ini")>=MAX_PATH)return 1;
- swprintf(workshop_config,MAX_PATH,L"%lsworkshop.ini",dir);
- workshop_preserve_description=workshop_saved=GetPrivateProfileIntW(L"Workshop",L"PreserveDescription",0,workshop_config)!=0;
  workshop_api=loader;workshop_base=base;
- DK2ML_Option o={0};o.structSize=sizeof o;o.type=DK2ML_OPTION_BOOL;
- o.label="Preserve Workshop descriptions";
- o.tooltip="Keep existing Steam Workshop descriptions unchanged when uploading mod updates. Edit descriptions directly on Steam. First-time uploads are unaffected.";
- o.value=&workshop_preserve_description;o.onChange=workshop_changed;
- if(qol_collect_option(&o)!=DK2ML_OK)return 1;
  return loader->Subscribe(DK2ML_EVENT_FRAME,workshop_frame,NULL)!=DK2ML_OK;
 }
