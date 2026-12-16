@@ -2,6 +2,11 @@
 
 Windows x64 native module for Door Kickers 2 1.15 and 1.14 (114-A and 114-B), with Modloader 2.0.2 (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game-speed controls and shared settings.
 
+## Version 0.4.10-dev
+
+- Added optional Preserve Workshop descriptions (DK2 1.15), off by default. In Orders & Shortcuts, enable it to keep existing Steam Workshop mod descriptions when uploading updates; edit descriptions directly on Steam. New mod publications, editor/map uploads and all other upload fields retain their native behavior.
+- The setting is saved in QOL's workshop.ini and can be toggled without restarting. The feature uses one guarded native call site rather than changing the game's description buffer. Local validation pending.
+
 ## Version 0.4.9
 
 - Added DK2 1.15 support while retaining 1.14 profiles, saved settings and custom hotkeys.

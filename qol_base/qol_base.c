@@ -6,7 +6,7 @@
 #include "../enemy_autopause/sdk/include/dk2ml.h"
 #include "qol_ui.h"
 
-DK2ML_PLUGIN_MANIFEST(3,"QOL Tweaks","0.4.9","Rake5000","",115);
+DK2ML_PLUGIN_MANIFEST(3,"QOL Tweaks","0.4.10-dev","Rake5000","",115);
 
 // Persistent per-feature API copies preserve the legacy configuration namespace.
 // Do not merge translation units: their private state intentionally stays isolated.
@@ -22,6 +22,7 @@ extern int qol_names_init(const DK2ML_API *,const DK2ML_PluginInfo *);
 extern int qol_settings_init(const DK2ML_API *,const DK2ML_PluginInfo *);
 extern int qol_speed_init(const DK2ML_API *,const DK2ML_PluginInfo *);
 extern int qol_pie_brightness_init(const DK2ML_API *);
+extern int qol_workshop_description_init(const DK2ML_API *);
 
 DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader,const DK2ML_PluginInfo *info){
     if(!loader||loader->apiVersion<3)return 1;
@@ -75,6 +76,7 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader,const DK2ML_PluginInfo
     }
     if(qol_speed_init(&feature_api[3],info))return 1;
     if(qol_pie_brightness_init(loader))return 1;
+    if(qol_workshop_description_init(loader))return 1;
     if(qol_ui_register())return 1;
     if(version==115)
         loader->Log("QOL Tweaks 1.15 ready: core hotkeys, Default Interaction, normal door opening, go-code autoexecution, Speed Changer registration, normal-speed replays and trooper names. Runtime patch installation and optional features reported separately.");

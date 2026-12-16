@@ -17,10 +17,12 @@ static SHORT fake_vk_key_scan(WCHAR c){
 #include "qol_ui.c"
 static bool test_brightness_visible=true;
 bool qol_pie_brightness_visible(void){return test_brightness_visible;}
+static bool test_workshop_visible=true;
+bool qol_workshop_description_visible(void){return test_workshop_visible;}
 static wchar_t test_dir[MAX_PATH];
 static int reset_speed_calls,registered,headers;static int section_seen[5];
 static bool order_enabled=false,replay_enabled=false,name_hover=true,name_always=false,speed_enabled=false;
-static bool pie_default=true,pie_brightness_setting=false;
+static bool pie_default=true,pie_brightness_setting=false,workshop_setting=true;
 static int name_size=23,gap=39;
 static int speed_default=80;
 static int callbacks;
@@ -54,7 +56,7 @@ static DK2ML_Status mock_add(const DK2ML_Option *option){
 static void observe_reset(const DK2ML_Option *option,void *user){
  (void)option;(void)user;callbacks++;
  assert(order_enabled&&replay_enabled&&name_always&&speed_enabled&&!name_hover&&!pie_default);
- assert(name_size==13&&gap==10&&speed_default==50);
+ assert(name_size==13&&gap==10&&speed_default==50&&!workshop_setting);
 }
 static void collect(const char *label,DK2ML_OptionType type,void *value){
  DK2ML_Option o={0};o.structSize=sizeof o;o.type=type;o.label=label;o.value=value;o.min=0;o.max=100;o.onChange=observe_reset;
@@ -136,6 +138,12 @@ int main(void){
  collect("Enable additional hotkeys",DK2ML_OPTION_BOOL,&order_enabled);
  collect("Pie on right-drag by default",DK2ML_OPTION_BOOL,&pie_default);
  collect("Disable FOV preview fading",DK2ML_OPTION_BOOL,&pie_brightness_setting);
+ collect("Preserve Workshop descriptions",DK2ML_OPTION_BOOL,&workshop_setting);
+ assert(workshop_setting); // Collecting must preserve an existing ON preference.
+ test_workshop_visible=false;
+ assert(!option_visible(&options[option_count-1].option));
+ test_workshop_visible=true;
+ assert(option_visible(&options[option_count-1].option));
  assert(pie_default); // Registering the option must not overwrite an existing ON preference.
  collect("Play replays at normal speed",DK2ML_OPTION_BOOL,&replay_enabled);
  collect("Show names on trooper or path hover",DK2ML_OPTION_BOOL,&name_hover);
@@ -152,10 +160,10 @@ int main(void){
  bindings[19].key='M';binding_changed(NULL,(void*)(uintptr_t)19);
  pie_default=true;
  int before=callbacks;reset_settings(0);
- assert(!pie_default&&pie_brightness_setting&&bindings[0].key=='G'&&bindings[19].key=='M'&&reset_speed_calls==1&&callbacks==before+3);
+ assert(!pie_default&&pie_brightness_setting&&bindings[0].key=='G'&&bindings[19].key=='M'&&reset_speed_calls==1&&callbacks==before+4);
  test_brightness_visible=false;pie_brightness_setting=false;
  before=callbacks;reset_settings(0);
- assert(!pie_brightness_setting&&callbacks==before+2);
+ assert(!pie_brightness_setting&&callbacks==before+3);
  test_brightness_visible=true;
  bindings[0].key='K';binding_changed(NULL,0);
  bindings[19].key='G';binding_changed(NULL,(void*)(uintptr_t)19);
