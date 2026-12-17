@@ -194,3 +194,8 @@ The maintainer confirmed five in-game PASS checks on 0.4.12-dev (`a356011c1dc3fd
 ### 0.4.12 release promotion
 
 Promotes the maintainer-approved 0.4.12-dev candidate (editor isolation verified in-game; extended Workshop description publication and shortening verified on the unchanged 0.4.11-dev implementation). Documentation-only follow-up `eee32a2cc95a74eac2bc3d5578ddc7b0574e0171` retains that validation. Stable changes are limited to the version, release documentation and Workshop change notes. No new build, test, deployment or CI run was initiated for promotion.
+
+
+### 0.4.13-dev Workshop mission filter
+
+Native contracts: [260c038 handover](https://github.com/rake5000/dk2-symbol-checks/blob/260c0387a629a482847235b0b34a598debc48c5c/handover/115/workshop-mission-filter.md). Preserve native search, sort, result identity, hidden holder and grid redistribution. A recorded zero-star result counts as played; missing records and random map cards remain eligible for native search. Scope predicate to the current Workshop page and live native checkbox. On default empty search/date sort, force the initial native refresh only when the checkbox was installed and enabled. Persist the checkbox preference independently of gameplay settings. Guard the verified 115 build, both interior sites and native entry points. Local fixture checks result existence, bounds, random exemption, disabled filtering and rel32 encoding. In-game: first open with default sort, mixed results including zero stars, toggling both ways, search and all sort modes, Random Workshop Map, repeated page entry/exit, other mission bundles, and persistence after restart. Check checkbox label, placement and clicks. No build, test or runtime validation yet.

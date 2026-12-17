@@ -2,6 +2,10 @@
 
 Windows x64 native module for Door Kickers 2 1.15 and 1.14 (114-A and 114-B), with DK2 Modloader (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game-speed controls and shared settings.
 
+## Version 0.4.13-dev
+
+- Adds an "Only unplayed" filter next to the Workshop mission sorting control on DK2 1.15. Enabled by default; the preference is saved. Maps with a recorded result, even zero stars, are hidden. Search, sorting and the random map entry retain native behavior. Runtime validation pending.
+
 ## Version 0.4.12
 
 - Additional gameplay hotkeys and Speed Changer shortcuts are suspended while the map editor is open. Pending hotkey requests are canceled, and normal controls return automatically after leaving the editor. Native editor controls and saved bindings are unchanged. All five maintainer in-game checks passed, including repeated editor entry/exit and gameplay hotkey restoration.
@@ -38,6 +42,7 @@ The maintainer validated development candidate `3768592e572583a0c299af158e451911
 
 ## Features
 
+- Filter Workshop missions to show only maps without a recorded result (1.15).
 - 27 configurable hotkeys for movement, weapons, actions, plan editing, go-codes and game speed. Additional gameplay hotkeys are suspended in the map editor.
 - Assign go-codes A-D and toggle automatic execution.
 - Adjust game speed during play and watch replays at normal speed.
