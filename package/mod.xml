@@ -74,4 +74,4 @@ https://github.com/rake5000/qol-tweaks/
 [h1]Credits[/h1]
 Special thanks to gabrweu for creating Door Kickers 2 Modloader.
 
-[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="QOL Tweaks 0.4.9 adds Door Kickers 2 v1.15 support, restores the door position and facing fixes for Open &amp; center-check, and brings back Disable FOV preview fading. Updated settings help stays accurate with custom hotkeys." languageMod="" tags="UI,Other" ugcId="3846437095"/>
+[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="QOL Tweaks 0.4.12&#10;&#10;- Additional gameplay hotkeys and game-speed shortcuts are now disabled in the map editor and automatically restored when you leave it.&#10;- Mod authors can now publish Steam Workshop mod descriptions up to 8000 UTF-8 bytes instead of 4095." languageMod="" tags="UI,Other" ugcId="3846437095"/>

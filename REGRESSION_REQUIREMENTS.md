@@ -190,3 +190,7 @@ Use the same resolved `g_pEditor` lifetime indicator as Tactical Orbit Camera ([
 Locally verify the editor's normal keyboard and mouse controls, additional QOL order and go-code shortcuts, custom bindings, speed shortcuts, pie right-drag behavior if enabled, and normal gameplay hotkey restoration after leaving the editor. Verify repeated editor entry/exit without changing settings or unexpectedly dispatching queued actions.
 
 The maintainer confirmed five in-game PASS checks on 0.4.12-dev (`a356011c1dc3fdd36b6bfd73a5712d11a6740cc6`): native editor keyboard/mouse controls, inactive additional order/go-code hotkeys, inactive Speed Changer hotkeys, restored gameplay hotkeys, and repeated editor entry/exit. Build and regression results and separate acceptance of the optional pie right-drag and queued-action edge cases were not reported.
+
+### 0.4.12 release promotion
+
+Promotes the maintainer-approved 0.4.12-dev candidate (editor isolation verified in-game; extended Workshop description publication and shortening verified on the unchanged 0.4.11-dev implementation). Documentation-only follow-up `eee32a2cc95a74eac2bc3d5578ddc7b0574e0171` retains that validation. Stable changes are limited to the version, release documentation and Workshop change notes. No new build, test, deployment or CI run was initiated for promotion.

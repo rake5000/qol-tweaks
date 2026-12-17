@@ -2,11 +2,9 @@
 
 Windows x64 native module for Door Kickers 2 1.15 and 1.14 (114-A and 114-B), with DK2 Modloader (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game-speed controls and shared settings.
 
-## Version 0.4.12-dev
+## Version 0.4.12
 
 - Additional gameplay hotkeys and Speed Changer shortcuts are suspended while the map editor is open. Pending hotkey requests are canceled, and normal controls return automatically after leaving the editor. Native editor controls and saved bindings are unchanged. All five maintainer in-game checks passed, including repeated editor entry/exit and gameplay hotkey restoration.
-
-## Version 0.4.11-dev
 
 - Extends the DK2 1.15 mod upload description capacity from 4095 to 8000 UTF-8 bytes, including BBCode, with one additional byte for the NUL terminator. Enabled automatically on the verified build.
 - Preserves normal editing, manifest saving and publishing for both new and existing mods. Existing descriptions beyond the supported byte limit are rejected before opening the upload dialog instead of silently shortened. A diagnostic in the Modloader log explains the generic game validation error.
