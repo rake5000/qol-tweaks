@@ -109,7 +109,7 @@ bool mf_open(void *gui,void *menu){
  for(int i=0;i<n&&i<16;i++){
   if(mf_api->GuiSetText(children[i],"Only unplayed")==DK2ML_OK){label=true;break;}
  }
- if(!label||mf_api->GuiSetOrigin(box,440.0f,32.0f)!=DK2ML_OK){
+ if(!label||mf_api->GuiSetOrigin(box,440.0f,0.0f)!=DK2ML_OK){
   mf_api->GuiShow(box,0);return false;
  }
  mf_set_state(box,mf_enabled?1:0,false);

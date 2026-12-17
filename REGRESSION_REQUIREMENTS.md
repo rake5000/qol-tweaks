@@ -199,3 +199,8 @@ Promotes the maintainer-approved 0.4.12-dev candidate (editor isolation verified
 ### 0.4.13-dev Workshop mission filter
 
 Native contracts: [260c038 handover](https://github.com/rake5000/dk2-symbol-checks/blob/260c0387a629a482847235b0b34a598debc48c5c/handover/115/workshop-mission-filter.md). Preserve native search, sort, result identity, hidden holder and grid redistribution. A recorded zero-star result counts as played; missing records and random map cards remain eligible for native search. Scope predicate to the current Workshop page and live native checkbox. On default empty search/date sort, force the initial native refresh only when the checkbox was installed and enabled. Persist the checkbox preference independently of gameplay settings. Guard the verified 115 build, both interior sites and native entry points. Local fixture checks result existence, bounds, random exemption, disabled filtering and rel32 encoding. In-game: first open with default sort, mixed results including zero stars, toggling both ways, search and all sort modes, Random Workshop Map, repeated page entry/exit, other mission bundles, and persistence after restart. Check checkbox label, placement and clicks. No build, test or runtime validation yet.
+
+
+### 0.4.14-dev Workshop checkbox alignment
+
+The maintainer confirmed the filter works on 0.4.13-dev and supplied a screenshot showing the checkbox approximately 22 displayed pixels above the search/sort centerline. The XML search box width (350 GUI units) corresponds to approximately 226 displayed pixels. Remove the 32-unit vertical offset, retaining the existing horizontal placement and all filter behavior. Verify alignment in-game; no separate build or test run initiated.
