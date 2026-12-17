@@ -11,6 +11,25 @@ $project = $PSScriptRoot
 $source = Join-Path $project 'qol_base'
 $build = Join-Path $project 'build'
 New-Item -ItemType Directory -Force -Path $build | Out-Null
+# Only stage the replay button assets. Workshop metadata stays with the installed package.
+$replayAssets = @(
+    'gui/r5k_replay_settings.xml'
+    'textures/gui/rake5000_replay_settings_normal.tga'
+    'textures/gui/rake5000_replay_settings_hover.tga'
+)
+foreach ($relative in $replayAssets) {
+    $asset = Join-Path $project "package/$relative"
+    $output = Join-Path $build "package/$relative"
+    if (!(Test-Path -LiteralPath $asset -PathType Leaf) -or !(Get-Item -LiteralPath $asset).Length) {
+        throw "Missing or empty replay asset: $relative"
+    }
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $output) | Out-Null
+    Copy-Item -LiteralPath $asset -Destination $output -Force
+    if ((Get-FileHash -LiteralPath $asset).Hash -ne (Get-FileHash -LiteralPath $output).Hash) {
+        throw "Staged replay asset differs: $relative"
+    }
+}
+Write-Host 'PASS: replay settings XML and both button textures staged and verified.'
 $sources=@('qol_base.c','qol_ui.c','hotkeys.c','replays.c','names.c','settings.c','speed.c','pie_brightness.c','pie_brightness.S','workshop_description.c','workshop_mission_filter.c','workshop_mission_filter.S','../speed_changer/speed_step.S') | ForEach-Object {Join-Path $source $_}
 & $Zig cc -DR5K_QOL_NATIVE -DR5K_QOL_UI -shared -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror @sources -o (Join-Path $build 'Rake5000QOLBase.dll') -luser32 -lgdi32
 if($LASTEXITCODE -ne 0){throw 'QOL Tweaks build failed'}
