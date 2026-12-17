@@ -4,7 +4,7 @@ Windows x64 native module for Door Kickers 2 1.15 and 1.14 (114-A and 114-B), wi
 
 ## Version 0.4.14-dev
 
-- Adds an "Only unplayed" filter next to the Workshop mission sorting control on DK2 1.15. Enabled by default; the preference is saved. Maps with a recorded result, even zero stars, are hidden. Search, sorting and the random map entry retain native behavior. The maintainer confirmed the filter works in-game on 0.4.13-dev. Adjusted the checkbox's vertical position to align with the sort control; alignment verification pending.
+- Adds an "Only unplayed" filter next to the Workshop mission sorting control on DK2 1.15. Enabled by default; the preference is saved. Maps with a recorded result, even zero stars, are hidden. Search, sorting and the random map entry retain native behavior. All eight maintainer in-game checks passed on 0.4.14-dev, including checkbox alignment and preference persistence.
 
 ## Version 0.4.12
 
