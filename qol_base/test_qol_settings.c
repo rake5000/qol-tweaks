@@ -38,7 +38,9 @@ static bool mock_button_ex(const char *label,const Vec2 *size,int flags){
  ex_calls++;return true;
 }
 static float mock_item_width(void){return 426.0f;}
+static uintptr_t mock_editor;
 static void *mock_resolve(const char *name){
+ if(strcmp(name,"g_pEditor")==0)return &mock_editor;
  if(strcmp(name,"ImGui::CalcItemWidth")==0)return (void*)mock_item_width;
  if(strcmp(name,"ImGui::Button")==0)return use_plain_button?(void*)mock_button_plain:NULL;
  if(strcmp(name,"ImGui::ButtonEx")==0)return use_plain_button?NULL:(void*)mock_button_ex;
@@ -64,9 +66,17 @@ int main(void){
  wchar_t temp[MAX_PATH],unique[MAX_PATH];assert(GetTempPathW(MAX_PATH,temp));assert(GetTempFileNameW(temp,L"r5q",0,unique));assert(DeleteFileW(unique));assert(CreateDirectoryW(unique,NULL));
  swprintf(test_dir,MAX_PATH,L"%ls\\",unique);
  DK2ML_API loader={0};loader.GetConfigDir=mock_dir;loader.Log=mock_log;loader.ResolveSymbol=mock_resolve;loader.GetEnumValue=mock_enum;loader.AddOption=mock_add;
+ // Editor detection follows the live slot, not the mission state.
+ editor_slot=(uintptr_t)&mock_editor;
+ assert(!qol_editor_active());mock_editor=1;assert(qol_editor_active());
+ mock_editor=0;assert(!qol_editor_active());
+ editor_slot=1;assert(qol_editor_active()); // unreadable resolved slot: fail closed
+ editor_slot=0;assert(!qol_editor_active()); // no binding: preserve prior scope
  // Missing # and a conflicting # chord must leave only the new default unbound.
  simulated_hash_key=-1;
  assert(qol_ui_prepare(&loader)==0);
+ assert(editor_slot==(uintptr_t)&mock_editor&&!qol_editor_active());
+ mock_editor=1;assert(qol_editor_active());mock_editor=0;assert(!qol_editor_active());
  assert(bindings[COUNT(bindings)-1].key==0&&qol_resolve_key(0,0)==0);
  simulated_hash_key=(SHORT)('3'|(QOL_SHIFT<<8));
  assert(qol_ui_prepare(&loader)==0);

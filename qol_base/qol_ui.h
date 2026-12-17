@@ -16,4 +16,5 @@ void qol_cancel_capture(void);
 int qol_external_capture_active(void);
 void qol_external_cancel_capture(void);
 int qol_speed_key_down(int index);
+int qol_editor_active(void);
 #endif

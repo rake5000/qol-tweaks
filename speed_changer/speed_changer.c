@@ -283,6 +283,11 @@ static void on_present(void *runtime) {
         read_at(image + 0xfe71a8, &gui, 8) &&
         read_at(image + 0xfe7180, &manager, 8) &&
         read_at(manager + 0x78, &captures, 4) && captures >= 0 && captures < 100;
+#ifdef R5K_QOL_UI
+    // Keep sampling held keys below so exiting the editor never turns a held
+    // editor shortcut into a new speed change.
+    if(qol_editor_active())active=false;
+#endif
     if (active && captures) {
         uintptr_t list = 0, top = 0, base = 0;
         active = read_at(manager + 0x70, &list, 8) &&

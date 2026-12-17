@@ -30,6 +30,16 @@ static QolBinding bindings[]={
 typedef struct {DK2ML_Option option;int section;union {bool boolean;int integer;float real;} defaults;} QolOption;
 static QolOption options[32];static size_t option_count;
 static const DK2ML_API *api;static wchar_t binding_path[MAX_PATH];
+static uintptr_t editor_slot;
+
+/* Same native editor lifetime indicator as Tactical Orbit Camera.
+   Read only the resolved pointer slot, never the editor object. */
+int qol_editor_active(void){
+ if(!editor_slot)return 0;
+ uintptr_t editor=0;SIZE_T got=0;
+ return !ReadProcessMemory(GetCurrentProcess(),(void*)editor_slot,&editor,sizeof editor,&got)||
+        got!=sizeof editor||editor!=0;
+}
 static int capture=-1;static bool conflict_notice;
 static bool capture_swallowed[256];
 static int scalar_float,scalar_int;
@@ -183,6 +193,8 @@ static void reset_all(const DK2ML_Option *option,void *user){
 }
 int qol_ui_prepare(const DK2ML_API *loader){
  api=loader;const wchar_t *dir=api->GetConfigDir();if(!dir||wcslen(dir)+17>=MAX_PATH)return 1;
+ editor_slot=(uintptr_t)api->ResolveSymbol("g_pEditor");
+ if(!editor_slot)api->Log("QOL: editor state symbol unavailable; existing hotkey scope retained.");
  swprintf(binding_path,MAX_PATH,L"%lsbindings.ini",dir);
  QolBinding *all=&bindings[COUNT(bindings)-1];
  SHORT hash_key=VkKeyScanW(L'#');

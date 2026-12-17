@@ -95,7 +95,7 @@ static void pie_input_message(UINT message) {
 }
 
 static bool pie_override_active(void) {
-    return pie_patch_ready&&enabled&&pie_right_drag&&(GetKeyState(VK_RBUTTON)&0x8000);
+    return pie_patch_ready&&enabled&&pie_right_drag&&!qol_editor_active()&&(GetKeyState(VK_RBUTTON)&0x8000);
 }
 
 static int pie_initial_pre(DK2ML_Regs *r,void *user) {

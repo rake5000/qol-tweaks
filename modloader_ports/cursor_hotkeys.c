@@ -116,7 +116,7 @@ static bool resolve_basic_hotkeys(void) {
 }
 
 static bool get_basic_state(state *s) {
-    s->playing=api->GetGameState()==running_state&&!api->IsReplaying();
+    s->playing=!qol_editor_active()&&api->GetGameState()==running_state&&!api->IsReplaying();
     if(!s->playing)return true;
     uintptr_t gui=0,manager=0,wheel=0;
     unsigned char hidden=1;
@@ -150,6 +150,7 @@ static bool get_basic_state(state *s) {
 static bool get_state(state *s) {
 #ifdef R5K_QOL_UI
     if(basic_113)return get_basic_state(s);
+    if(qol_editor_active()){s->playing=false;return true;}
 #endif
     uintptr_t gui = 0, wheel = 0, manager = 0, client = 0;
     unsigned char hidden = 1;
@@ -855,12 +856,31 @@ static void dispatch_grenade(unsigned binding) {
 #include "door_sequence.h"
 #ifdef R5K_QOL_UI
 #include "default_interaction.h"
+
+/* Cancel only unsubmitted hotkey work. Keep settings, existing plans and
+   the current mission's autoexecution choices intact. */
+static void cancel_editor_hotkeys(void) {
+    cancel_interaction();
+    atomic_store(&native_button_request,0);
+    native_button_since=0;
+    native_button_updates=0;
+    pending=0;
+    AcquireSRWLockExclusive(&queue_lock);
+    queued_key=0;
+    ReleaseSRWLockExclusive(&queue_lock);
+    autoexec_requests=0;
+    atomic_store(&clear_body_id,0);
+    atomic_store(&clear_all_requested,false);
+    door_request.pending=false;
+    if(position_request.active||position_buddy.active)position_discard();
+}
 #endif
 
 // Only inspect/execute this request on the native input-update boundary.
 static void button_input_post(DK2ML_Regs *regs,void *user) {
     (void)regs;(void)user;
 #ifdef R5K_QOL_UI
+    if(qol_editor_active()){cancel_editor_hotkeys();return;}
     interaction_post();
 #endif
     if(position_request.active){position_only_post();return;}
@@ -1000,6 +1020,7 @@ static void saved_plan_loaded(DK2ML_Regs *regs,void *user) {
 static int observe_go_code(DK2ML_Regs *regs,void *user) {
     (void)user;unsigned char shift=0;
 #ifdef R5K_QOL_UI
+    if(qol_editor_active())return DK2ML_CALL_ORIGINAL;
     if(basic_113){
         if(enabled&&!own_autoexec)defaults_manual(&auto_defaults,(unsigned)DK2ML_Arg(regs,1));
         return DK2ML_CALL_ORIGINAL;
@@ -1011,6 +1032,9 @@ static int observe_go_code(DK2ML_Regs *regs,void *user) {
 }
 static void input_post(DK2ML_Regs *regs, void *user) {
     (void)regs; (void)user;
+#ifdef R5K_QOL_UI
+    if(qol_editor_active()){cancel_editor_hotkeys();return;}
+#endif
     if (!enabled) {atomic_store(&clear_body_id,0);atomic_store(&clear_all_requested,false);return;}
     uint32_t clear_id=atomic_exchange(&clear_body_id,0);
     bool clear_all=atomic_exchange(&clear_all_requested,false);
@@ -1316,6 +1340,9 @@ static void on_present(void *runtime) {
             "DK2 Hotkeys v4: unsupported game build; hotkeys disabled.");
     }
     if (!compatible) return;
+#ifdef R5K_QOL_UI
+    if(qol_editor_active()){cancel_editor_hotkeys();return;}
+#endif
     HWND window = NULL;
     state s = {0};
     if (!game_foreground(&window)) {
@@ -1405,6 +1432,18 @@ static int window_pre(DK2ML_Regs *regs, void *user) {
     (void)user;
 #ifdef R5K_QOL_UI
     if(qol_capture_key((unsigned)DK2ML_Arg(regs,1),(unsigned)DK2ML_Arg(regs,2))){cancel_interaction();regs->rax=0;return DK2ML_SKIP_ORIGINAL;}
+    if(qol_editor_active()){
+        /* Physical editor input must reach the native WndProc unchanged.
+           Consume only our own queued private messages. */
+        memset(swallowed,0,sizeof swallowed);
+        wheel_dismiss_buttons=0;
+        UINT message=(UINT)DK2ML_Arg(regs,1);
+        if((HWND)(uintptr_t)DK2ML_Arg(regs,0)==hooked_window){
+            if(message==dispatch_message||message==autoexec_message){regs->rax=0;return DK2ML_SKIP_ORIGINAL;}
+            if(message==WM_NCDESTROY){hooked_window=NULL;original_proc=NULL;}
+        }
+        return DK2ML_CALL_ORIGINAL;
+    }
 #endif
     if (!enabled || forwarding_window ||
         (HWND)(uintptr_t)DK2ML_Arg(regs, 0) != hooked_window) return DK2ML_CALL_ORIGINAL;

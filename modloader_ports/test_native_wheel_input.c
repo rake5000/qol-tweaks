@@ -7,6 +7,8 @@
 unsigned qol_resolve_key(unsigned key,unsigned mods){(void)key;(void)mods;return 0;}
 unsigned qol_current_modifiers(void){return 0;}
 int qol_capture_key(unsigned message,unsigned key){(void)message;(void)key;return 0;}
+static bool mock_editor_active;
+int qol_editor_active(void){return mock_editor_active;}
 
 static unsigned char gui[0x100],manager[0x90],wheel[864],base_panel[8],modal_panel[8];
 static unsigned char client[0x105840],waypoint[600],human[1200],vtable[16];
@@ -347,6 +349,19 @@ int main(void){
         number(manager,128,100);assert(!get_basic_state(&s));
         number(manager,128,0);
         replay=true;memset(&s,0,sizeof s);assert(get_basic_state(&s)&&!s.playing);replay=false;
+        mock_editor_active=true;
+        memset(&s,0,sizeof s);assert(get_basic_state(&s)&&!s.playing);
+        memset(&s,0,sizeof s);assert(get_state(&s)&&!s.playing);
+        pending=1;queued_key='G';autoexec_requests=1;
+        atomic_store(&native_button_request,'R');atomic_store(&clear_body_id,2);
+        atomic_store(&clear_all_requested,true);door_request.pending=true;
+        interaction_pending.hover.input=1;
+        button_input_post(NULL,NULL);
+        assert(!pending&&!queued_key&&!autoexec_requests&&!atomic_load(&native_button_request));
+        assert(!atomic_load(&clear_body_id)&&!atomic_load(&clear_all_requested));
+        assert(!door_request.pending&&!interaction_pending.hover.input);
+        mock_editor_active=false;
+        memset(&s,0,sizeof s);assert(get_basic_state(&s)&&s.playing);
         const unsigned keys[]={'G','R','T','V','C','J','1','2','3','4'};
         const unsigned expected[]={81,81,89,85,83,82,85,85,85,85};
         const unsigned params[]={8,1,0,5,0,0,1,2,3,4};
