@@ -206,3 +206,7 @@ Native contracts: [260c038 handover](https://github.com/rake5000/dk2-symbol-chec
 The maintainer confirmed the filter works on 0.4.13-dev and supplied a screenshot showing the checkbox approximately 22 displayed pixels above the search/sort centerline. The XML search box width (350 GUI units) corresponds to approximately 226 displayed pixels. Remove the 32-unit vertical offset, retaining the existing horizontal placement and all filter behavior. Verify alignment in-game; no separate build or test run initiated.
 
 The maintainer reported all eight in-game checks PASS for 0.4.14-dev (`26177e2d26df8299228d649b65763686ec83459f`) on December 17, 2026: checkbox alignment, initial default enabled, exclusion of recorded results including zero stars, immediate toggle refresh, search and all sort modes, Random Workshop Map availability, unaffected other mission bundles, and preference persistence after restart. Separate automated regression output and binary hash were not supplied. Documentation-only validation record; no new build, test, deployment or CI run initiated.
+
+### 0.4.14 release promotion
+
+Promotes the maintainer-approved 0.4.14-dev candidate with all eight reported in-game checks passing. Only native manifest version and release documentation/Workshop metadata change. Existing validation applies to the unchanged feature code. No new build, test, deployment, CI or Workshop publication initiated.
