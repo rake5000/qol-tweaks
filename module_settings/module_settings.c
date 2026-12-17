@@ -6,16 +6,19 @@
 #include <wchar.h>
 #include "../enemy_autopause/sdk/include/dk2ml.h"
 #include "../enemy_autopause/sdk/include/rake_settings_api.h"
+#include "replay_settings_button.h"
 #ifdef R5K_QOL_UI
 #include "../qol_base/qol_ui.h"
 #include "../enemy_autopause/sdk/include/rake_hotkey_capture.h"
 #include "../enemy_autopause/sdk/include/rake_settings_heading.h"
 #endif
 
-DK2ML_PLUGIN_MANIFEST(3,"Rake5000 Module Settings","0.1.10","Rake5000","",112);
+DK2ML_PLUGIN_MANIFEST(3,"Rake5000 Module Settings","0.1.11","Rake5000","",112);
 
 static const DK2ML_API *api;
 static bool window_open;
+static bool window_from_replay;
+static ReplaySettingsButton replay_button;
 static int window_flags;
 #define SETTINGS_LABEL "Rake5000 mod settings"
 static bool (*imgui_begin)(const char *,bool *,int);
@@ -91,7 +94,28 @@ static void set_input_capture(bool capture) {
 
 static void open_settings(void *item,float x,float y,void *user) {
     (void)item;(void)x;(void)y;(void)user;
-    if(api->IsGameMenuOpen())window_open=!window_open;
+    if(api->IsGameMenuOpen()){
+        window_open=!window_open;
+        window_from_replay=false;
+    }
+}
+
+static void open_replay_settings(void *item,float x,float y,void *user) {
+    (void)item;(void)x;(void)y;(void)user;
+    if(api->IsReplaying()){
+        window_open=!window_open;
+        window_from_replay=window_open;
+    }
+}
+
+static void replay_gui_loaded(const DK2ML_Event *event,void *user) {
+    (void)event;(void)user;
+    replay_settings_reset(&replay_button);
+    if(window_from_replay){
+        window_open=false;
+        window_from_replay=false;
+        set_input_capture(false);
+    }
 }
 
 static const R5K_SettingsModule *get_provider(const char *interface_name) {
@@ -240,7 +264,10 @@ static void draw_shared_menu(void) {
 static void frame(const DK2ML_Event *event,void *user) {
     (void)event;(void)user;
     apply_speed_default();
-    if(window_open&&!api->IsGameMenuOpen())window_open=false;
+    replay_settings_attach(&replay_button,api,open_replay_settings);
+    if(window_open&&!replay_settings_window_allowed(window_from_replay,
+          api->IsGameMenuOpen()!=0,api->IsReplaying&&api->IsReplaying()!=0))window_open=false;
+    if(!window_open)window_from_replay=false;
     if(!window_open){
 #ifdef R5K_QOL_UI
         qol_cancel_capture();qol_external_cancel_capture();
@@ -367,11 +394,18 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader,const DK2ML_PluginInfo
     button.onClick=open_settings;
     if(api->AddMenuButton(&button)!=DK2ML_OK||
        api->Subscribe(DK2ML_EVENT_FRAME,frame,NULL)!=DK2ML_OK)return 4;
+    int64_t click_event;
+    if(api->IsReplaying&&api->GuiFind&&api->GuiParent&&api->GuiAddChild&&api->GuiSetCallback&&api->GuiShow&&
+       api->GetEnumValue("GUI::Item::eItemEventType","EVENT_CLICK",&click_event)==DK2ML_OK&&
+       api->Subscribe(DK2ML_EVENT_GUI_LOADED,replay_gui_loaded,NULL)==DK2ML_OK){
+        replay_button.enabled=true;
+        replay_button.click_event=(int)click_event;
+    }else api->Log("Module Settings: replay HUD button unavailable; Esc menu settings unchanged.");
 #ifdef R5K_QOL_UI
     static const uint32_t dispatcher_version=1;
     if(api->PublishInterface&&api->PublishInterface(R5K_HOTKEY_DISPATCH_INTERFACE,1,&dispatcher_version)!=DK2ML_OK)
         api->Log("Module Settings: shared hotkey input dispatcher unavailable.");
 #endif
-    api->Log("Rake5000 Module Settings v0.1.10 ready; shared hotkey input dispatcher");
+    api->Log("Rake5000 Module Settings v0.1.11 ready; shared hotkey input dispatcher");
     return 0;
 }

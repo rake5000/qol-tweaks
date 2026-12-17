@@ -2,6 +2,11 @@
 
 Windows x64 native module for Door Kickers 2 1.15 and 1.14 (114-A and 114-B), with DK2 Modloader (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game-speed controls and shared settings.
 
+## Version 0.4.15-dev
+
+- Adds a native-style Rake5000 mod settings button to the full replay HUD. Opens the existing shared settings window during playback and pause; normal Esc menu behavior is unchanged.
+- Replay HUD insertion uses the Modloader GUI kit and standalone XML, following the approach in [era's Free Camera](https://github.com/gabrweu/doorkickers-freecamera). In-game placement, interaction and compatibility checks pending.
+
 ## Version 0.4.14
 
 - Adds an "Only unplayed" filter next to the Workshop mission sorting control on DK2 1.15. Enabled by default; the preference is saved. Maps with a recorded result, even zero stars, are hidden. Search, sorting and the random map entry retain native behavior. All eight maintainer in-game checks passed on 0.4.14-dev, including checkbox alignment and preference persistence.
@@ -49,7 +54,7 @@ The maintainer validated development candidate `3768592e572583a0c299af158e451911
 - Display trooper names on hover or permanently, with configurable size and spacing.
 - Disable FOV preview fading in Orders & Shortcuts (on by default).
 - Open & Center-Check (O): experimental automated door-opening sequence; normal Open Door Only (Shift+O) remains available.
-- Shared in-game Rake5000 settings, including compatible Gameplay Tweaks and other installed settings providers.
+- Shared in-game Rake5000 settings, including compatible Gameplay Tweaks and other installed settings providers; accessible from the replay HUD.
 
 Detailed development history and previous releases are retained in the Git commit history.
 

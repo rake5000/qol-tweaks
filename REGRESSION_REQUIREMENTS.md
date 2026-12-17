@@ -210,3 +210,9 @@ The maintainer reported all eight in-game checks PASS for 0.4.14-dev (`26177e2d2
 ### 0.4.14 release promotion
 
 Promotes the maintainer-approved 0.4.14-dev candidate with all eight reported in-game checks passing. Only native manifest version and release documentation/Workshop metadata change. Existing validation applies to the unchanged feature code. No new build, test, deployment, CI or Workshop publication initiated.
+
+## Replay settings HUD
+
+- Button is attached once per GUI load, only while replaying; missing GUI items may be retried. Failed attachment leaves it hidden and does not disable normal Esc menu settings.
+- Replay settings remain open without a native menu and close on leaving the replay or GUI reload. Normal mission settings retain the existing menu lifecycle.
+- In-game: check playback and pause, normal/hover icon alignment, HUD hide/show, restart and seek, leaving/reopening replays, settings input and persistence, native playback controls, Free Camera/CRD coexistence, and normal mission Esc settings.

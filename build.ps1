@@ -19,6 +19,11 @@ if ($RunTests) {
     if($LASTEXITCODE -ne 0){throw 'QOL settings tests build failed'}
     & (Join-Path $build 'test_qol_settings.exe')
     if($LASTEXITCODE -ne 0){throw 'QOL settings tests failed'}
+    $replaySettingsTest=Join-Path $build 'test_replay_settings_button.exe'
+    & $Zig cc -target x86_64-windows-gnu -O0 -Wall -Wextra -Werror (Join-Path $source 'test_replay_settings_button.c') -o $replaySettingsTest
+    if($LASTEXITCODE -ne 0){throw 'Replay settings fixture build failed'}
+    & $replaySettingsTest
+    if($LASTEXITCODE -ne 0){throw 'Replay settings fixture failed'}
     $workshopTest=Join-Path $build 'test_workshop_description.exe'
     & $Zig cc -target x86_64-windows-gnu -O0 -Wall -Wextra -Werror (Join-Path $source 'test_workshop_description.c') -o $workshopTest
     if($LASTEXITCODE -ne 0){throw 'Workshop description fixture build failed'}
