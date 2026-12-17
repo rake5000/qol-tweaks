@@ -13,7 +13,7 @@
 #include "../enemy_autopause/sdk/include/rake_settings_heading.h"
 #endif
 
-DK2ML_PLUGIN_MANIFEST(3,"Rake5000 Module Settings","0.1.11","Rake5000","",112);
+DK2ML_PLUGIN_MANIFEST(3,"Rake5000 Module Settings","0.1.12","Rake5000","",112);
 
 static const DK2ML_API *api;
 static bool window_open;
@@ -329,7 +329,6 @@ static void frame(const DK2ML_Event *event,void *user) {
 }
 
 DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader,const DK2ML_PluginInfo *info) {
-    (void)info;
     api=loader;
     if(!api||api->apiVersion<3)return 1;
     imgui_begin=(bool (*)(const char *,bool *,int))api->ResolveSymbol("ImGui::Begin");
@@ -400,12 +399,25 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader,const DK2ML_PluginInfo
        api->Subscribe(DK2ML_EVENT_GUI_LOADED,replay_gui_loaded,NULL)==DK2ML_OK){
         replay_button.enabled=true;
         replay_button.click_event=(int)click_event;
+        if(info&&info->pluginDir){
+            const wchar_t suffix[]=L"..\\gui\\r5k_replay_settings.xml";
+            size_t n=wcslen(info->pluginDir);
+            if(n+sizeof suffix/sizeof suffix[0]+1<MAX_PATH){
+                wchar_t path[MAX_PATH];
+                swprintf(path,MAX_PATH,L"%ls%ls%ls",info->pluginDir,
+                    n&&(info->pluginDir[n-1]==L'\\'||info->pluginDir[n-1]==L'/')?L"":L"\\",suffix);
+                DWORD attributes=GetFileAttributesW(path);
+                api->Log("Module Settings: replay GUI XML %s (path=%ls, error=%lu).",
+                    attributes!=INVALID_FILE_ATTRIBUTES&&!(attributes&FILE_ATTRIBUTE_DIRECTORY)?"present":"missing",
+                    path,attributes==INVALID_FILE_ATTRIBUTES?(unsigned long)GetLastError():0UL);
+            }
+        }
     }else api->Log("Module Settings: replay HUD button unavailable; Esc menu settings unchanged.");
 #ifdef R5K_QOL_UI
     static const uint32_t dispatcher_version=1;
     if(api->PublishInterface&&api->PublishInterface(R5K_HOTKEY_DISPATCH_INTERFACE,1,&dispatcher_version)!=DK2ML_OK)
         api->Log("Module Settings: shared hotkey input dispatcher unavailable.");
 #endif
-    api->Log("Rake5000 Module Settings v0.1.11 ready; shared hotkey input dispatcher");
+    api->Log("Rake5000 Module Settings v0.1.12 ready; shared hotkey input dispatcher");
     return 0;
 }
