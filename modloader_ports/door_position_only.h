@@ -4,9 +4,19 @@
 static uintptr_t position_query_fn,position_resize_fn,position_bounds_fn,position_coarse_reserve_fn;
 typedef struct {
  bool active,solo_open;uintptr_t client,map;uint32_t owner,door;ULONGLONG started;
+ DoorGeometry geometry;
  _Alignas(16) unsigned char path[184],look[4*84];void *arrays[3];int count,staging_index;
 } PositionPlan;
 static PositionPlan position_request,position_buddy;
+typedef struct {
+ uintptr_t client,map,human,door_entity,path_points;
+ uint32_t owner,door;
+ DoorGeometry geometry;
+ float opening[2],first[3],middle[3];
+ int count;
+ ULONGLONG until,opened_since;
+} DoorRetreat;
+static DoorRetreat door_retreats[16];
 static void position_free(PositionPlan *plan) {
  for(unsigned i=0;i<3;++i)if(plan->arrays[i])HeapFree(GetProcessHeap(),0,plan->arrays[i]);
  memset(plan,0,sizeof(*plan));
@@ -14,6 +24,8 @@ static void position_free(PositionPlan *plan) {
 static void position_discard(void) {position_free(&position_request);position_free(&position_buddy);}
 static void position_cancel_user_clear(uint32_t owner,bool all) {
  if(position_request.active&&(all||position_request.owner==owner||position_buddy.owner==owner))position_discard();
+ for(unsigned i=0;i<sizeof door_retreats/sizeof door_retreats[0];++i)
+  if(all||door_retreats[i].owner==owner)door_retreats[i].owner=0;
 }
 static bool position_build_plan(PositionPlan *plan,uintptr_t human,const DoorGeometry *g,const float body[3],uint32_t owner) {
  unsigned char *path=plan->path;void **arrays=plan->arrays;
@@ -173,6 +185,7 @@ static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,u
  O_DIAG("07 clear requested owner=%u returned=%d",id,clear_result);
  if(position_buddy.active){clear_result=clear_hovered_plan(position_buddy.owner,client);O_DIAG("07 clear requested buddy=%u returned=%d",position_buddy.owner,clear_result);}
  position_request.client=client;position_request.map=map;position_request.owner=id;position_request.door=door_id;
+ position_request.geometry=reference;
  position_request.started=GetTickCount64();position_request.active=true;position_request.solo_open=solo;
  QOL_TRACE("Door 1.4.2: clear requested; waiting for old plan removal.");
 }
@@ -183,9 +196,7 @@ static void position_log_clear_once(unsigned bit,const char *reason,uint32_t id,
  (void)bit;(void)reason;(void)id;(void)count;
 #endif
 }
-static bool position_is_cleared(uintptr_t client,uintptr_t human,uint32_t id) {
- int count=0;if(!read_at(human+0xd90+56,&count,4)||count<0||count>1){position_log_clear_once(1,"path count",id,count);return false;}
- if(count==1){uintptr_t p=0;float point[3],body[3];if(!read_at(human+0xd90+48,&p,8)||!read_at(p,point,12)||!read_at(human+108,body,12)||hypotf(point[0]-body[0],point[2]-body[2])>.1f){position_log_clear_once(2,"remaining point",id,count);return false;}}
+static bool position_no_actions(uintptr_t client,uint32_t id,int count) {
  uintptr_t potential=0;
  if(!read_at(door_potential_slot,&potential,8)){position_log_clear_once(4,"potential slot unreadable",id,count);return false;}
  {
@@ -199,6 +210,11 @@ static bool position_is_cleared(uintptr_t client,uintptr_t human,uint32_t id) {
   }
   return true;
  }
+}
+static bool position_is_cleared(uintptr_t client,uintptr_t human,uint32_t id) {
+ int count=0;if(!read_at(human+0xd90+56,&count,4)||count<0||count>1){position_log_clear_once(1,"path count",id,count);return false;}
+ if(count==1){uintptr_t p=0;float point[3],body[3];if(!read_at(human+0xd90+48,&p,8)||!read_at(p,point,12)||!read_at(human+108,body,12)||hypotf(point[0]-body[0],point[2]-body[2])>.1f){position_log_clear_once(2,"remaining point",id,count);return false;}}
+ return position_no_actions(client,id,count);
 }
 static bool position_commit_plan(uintptr_t human,const PositionPlan *plan) {
  uintptr_t live=human+0xd90,points=0,params=0,coarse=0;int count=plan->count;
@@ -253,6 +269,7 @@ static void position_order_breacher_actions(unsigned char ordered[4*84]) {
 }
 static bool position_commit_local(uintptr_t human) {return position_commit_plan(human,&position_request);}
 #include "door_completion_sync.h"
+#include "door_solo_retreat.h"
 static void position_only_post(void) {
  uintptr_t client=0,map=0,human=0;uint32_t id=0;HWND window;state s={0};
  if(!enabled||!game_foreground(&window)||window!=hooked_window||!get_state(&s)||!s.playing||s.other_panel||
@@ -275,6 +292,7 @@ static void position_only_post(void) {
  typedef void(*notify_fn)(void*,void*,int,int,int,void*,bool);
  if(position_request.solo_open) {
   door_sync_track(map,id,position_request.door,(float[2]){0,0},false,-1);
+  door_arm_retreat(client,map,human,id);
   ((notify_fn)path_notify_fn)((void*)human,(void*)(human+0xd90),0,position_request.count,1,position_request.look+84,false);
   api->Log("Door solo: submitted Open for trooper %u.",id);
   position_discard();

@@ -322,6 +322,11 @@ static void test_door_selected_side_fallback(void) {
 
 int main(void){
     test_door_selected_side_fallback();
+    const DoorGeometry retreat_door={.normal={0,1},.face=1};
+    const float retreat_route[]={0,0,.2f, .3f,0,.3f, .5f,0,.25f};
+    const float crossing_route[]={0,0,.2f, .3f,0,-.01f, .5f,0,.25f};
+    assert(door_retreat_outside(&retreat_door,retreat_route,3));
+    assert(!door_retreat_outside(&retreat_door,crossing_route,3));
     test_door_sync_solo_pie();
     test_door_sync_handoff_window();
     test_door_without_wait_for_clear();

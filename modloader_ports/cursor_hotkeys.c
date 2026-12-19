@@ -706,6 +706,7 @@ static void cancel_editor_hotkeys(void) {
     atomic_store(&clear_body_id,0);
     atomic_store(&clear_all_requested,false);
     if(position_request.active||position_buddy.active)position_discard();
+    memset(door_retreats,0,sizeof door_retreats);
 }
 
 // Only inspect/execute this request on the native input-update boundary.
@@ -714,6 +715,7 @@ static void button_input_post(DK2ML_Regs *regs,void *user) {
     if(qol_editor_active()){cancel_editor_hotkeys();return;}
     interaction_post();
     if(position_request.active){position_only_post();return;}
+    door_retreat_post();
     unsigned binding=atomic_load(&native_button_request);
     if(!binding){native_button_since=0;native_button_updates=0;return;}
     state s={0};HWND window=NULL;uintptr_t gui=0,wheel=0;uint32_t wp=0;
@@ -768,6 +770,7 @@ static bool toggle_autoexecution(unsigned code) {
 static void defaults_loaded(const DK2ML_Event *event,void *user) {
     (void)event;(void)user;defaults_reset(&auto_defaults);
     cancel_interaction();
+    memset(door_retreats,0,sizeof door_retreats);
     protected_plan_client=protected_plan_map=0;atomic_store(&clear_all_requested,false);
     QOL_TRACE("Cursor Hotkeys: mission load; autoexecution defaults pending.");
 }

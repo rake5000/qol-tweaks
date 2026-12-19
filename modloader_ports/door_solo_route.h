@@ -68,6 +68,19 @@ static bool door_open_at(uintptr_t human,uint32_t door,DoorGround point,DoorQuer
  return door_query_open_candidate(door,target,result);
 }
 
+static bool door_find_move_route(void *finder,int width,int height,DoorGround start,DoorGround goal,
+                                  DoorRoutePoint route[DOOR_ROUTE_CAPACITY],int *count) {
+ *count=0;
+ DoorCell from,to;
+ if(!door_grid_cell(start,width,height,&from)||!door_grid_cell(goal,width,height,&to)||
+    !door_point_clear(finder,goal,door_move_mask))return false;
+ if(!door_line_blocked(finder,start,goal,door_move_mask))return true;
+ if(door_get_path(finder,from,to,route,count,DOOR_ROUTE_CAPACITY,door_move_mask,true,0)!=0||
+    *count<1||*count>DOOR_ROUTE_CAPACITY)return false;
+ DoorGround last={route[*count-1].x,route[*count-1].z};
+ return isfinite(last.x)&&isfinite(last.z)&&!door_line_blocked(finder,last,goal,door_move_mask);
+}
+
 // Like Click to Move, feed each route leg to the native drawing code in
 // evenly spaced samples no more than 0.30 m apart.
 static bool position_build_solo(uintptr_t human,const float body[3],DoorGround goal,
@@ -184,14 +197,7 @@ static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,u
   ++clear;
   DoorRoutePoint route[DOOR_ROUTE_CAPACITY];
   int count=0;
-  if(door_line_blocked((void*)finder,start,goal,door_move_mask)) {
-   DoorCell to;
-   if(!door_grid_cell(goal,width,height,&to)||
-      door_get_path((void*)finder,from,to,route,&count,DOOR_ROUTE_CAPACITY,door_move_mask,true,0)!=0||
-      count<1||count>DOOR_ROUTE_CAPACITY)continue;
-   DoorGround last={route[count-1].x,route[count-1].z};
-   if(!isfinite(last.x)||!isfinite(last.z)||door_line_blocked((void*)finder,last,goal,door_move_mask))continue;
-  }
+  if(!door_find_move_route((void*)finder,width,height,start,goal,route,&count))continue;
   ++routed;
   if(position_build_solo(human,body,goal,route,count)) {
    ++built;
