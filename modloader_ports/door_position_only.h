@@ -126,7 +126,7 @@ static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,u
  if(!door_geometry(door,approach,&reference)){O_DIAG("END attempt=%u rejected: geometry",door_diag_attempt);api->GuiShow((void*)wheel,0);return;}
  uint32_t buddy_id=nearest_door_buddy(human,client);
  bool solo=buddy_id==0;
- bool found=solo&&position_find_solo(client,human,id,door_id,&reference,body);
+ bool found=solo&&position_find_solo(client,human,id,door_id,&reference,body,anchor);
  DoorGeometry chosen={0};
  // Fixed along-wall distance. Only search body clearance from the wall.
  for(int step=3;!solo&&step<=13;++step) {
@@ -156,7 +156,7 @@ static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,u
   position_discard();
  }
  api->GuiShow((void*)wheel,0);pending=0;
- if(!found){O_DIAG("END attempt=%u rejected: all candidates",door_diag_attempt);position_discard();api->Log("Door hotkey: no reachable opening-valid destination; existing orders preserved.");return;}
+ if(!found){O_DIAG("END attempt=%u rejected: all candidates",door_diag_attempt);position_discard();api->Log("Door hotkey: no reachable opening-valid destination (%s); existing orders preserved.",solo?"solo":"paired");return;}
  O_DIAG("06 accepted: owner=%u door=%u points=%d",id,door_id,position_request.count);
  // Buddy selection uses current body distance, never a distant future waypoint.
  uintptr_t buddy=0;uint32_t verified=0;

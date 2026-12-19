@@ -42,10 +42,21 @@ static bool init_door_solo_route(void) {
  return true;
 }
 
-typedef struct {DoorGround point; float lateral,approach;} DoorCandidate;
+typedef struct {DoorGround point; float lateral,approach; unsigned tier;} DoorCandidate;
+
+static bool door_local_candidate(const DoorGeometry *g,DoorGround point,DoorGround start,DoorCandidate *out) {
+ float dx=point.x-g->center[0],dz=point.z-g->center[1];
+ float along=dx*g->along[0]+dz*g->along[1];
+ float lateral=fabsf(along),front=(dx*g->normal[0]+dz*g->normal[1])*g->face;
+ if(!isfinite(lateral)||!isfinite(front)||front<.15f||front>1.15f||lateral>g->half+1.25f)return false;
+ unsigned tier=lateral<g->half?2u:along*g->side>=0?0u:1u;
+ *out=(DoorCandidate){point,lateral,hypotf(point.x-start.x,point.z-start.z),tier};
+ return true;
+}
 
 static int door_candidate_order(const void *left,const void *right) {
  const DoorCandidate *a=left,*b=right;
+ if(a->tier!=b->tier)return a->tier<b->tier?-1:1;
  if(a->lateral!=b->lateral)return a->lateral>b->lateral?-1:1;
  return (a->approach>b->approach)-(a->approach<b->approach);
 }
@@ -86,15 +97,21 @@ static bool position_build_solo(uintptr_t human,const float body[3],DoorGround g
 }
 
 static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,uint32_t door,
-                               const DoorGeometry *g,const float body[3]) {
+                               const DoorGeometry *g,const float body[3],const float anchor[3]) {
  uintptr_t finder=0;
  int width=0,height=0;
  DoorGround start={body[0],body[2]};
  DoorCell from;
  if(!door_get_path||!read_at(client+24,&finder,8)||!finder||
     !read_at(finder,&width,4)||!read_at(finder+4,&height,4)||width<=0||height<=0||
-    !door_grid_cell(start,width,height,&from)||
-    !door_point_clear((void*)finder,start,door_move_mask))return false;
+    !door_grid_cell(start,width,height,&from)){
+  api->Log("Door solo: door=%u no valid navigation grid or start cell.",door);
+  return false;
+ }
+ if(!door_point_clear((void*)finder,start,door_move_mask)){
+  api->Log("Door solo: door=%u start blocked at (%.2f,%.2f).",door,start.x,start.z);
+  return false;
+ }
 
  DoorCell center;
  if(!door_grid_cell((DoorGround){g->center[0],g->center[1]},width,height,&center))return false;
@@ -102,29 +119,27 @@ static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,u
  unsigned n=0;
  // Search up to 1.25 m beyond each jamb, on the near side of the door.
  float extent=g->half+1.25f;
- float dx=start.x-g->center[0],dz=start.z-g->center[1];
- float lateral=fabsf(dx*g->along[0]+dz*g->along[1]);
- float front=(dx*g->normal[0]+dz*g->normal[1])*g->face;
- if(front>=.15f&&front<=1.15f&&lateral<=extent)
-  candidates[n++]=(DoorCandidate){start,lateral,0};
+ if(door_local_candidate(g,start,start,&candidates[n]))++n;
+ DoorGround cursor={anchor[0],anchor[2]};
+ if(hypotf(cursor.x-start.x,cursor.z-start.z)>=.005f&&door_local_candidate(g,cursor,start,&candidates[n]))++n;
  int radius=(int)ceilf(4*hypotf(extent,1.15f));
  for(int z=center.z-radius;z<=center.z+radius;++z) {
   for(int x=center.x-radius;x<=center.x+radius;++x) {
    if(x<0||z<0||x>=width||z>=height)continue;
    DoorGround point={(x-width/2+.5f)*.25f,(z-height/2+.5f)*.25f};
-   float dx=point.x-g->center[0],dz=point.z-g->center[1];
-   float lateral=fabsf(dx*g->along[0]+dz*g->along[1]);
-   float front=(dx*g->normal[0]+dz*g->normal[1])*g->face;
-   if(front<.15f||front>1.15f||lateral>extent)continue;
    if(n==sizeof candidates/sizeof candidates[0])return false;
-   candidates[n++]=(DoorCandidate){point,lateral,hypotf(point.x-start.x,point.z-start.z)};
+   if(door_local_candidate(g,point,start,&candidates[n]))++n;
   }
  }
  qsort(candidates,n,sizeof candidates[0],door_candidate_order);
+ unsigned open_valid=0,clear=0,routed=0;
  for(unsigned i=0;i<n;++i) {
   DoorGround goal=candidates[i].point;
   DoorQueryResult result={0};
-  if(!door_open_at(human,door,goal,&result)||!door_point_clear((void*)finder,goal,door_move_mask))continue;
+  if(!door_open_at(human,door,goal,&result))continue;
+  ++open_valid;
+  if(!door_point_clear((void*)finder,goal,door_move_mask))continue;
+  ++clear;
   DoorRoutePoint route[DOOR_ROUTE_CAPACITY];
   int count=0;
   if(door_line_blocked((void*)finder,start,goal,door_move_mask)) {
@@ -135,6 +150,7 @@ static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,u
    DoorGround last={route[count-1].x,route[count-1].z};
    if(!isfinite(last.x)||!isfinite(last.z)||door_line_blocked((void*)finder,last,goal,door_move_mask))continue;
   }
+  ++routed;
   if(position_build_solo(human,body,goal,route,count)) {
    const float *end=(const float*)position_request.arrays[0]+3*(position_request.count-1);
    DoorGround actual={end[0],end[2]};
@@ -147,6 +163,8 @@ static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,u
   }
   position_free(&position_request);
  }
+ api->Log("Door solo: door=%u cursor side=%+.0f candidates=%u open-valid=%u clear=%u routed=%u; no plan accepted.",
+          door,g->side,n,open_valid,clear,routed);
  return false;
 }
 #endif
