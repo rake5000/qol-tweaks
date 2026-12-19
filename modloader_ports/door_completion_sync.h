@@ -108,13 +108,13 @@ static void door_sync_arm_handoff(uintptr_t human,uintptr_t opening,uintptr_t ba
  }
  ReleaseSRWLockExclusive(&door_sync_lock);
 }
-static bool door_sync_hold_handoff(uintptr_t human){
+static bool door_sync_hold_handoff(uintptr_t human,bool paired_only){
  if(!enabled||!door_sync_hold_ready||!human)return false;
  bool hold=false,started=false,expired=false;uint32_t owner=0,tick=0;
  AcquireSRWLockExclusive(&door_sync_lock);
  for(unsigned i=0;i<32;++i){
   DoorSyncPlan *p=&door_sync_plans[i];
-  if(!p->owner||(p->paired&&p->human!=human)||p->hold_expired)continue;
+  if(!p->owner||(paired_only&&!p->paired)||(p->paired&&p->human!=human)||p->hold_expired)continue;
   if(!owner&&!read_at(human+16,&owner,4))break;
   if(owner!=p->owner)continue;
   uintptr_t client=0,map=0,server=0,list=0,head=0,next=0;
@@ -156,7 +156,7 @@ static bool door_sync_hold_handoff(uintptr_t human){
 static int door_sync_standing_pre(DK2ML_Regs *regs,void *user){
  (void)user;regs->scratch[0]=0;
  if(door_sync_hold_caller((uintptr_t)regs->stack[0]-image)&&
-    door_sync_hold_handoff((uintptr_t)DK2ML_Arg(regs,0)))regs->scratch[0]=1;
+    door_sync_hold_handoff((uintptr_t)DK2ML_Arg(regs,0),false))regs->scratch[0]=1;
  return DK2ML_CALL_ORIGINAL;
 }
 static void door_sync_standing_post(DK2ML_Regs *regs,void *user){
@@ -164,9 +164,10 @@ static void door_sync_standing_post(DK2ML_Regs *regs,void *user){
 }
 static int door_sync_orientation_pre(DK2ML_Regs *regs,void *user){
  (void)user;
- // Preserve facing only during this brief, verified action handoff.
+ // Only paired plans preserve facing through the relocated barrier. Solo
+ // plans keep native orientation, including on the final approach step.
  if((uintptr_t)regs->stack[0]-image==(0x2d4136)&&
-    door_sync_hold_handoff((uintptr_t)DK2ML_Arg(regs,0)))return DK2ML_SKIP_ORIGINAL;
+    door_sync_hold_handoff((uintptr_t)DK2ML_Arg(regs,0),true))return DK2ML_SKIP_ORIGINAL;
  return DK2ML_CALL_ORIGINAL;
 }
 static bool door_sync_call_matches(uintptr_t ret,uintptr_t target){
