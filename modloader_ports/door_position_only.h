@@ -186,9 +186,12 @@ static int position_buddy_sync_actions(const PositionPlan *plan,unsigned char *a
  int before=plan->staging_native_count,after=plan->native_action_count-before;
  size_t prefix=(size_t)before*DOOR_ACTION_SIZE;
  memcpy(actions,plan->native_actions,prefix);
- memcpy(actions+prefix,plan->look+DOOR_ACTION_SIZE,2*DOOR_ACTION_SIZE);
- memcpy(actions+prefix+2*DOOR_ACTION_SIZE,plan->native_actions+prefix,(size_t)after*DOOR_ACTION_SIZE);
- int count=before+after+2;
+ // Apply the staging pie on arrival, then wait for D. Reapply the same
+ // aim on release so the center-check leg keeps the intended facing.
+ memcpy(actions+prefix,plan->look+2*DOOR_ACTION_SIZE,DOOR_ACTION_SIZE);
+ memcpy(actions+prefix+DOOR_ACTION_SIZE,plan->look+DOOR_ACTION_SIZE,2*DOOR_ACTION_SIZE);
+ memcpy(actions+prefix+3*DOOR_ACTION_SIZE,plan->native_actions+prefix,(size_t)after*DOOR_ACTION_SIZE);
+ int count=before+after+3;
  if(plan->staging_index<plan->count-1) {
   memcpy(actions+(size_t)count*DOOR_ACTION_SIZE,plan->look+3*DOOR_ACTION_SIZE,DOOR_ACTION_SIZE);
   ++count;
@@ -235,7 +238,7 @@ static void position_only_post(void) {
   position_publish_actions(human,plan,plan->look+DOOR_ACTION_SIZE,plan->native_door_action?0:1);
  }
  if(paired) {
-  unsigned char actions[(DOOR_NATIVE_ACTION_CAPACITY+3)*DOOR_ACTION_SIZE];
+  unsigned char actions[(DOOR_NATIVE_ACTION_CAPACITY+4)*DOOR_ACTION_SIZE];
   int count=position_buddy_sync_actions(&position_buddy,actions);
   position_send_actions(buddy,&position_buddy,actions,count);
  }else if(buddy_ready)position_publish_actions(buddy,&position_buddy,position_buddy.look,1);
