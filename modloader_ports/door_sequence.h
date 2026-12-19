@@ -36,7 +36,7 @@ static void consider_door_buddy(uintptr_t human,uintptr_t breacher,uintptr_t cli
  }
 }
 static uint32_t nearest_door_buddy(uintptr_t breacher,uintptr_t client) {
- float origin[3],best_distance=2.25f;uint32_t best=0;
+ float origin[3],best_distance=INFINITY;uint32_t best=0;
  if(!read_at(breacher+108,origin,12))return 0;
  {
   uintptr_t entities[waypoint_pool_limit];

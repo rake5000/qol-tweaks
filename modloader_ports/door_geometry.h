@@ -34,7 +34,7 @@ static inline bool door_position_goal(const DoorGeometry *door,const float body[
 static inline float door_buddy_distance(const float breacher[3],const float buddy[3]) {
  float sum=0;
  for(unsigned i=0;i<3;++i){if(!isfinite(breacher[i])||!isfinite(buddy[i]))return -1;float v=breacher[i]-buddy[i];sum+=v*v;}
- return sum<=2.25f?sum:-1;
+ return isfinite(sum)?sum:-1;
 }
 static inline bool door_buddy_goal(const DoorGeometry *breacher,const float origin[3],DoorGeometry *g,float target[3]) {
  float approach[2]={origin[0],origin[2]};

@@ -22,15 +22,13 @@ static float door_distance_to_leg(DoorGround point,DoorGround start,DoorGround e
  return hypotf(point.x-start.x-t*dx,point.z-start.z-t*dz);
 }
 
-static bool position_buddy_clear(const PositionPlan *opener,DoorGround goal,float spacing) {
- const DoorGeometry *g=&opener->geometry;
- const float *route=opener->arrays[0],*end=route+3*opener->staging_index;
- DoorGround opening={end[0],end[2]};
+static bool position_buddy_gap(DoorGround opening,DoorGround goal,float spacing) {
  float separation=hypotf(goal.x-opening.x,goal.z-opening.z);
- float back=((goal.x-opening.x)*g->normal[0]+(goal.z-opening.z)*g->normal[1])*g->face;
- if(!isfinite(separation)||separation<spacing||separation>1.5f||back<-.025f)return false;
+ return isfinite(separation)&&separation>=spacing;
+}
 
- // Leave room for the opener to finish the approach and take the retreat.
+static bool position_buddy_off_route(const PositionPlan *opener,DoorGround goal,float spacing) {
+ const float *route=opener->arrays[0];
  float approach_length=0;
  for(int i=opener->staging_index;i>=1&&approach_length<.75f;--i) {
   DoorGround a={route[3*(i-1)],route[3*(i-1)+2]},b={route[3*i],route[3*i+2]};
@@ -54,10 +52,21 @@ static bool position_buddy_has_sight(void *finder,DoorGround start,DoorGround op
         !door_line_blocked(finder,start,target,door_vision_mask);
 }
 
-typedef struct {DoorGround point;float gap;} DoorBuddyCandidate;
+typedef struct {DoorGround point;float gap;unsigned rank;} DoorBuddyCandidate;
 static int position_buddy_distance_order(const void *left,const void *right) {
  const DoorBuddyCandidate *a=left,*b=right;
+ if(a->rank!=b->rank)return a->rank<b->rank?-1:1;
  return (a->gap>b->gap)-(a->gap<b->gap);
+}
+
+static DoorBuddyCandidate position_rank_buddy(void *finder,const PositionPlan *opener,
+                                             DoorGround opening,DoorGround point,float spacing,bool ideal) {
+ const DoorGeometry *g=&opener->geometry;
+ float back=((point.x-opening.x)*g->normal[0]+(point.z-opening.z)*g->normal[1])*g->face;
+ bool off_route=position_buddy_off_route(opener,point,spacing);
+ bool sight=position_buddy_has_sight(finder,point,opening,g,spacing);
+ unsigned rank=off_route&&sight&&back>=0?(ideal?0u:1u):off_route?2u:3u;
+ return (DoorBuddyCandidate){point,hypotf(point.x-opening.x,point.z-opening.z),rank};
 }
 
 static void position_find_buddy(uintptr_t client,uintptr_t human,const PositionPlan *opener) {
@@ -66,7 +75,7 @@ static void position_find_buddy(uintptr_t client,uintptr_t human,const PositionP
  int width=0,height=0;
  float body[3];
  if(!id) {
-  api->Log("Door buddy: no eligible teammate within 1.50 m of the opener.");
+  api->Log("Door buddy: no eligible teammate.");
   return;
  }
  if(id>=door_entity_limit||!read_at(client+0x2e8+id*8,&buddy,8)||
@@ -77,51 +86,47 @@ static void position_find_buddy(uintptr_t client,uintptr_t human,const PositionP
  const DoorGeometry *g=&opener->geometry;
  const float *end=(const float*)opener->arrays[0]+3*opener->staging_index;
  DoorGround start={body[0],body[2]},opening={end[0],end[2]};
- float core=position_buddy_core_spacing(),spacing=core+.025f;
+ float core=position_buddy_core_spacing(),spacing=fmaxf(core,.025f);
  float preferred=fmaxf(spacing,door_buddy_spacing)*g->face;
  DoorGround ideal={opening.x+g->normal[0]*preferred,opening.z+g->normal[1]*preferred};
  DoorBuddyCandidate candidates[627];
  unsigned n=0;
- candidates[n++]=(DoorBuddyCandidate){ideal,0};
- if(position_buddy_clear(opener,start,spacing))
-  candidates[n++]=(DoorBuddyCandidate){start,hypotf(start.x-opening.x,start.z-opening.z)};
+ candidates[n++]=position_rank_buddy((void*)finder,opener,opening,ideal,spacing,true);
+ if(hypotf(start.x-opening.x,start.z-opening.z)<=1.5f&&position_buddy_gap(opening,start,spacing))
+  candidates[n++]=position_rank_buddy((void*)finder,opener,opening,start,spacing,false);
  for(int z=-12;z<=12;++z)for(int x=-12;x<=12;++x) {
   DoorGround point={opening.x+x*.125f,opening.z+z*.125f};
-  if(position_buddy_clear(opener,point,spacing))
-   candidates[n++]=(DoorBuddyCandidate){point,hypotf(point.x-opening.x,point.z-opening.z)};
+  if(position_buddy_gap(opening,point,spacing))
+   candidates[n++]=position_rank_buddy((void*)finder,opener,opening,point,spacing,false);
  }
- qsort(candidates+1,n-1,sizeof candidates[0],position_buddy_distance_order);
+ qsort(candidates,n,sizeof candidates[0],position_buddy_distance_order);
  unsigned routed=0,built=0;
- // Prefer sight at the ideal setup or a nearby alternative. If none can
- // see the closed doorway, use the closest reachable spacing-safe setup.
- for(unsigned pass=0;pass<2;++pass) {
-  for(unsigned i=pass==0?0:1;i<n;++i) {
-   DoorGround goal=candidates[i].point;
-   DoorRoutePoint route[DOOR_ROUTE_CAPACITY];
-   int count=0;
-   if(!position_buddy_clear(opener,goal,spacing)||
-      (pass==0&&!position_buddy_has_sight((void*)finder,goal,opening,g,spacing))||
-      !door_find_move_route((void*)finder,width,height,start,goal,route,&count))continue;
-   ++routed;
-   if(position_build_solo(&position_buddy,buddy,body,goal,route,count,true)&&
-      !position_native_handles_door(&position_buddy,opener->door)) {
-    ++built;
-    const float *actual=(const float*)position_buddy.arrays[0]+3*(position_buddy.count-1);
-    DoorGround stage={actual[0],actual[2]};
-    if(hypotf(stage.x-goal.x,stage.z-goal.z)<=.40f&&position_buddy_clear(opener,stage,spacing)&&
-       (pass!=0||position_buddy_has_sight((void*)finder,stage,opening,g,spacing))) {
-     position_buddy.owner=id;
-     position_buddy.staging_index=position_buddy.count-1;
-     position_buddy.active=true;
-     position_seed_door_look(&position_buddy,g,body,id);
-     api->Log("Door buddy: trooper=%u endpoint=(%.2f,%.2f) core-spacing=%.2f gap=%.2f route points=%d setup=%s.",
-              id,stage.x,stage.z,core,hypotf(stage.x-opening.x,stage.z-opening.z),position_buddy.count,
-              pass?"closest reachable":"clear sightline");
-     return;
-    }
+ for(unsigned i=0;i<n;++i) {
+  DoorGround goal=candidates[i].point;
+  DoorRoutePoint route[DOOR_ROUTE_CAPACITY];
+  int count=0;
+  if(!door_find_move_route((void*)finder,width,height,start,goal,route,&count))continue;
+  ++routed;
+  if(position_build_solo(&position_buddy,buddy,body,goal,route,count,true)) {
+   ++built;
+   const float *actual=(const float*)position_buddy.arrays[0]+3*(position_buddy.count-1);
+   DoorGround stage={actual[0],actual[2]};
+   if(hypotf(stage.x-goal.x,stage.z-goal.z)<=.40f&&position_buddy_gap(opening,stage,spacing)) {
+    position_buddy.owner=id;
+    position_buddy.staging_index=position_buddy.count-1;
+    position_buddy.active=true;
+    position_buddy.native_door_action=position_native_handles_door(&position_buddy,opener->door);
+    position_seed_door_look(&position_buddy,g,body,id);
+    float marker[3]={stage.x,.11f,stage.z};
+    memcpy(position_buddy.look+60,marker,12);
+    memcpy(position_buddy.look+72,&position_buddy.staging_index,4);
+    api->Log("Door buddy: trooper=%u endpoint=(%.2f,%.2f) core-spacing=%.2f gap=%.2f route points=%d setup=%s.",
+             id,stage.x,stage.z,core,hypotf(stage.x-opening.x,stage.z-opening.z),position_buddy.count,
+             candidates[i].rank<2?"preferred":"reachable fallback");
+    return;
    }
-   position_free(&position_buddy);
   }
+  position_free(&position_buddy);
  }
  api->Log("Door buddy: no reachable setup for trooper %u (candidates=%u routed=%u built=%u); using solo opening.",
           id,n,routed,built);

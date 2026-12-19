@@ -157,10 +157,8 @@ static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,u
  plan->client=client;plan->map=map;plan->owner=id;plan->door=door_id;plan->geometry=geometry;
  plan->staging_index=plan->count-1;
  plan->retreat_queued=!plan->native_door_action&&door_queue_retreat(human);
- if(!plan->native_door_action&&door_sync_hold_ready) {
-  door_prepare_arrival_look();
-  position_find_buddy(client,human,plan);
- }
+ if(!plan->native_door_action&&door_sync_hold_ready)door_prepare_arrival_look();
+ position_find_buddy(client,human,plan);
 
  // Clear only the troopers for whom replacement plans are ready.
  clear_hovered_plan(id,client);
@@ -201,11 +199,12 @@ static void position_only_post(void) {
  if(!position_commit_local(human)){
   api->Log("Door hotkey: local path commit failed; no notification sent.");position_discard();return;
  }
- bool paired=position_buddy.active&&position_commit_plan(buddy,&position_buddy);
- if(position_buddy.active&&!paired)api->Log("Door buddy: local route commit failed for trooper %u.",buddy_id);
- if(!paired)position_free(&position_buddy);
- paired=position_prepare_sync();
  PositionPlan *plan=&position_request;
+ bool buddy_ready=position_buddy.active&&position_commit_plan(buddy,&position_buddy);
+ if(position_buddy.active&&!buddy_ready)api->Log("Door buddy: local route commit failed for trooper %u.",buddy_id);
+ if(!buddy_ready)position_free(&position_buddy);
+ bool paired=buddy_ready&&door_sync_hold_ready&&!plan->native_door_action&&
+             !position_buddy.native_door_action&&position_prepare_sync();
  door_sync_track(map,id,plan->door,plan->geometry.center,paired,plan->retreat_queued?plan->staging_index:-1);
  if(plan->retreat_queued||paired) {
   unsigned char ordered[4*DOOR_ACTION_SIZE];
@@ -215,9 +214,10 @@ static void position_only_post(void) {
   door_arm_retreat(client,map,human,id);
   position_publish_actions(human,plan,plan->look+DOOR_ACTION_SIZE,plan->native_door_action?0:1);
  }
- if(paired)position_publish_actions(buddy,&position_buddy,position_buddy.look+DOOR_ACTION_SIZE,2);
- api->Log("Door sequence: opener=%u buddy=%u native actions=%d (%s, %s).",
-          id,paired?buddy_id:0,plan->native_action_count,plan->native_door_action?"native door action":"Open appended",
+ if(buddy_ready)position_publish_actions(buddy,&position_buddy,
+     paired?position_buddy.look+DOOR_ACTION_SIZE:position_buddy.look,paired?2:1);
+ api->Log("Door sequence: opener=%u buddy=%u%s native actions=%d (%s, %s).",
+          id,buddy_ready?buddy_id:0,paired?" on D":"",plan->native_action_count,plan->native_door_action?"native door action":"Open appended",
           plan->retreat_queued?"retreat queued":paired?"no viable retreat":"retreat checked after opening");
  position_discard();
 }
