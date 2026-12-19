@@ -1,6 +1,7 @@
 #ifndef R5K_DOOR_SEQUENCE_H
 #define R5K_DOOR_SEQUENCE_H
 #include "door_geometry.h"
+#include "door_query.h"
 static uintptr_t door_type_fn,path_add_fn,path_end_fn,path_notify_fn,door_selected_fn,door_potential_fn,door_open_wheel_fn;
 static uintptr_t door_client_slot,door_gui_slot,door_input_slot,door_potential_slot;
 static unsigned door_entity_limit;
@@ -51,18 +52,19 @@ static uint32_t nearest_door_buddy(uintptr_t breacher,uintptr_t client) {
  }
 
 }
-static bool find_open_button(void *node,unsigned depth,unsigned *visited,unsigned char params[24],void **button) {
- if(!node||depth>12||++*visited>512||!api->GuiIsShown(node))return false;
+static void *find_door_button(void *node,unsigned depth,unsigned *visited,DoorActionChoice choice) {
+ if(!node||depth>12||++*visited>512||!api->GuiIsShown(node))return NULL;
  uintptr_t click=(uintptr_t)node+264,actions=0;int count=0;unsigned char accepts=0;
  if(read_at((uintptr_t)node+144,&accepts,1)&&accepts&&read_at(click+16,&count,4)&&count>0&&count<=32&&read_at(click+8,&actions,8))
   for(int i=0;i<count;++i) {
-   uintptr_t a=0;uint32_t kind=0,event=0,type=0;
+   uintptr_t a=0;uint32_t kind=0,event=0,type=0,item=0;
    if(read_at(actions+i*8,&a,8)&&a&&read_at(a+8,&kind,4)&&kind==6&&read_at(a+40,&event,4)&&event==wheel_clicked_event&&
-      read_at(a+64,&type,4)&&type==21&&read_at(a+48,params,24)){*button=node;return true;}
+      read_at(a+64,&type,4)&&type==choice.type&&
+      (!choice.native_default||(read_at(a+68,&item,4)&&item==choice.inventory)))return node;
   }
- void *children[128];int n=api->GuiChildren(node,children,128);if(n<0||n>128)return false;
- for(int i=0;i<n;++i)if(find_open_button(children[i],depth+1,visited,params,button))return true;
- return false;
+ void *children[128];int n=api->GuiChildren(node,children,128);if(n<0||n>128)return NULL;
+ for(int i=0;i<n;++i){void *button=find_door_button(children[i],depth+1,visited,choice);if(button)return button;}
+ return NULL;
 }
 static bool door_wheel_at_body(uintptr_t client,uintptr_t human) {
  (void)client;
@@ -112,10 +114,12 @@ static bool read_door_target(const ActionWheelContext *context,uint32_t *id) {
  }
  return false;
 }
-static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,uintptr_t door,uintptr_t wheel,const float anchor[3]);
+static void *door_offered_default(uintptr_t human,uint32_t door,uintptr_t wheel,const float anchor[3],DoorActionChoice *choice);
+static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,uintptr_t door,uintptr_t wheel,
+                                const float anchor[3],DoorActionChoice choice);
 static void dispatch_door(unsigned binding) {
  uintptr_t wheel=0,client=0,map=0,wp=0,door=0,human=0,table=0,fn=0;
- uint32_t door_id=0,id=0;unsigned char opened=1,locked=1,params[24];unsigned visited=0;void *button=NULL;
+ uint32_t door_id=0;unsigned char opened=1,locked=1;unsigned visited=0;
  float door_anchor[3]={0};
  if(binding==BIND_DOOR&&!position_only_available){
   api->Log("Automated door opening unavailable: native binding or layout guard failed. Existing orders preserved.");
@@ -145,27 +149,29 @@ static void dispatch_door(unsigned binding) {
   if(wheel&&api->GuiIsShown((void*)wheel))api->GuiShow((void*)wheel,0);
   return;
  }
- wheel=context.wheel;client=context.client;wp=context.waypoint;
- human=context.human;id=context.human_id;
+ wheel=context.wheel;client=context.client;human=context.human;
  if(!read_door_target(&context,&door_id)||!door_id||door_id>=door_entity_limit||
     !read_at(client+0x28,&map,8)||!map||!read_at(client+0x2e8+door_id*8,&door,8)||!door||
     !read_at(door,&table,8)||!read_at(table+8,&fn,8)||fn!=door_type_fn||
-    !read_at(door+496,&opened,1)||opened||!read_at(door+497,&locked,1)||locked) {
+    !read_at(door+496,&opened,1)||!read_at(door+497,&locked,1)) {
   if(binding==BIND_DOOR)O_DIAG("END attempt=%u rejected: door context id=%u type_match=%d opened=%u locked=%u",door_diag_attempt,door_id,fn==door_type_fn,(unsigned)opened,(unsigned)locked);
-  api->Log("Door hotkey: no available normal-open action; no kick substituted.");
+  api->Log("Door hotkey: no valid door context; existing orders preserved.");
   if(wheel&&api->GuiIsShown((void*)wheel))api->GuiShow((void*)wheel,0);return;
  }
+ DoorActionChoice choice={.type=21};
+ void *button=opened||locked?NULL:find_door_button((void*)wheel,0,&visited,choice);
  if(binding==BIND_DOOR) {
-  if(!find_open_button((void*)wheel,0,&visited,params,&button)){O_DIAG("END attempt=%u rejected: open button missing; visited=%u",door_diag_attempt,visited);api->GuiShow((void*)wheel,0);return;}
-  O_DIAG("02 door context accepted: door=%u owner=%u visited=%u",door_id,id,visited);
-  start_position_only(human,client,map,door,wheel,door_anchor);return;
+  if(!button)button=door_offered_default(human,door_id,wheel,door_anchor,&choice);
+  if(button&&!opened) {
+   start_position_only(human,client,map,door,wheel,door_anchor,choice);return;
+  }
  }
- if(!find_open_button((void*)wheel,0,&visited,params,&button)) {
-  api->Log("Door hotkey: no available normal-open action; no kick substituted.");
+ if(!button) {
+  api->Log("Door hotkey: no requested door action offered; existing orders preserved.");
   if(api->GuiIsShown((void*)wheel))api->GuiShow((void*)wheel,0);
   return;
  }
- if(api->GuiClick(button)!=DK2ML_OK)api->Log("Door hotkey: native Open button rejected the request.");
+ if(api->GuiClick(button)!=DK2ML_OK)api->Log("Door hotkey: native action %u button rejected the request.",choice.type);
 }
 static bool clone_door_path(uintptr_t source,unsigned char copy[184],void *arrays[3]) {
  const unsigned offsets[3]={40,64,96},strides[3]={12,12,8};

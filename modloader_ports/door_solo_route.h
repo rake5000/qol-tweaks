@@ -64,10 +64,10 @@ static int door_candidate_order(const void *left,const void *right) {
  return (a->approach>b->approach)-(a->approach<b->approach);
 }
 
-static bool door_open_at(uintptr_t human,uint32_t door,DoorGround point,DoorQueryResult *result) {
+static bool door_action_at(uintptr_t human,uint32_t door,DoorGround point,DoorQueryResult *result,DoorActionChoice choice) {
  uint32_t target=door_query_candidate((DoorQueryFn)position_query_fn,(void*)human,false,
      point.x,.11f,point.z,result);
- return door_query_open_candidate(door,target,result);
+ return door_query_matches_choice(door,target,result,choice);
 }
 
 static bool door_find_move_route(void *finder,int width,int height,DoorGround start,DoorGround goal,
@@ -162,7 +162,7 @@ static bool position_build_solo(PositionPlan *plan,uintptr_t human,const float b
 }
 
 static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,uint32_t door,
-                               const DoorGeometry *g,const float body[3],const float anchor[3]) {
+                               const DoorGeometry *g,const float body[3],const float anchor[3],DoorActionChoice choice) {
  uintptr_t finder=0;
  int width=0,height=0;
  DoorGround start={body[0],body[2]};
@@ -211,7 +211,7 @@ static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,u
  for(unsigned i=0;i<n;++i) {
   DoorGround goal=candidates[i].point;
   DoorQueryResult result={0};
-  if(!door_open_at(human,door,goal,&result))continue;
+  if(!door_action_at(human,door,goal,&result,choice))continue;
   ++open_valid;
   if(!door_point_clear((void*)finder,goal,door_move_mask))continue;
   ++clear;
@@ -233,10 +233,10 @@ static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,u
               actual_candidate.tier==candidates[i].tier&&
               offset<=.40f&&
               door_point_clear((void*)finder,actual,door_move_mask);
-   if(valid&&!native_handles_door)valid=door_open_at(human,door,actual,&result);
+   if(valid&&!native_handles_door)valid=door_action_at(human,door,actual,&result,choice);
    if(valid)++endpoint_valid;
    if(valid&&(native_handles_door||
-      position_prepare_open(owner,door,g->center,result.vectors,result.vectors+3))) {
+      position_prepare_door_action(owner,door,g->center,choice,&result))) {
     position_request.native_door_action=native_handles_door;
     api->Log("Door solo: door=%u cursor side=%+.0f setup=%s start=(%.2f,%.2f) goal=(%.2f,%.2f) endpoint=(%.2f,%.2f) lateral=%.2f route=%s waypoints=%d.",
              door,g->side,actual_candidate.tier?"front":"selected jamb",

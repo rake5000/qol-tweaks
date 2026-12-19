@@ -363,6 +363,16 @@ static void test_door_approach_look(void) {
 
 int main(void){
     test_door_approach_look();
+    float fallback_end[]={1,0,2};
+    position_request.count=1;
+    position_request.arrays[0]=fallback_end;
+    const DoorActionChoice fallback={.type=30,.inventory=7,.native_default=true};
+    const DoorQueryResult native={.action=30,.inventory=7,.direction={0,0,-1}};
+    assert(position_prepare_door_action(42,10,(float[2]){2,2},fallback,&native));
+    assert(door_action_field(position_request.look,1,0)==30);
+    assert(door_action_field(position_request.look,1,44)==7);
+    assert(memcmp(position_request.look+84+8,native.direction,12)==0);
+    memset(&position_request,0,sizeof position_request);
     test_door_selected_side_fallback();
     PositionPlan routed={.count=20};
     unsigned char generated[2*DOOR_ACTION_SIZE]={0};

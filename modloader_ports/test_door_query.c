@@ -38,7 +38,17 @@ int main(void){
     assert(!door_query_candidate(mock_query,&token,false,1.25f,.11f,-2.5f,NULL));
     box.result.action=22;assert(!door_query_open_candidate(42,42,&box.result));
     box.result.action=30;assert(!door_query_open_candidate(42,42,&box.result));
+    DoorActionChoice fallback={.type=30,.inventory=7,.native_default=true};
+    assert(door_query_matches_choice(42,42,&box.result,fallback));
+    assert(!door_query_matches_choice(42,43,&box.result,fallback));
+    fallback.inventory=8;
+    assert(!door_query_matches_choice(42,42,&box.result,fallback));
+    fallback.inventory=7;
+    box.result.direction[0]=NAN;
+    assert(!door_query_matches_choice(42,42,&box.result,fallback));
+    box.result.direction[0]=20;
     box.result.action=0;assert(!door_query_open_candidate(42,42,&box.result));
+    assert(!door_query_matches_choice(42,42,&box.result,fallback));
     box.result.action=20;box.result.vectors[5]=NAN;
     assert(!door_query_open_candidate(42,42,&box.result));
     assert(calls==2);

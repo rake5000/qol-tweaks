@@ -16,6 +16,7 @@ typedef struct {
     float vectors[6];
     float direction[3];
 } DoorQueryResult;
+typedef struct {uint32_t type,inventory;bool native_default;} DoorActionChoice;
 static inline uint32_t door_query_candidate(DoorQueryFn query,void *human,bool native_mode,
     float x,float y,float z,DoorQueryResult *out){
     if(!query||!human||!out)return 0;
@@ -36,6 +37,15 @@ static inline bool door_query_open_candidate(uint32_t expected,uint32_t detected
     if(!expected||detected!=expected||!result)return false;
     if(result->action!=20&&result->action!=21)return false;
     for(unsigned i=0;i<6;++i)if(!isfinite(result->vectors[i]))return false;
+    return true;
+}
+static inline bool door_query_matches_choice(uint32_t expected,uint32_t detected,
+    const DoorQueryResult *result,DoorActionChoice choice){
+    if(!choice.native_default)return door_query_open_candidate(expected,detected,result);
+    if(!expected||expected!=detected||!result||!choice.type||choice.type>=50||
+       result->action!=choice.type||result->inventory!=choice.inventory)return false;
+    for(unsigned i=0;i<6;++i)if(!isfinite(result->vectors[i]))return false;
+    for(unsigned i=0;i<3;++i)if(!isfinite(result->direction[i]))return false;
     return true;
 }
 #endif

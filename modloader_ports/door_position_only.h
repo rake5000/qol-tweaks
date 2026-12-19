@@ -6,6 +6,7 @@ enum { DOOR_NATIVE_ACTION_CAPACITY=128, DOOR_ACTION_SIZE=84,
        DOOR_PACKET_ACTION_CAPACITY=DOOR_NATIVE_ACTION_CAPACITY+5 };
 typedef struct {
  bool active,retreat_queued,native_door_action;uintptr_t client,map;uint32_t owner,door;ULONGLONG started;
+ DoorActionChoice finish;
  DoorGeometry geometry;
  _Alignas(16) unsigned char path[184],look[4*84];void *arrays[3];int count,staging_index;
  unsigned char native_actions[DOOR_NATIVE_ACTION_CAPACITY*DOOR_ACTION_SIZE];
@@ -39,16 +40,18 @@ static void position_seed_door_look(PositionPlan *plan,const DoorGeometry *g,con
  memcpy(look+8,target,12);memcpy(look+48,&owner,4);memcpy(look+60,body,12);
  int16_t wait=500;memcpy(look+80,&wait,2);
 }
-// One normal Open action, anchored to the final route point, never the cursor.
-static bool position_prepare_open(uint32_t owner,uint32_t door,const float center[2],const float v1[3],const float v2[3]) {
+// Anchor the selected door action to the final route point.
+static bool position_prepare_door_action(uint32_t owner,uint32_t door,const float center[2],
+                                          DoorActionChoice choice,const DoorQueryResult *result) {
  if(!owner||!door||position_request.count<1||!position_request.arrays[0])return false;
  int index=position_request.count-1;const float *end=(const float*)position_request.arrays[0]+index*3;
  float dx=center[0]-end[0],dz=center[1]-end[2],length=hypotf(dx,dz);
  if(!isfinite(length)||length<.001f)return false;
  unsigned char *action=position_request.look+84;memset(action,0,84);
- uint32_t type=21;float facing[3]={dx/length,0,dz/length};int16_t wait=500;
- memcpy(action,&type,4);memcpy(action+4,&door,4);memcpy(action+8,facing,12);
- memcpy(action+20,v1,12);memcpy(action+32,v2,12);memcpy(action+48,&owner,4);
+ float facing[3]={dx/length,0,dz/length};int16_t wait=500;
+ memcpy(action,&choice.type,4);memcpy(action+4,&door,4);
+ memcpy(action+8,choice.native_default?result->direction:facing,12);
+ memcpy(action+20,result->vectors,24);memcpy(action+44,&choice.inventory,4);memcpy(action+48,&owner,4);
  // GameInput::UpdatePotentialActionWaypoint sets marker origin.y to 0.11
  // (0x131eec), independently of the ground-level route point.
  float origin[3]={end[0],.11f,end[2]};
@@ -56,6 +59,18 @@ static bool position_prepare_open(uint32_t owner,uint32_t door,const float cente
  return true;
 }
 #include "door_solo_route.h"
+
+static void *door_offered_default(uintptr_t human,uint32_t door,uintptr_t wheel,const float anchor[3],DoorActionChoice *choice) {
+ DoorQueryResult result={0};
+ uint32_t target=door_query_candidate((DoorQueryFn)position_query_fn,(void*)human,false,
+                                     anchor[0],.11f,anchor[2],&result);
+ DoorActionChoice fallback={.type=result.action,.inventory=result.inventory,.native_default=true};
+ if(!door_query_matches_choice(door,target,&result,fallback))return NULL;
+ unsigned visited=0;
+ void *button=find_door_button((void*)wheel,0,&visited,fallback);
+ if(button)*choice=fallback;
+ return button;
+}
 
 static void position_log_clear_once(unsigned bit,const char *reason,uint32_t id,int count) {
 #ifdef R5K_QOL_DIAGNOSTICS
@@ -177,7 +192,8 @@ static void position_plan_approach_look(PositionPlan *plan,uintptr_t client,cons
  api->Log("Door sequence: trooper=%u first sight at waypoint %d of setup %d.",plan->owner,index,plan->staging_index);
 }
 
-static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,uintptr_t door,uintptr_t wheel,const float anchor[3]) {
+static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,uintptr_t door,uintptr_t wheel,
+                                const float anchor[3],DoorActionChoice choice) {
  position_discard();
  float body[3];
  uint32_t id=0,door_id=0;
@@ -186,20 +202,22 @@ static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,u
  }
  float approach[2]={anchor[0],anchor[2]};
  DoorGeometry geometry;
- bool found=door_geometry(door,approach,&geometry)&&position_find_solo(client,human,id,door_id,&geometry,body,anchor);
+ bool found=door_geometry(door,approach,&geometry)&&position_find_solo(client,human,id,door_id,&geometry,body,anchor,choice);
  api->GuiShow((void*)wheel,0);pending=0;
  if(!found){
   position_discard();
-  api->Log("Door hotkey: no reachable opening-valid destination; existing orders preserved.");
+  api->Log("Door hotkey: no reachable destination for action %u; existing orders preserved.",choice.type);
   return;
  }
  PositionPlan *plan=&position_request;
  plan->client=client;plan->map=map;plan->owner=id;plan->door=door_id;plan->geometry=geometry;
+ plan->finish=choice;
  plan->staging_index=plan->count-1;
- plan->retreat_queued=!plan->native_door_action&&door_queue_retreat(human);
- if(!plan->native_door_action&&door_sync_hold_ready)door_prepare_arrival_look();
+ bool native_open=!plan->native_door_action&&choice.type==21;
+ plan->retreat_queued=native_open&&door_queue_retreat(human);
+ if(native_open&&door_sync_hold_ready)door_prepare_arrival_look();
  position_find_buddy(client,human,plan);
- if(position_buddy.active&&door_sync_hold_ready&&!plan->native_door_action&&!position_buddy.native_door_action)
+ if(position_buddy.active&&door_sync_hold_ready&&native_open&&!position_buddy.native_door_action)
   position_append_buddy_check(client,plan);
  position_plan_approach_look(plan,client,&geometry);
  if(position_buddy.active)position_plan_approach_look(&position_buddy,client,&geometry);
@@ -286,7 +304,7 @@ static void position_only_post(void) {
  bool buddy_ready=position_buddy.active&&position_commit_plan(buddy,&position_buddy);
  if(position_buddy.active&&!buddy_ready)api->Log("Door buddy: local route commit failed for trooper %u.",buddy_id);
  if(!buddy_ready)position_free(&position_buddy);
- bool paired=buddy_ready&&door_sync_hold_ready&&!plan->native_door_action&&
+ bool paired=buddy_ready&&door_sync_hold_ready&&!plan->native_door_action&&plan->finish.type==21&&
              !position_buddy.native_door_action&&position_prepare_sync();
  door_sync_track(map,id,plan->door,plan->geometry.center,paired,plan->retreat_queued?plan->staging_index:-1);
  if(plan->retreat_queued||paired) {
@@ -302,8 +320,9 @@ static void position_only_post(void) {
   int count=position_buddy_sync_actions(&position_buddy,actions);
   position_send_actions(buddy,&position_buddy,actions,count);
  }else if(buddy_ready)position_publish_actions(buddy,&position_buddy,position_buddy.look,1);
- api->Log("Door sequence: opener=%u buddy=%u%s native actions=%d (%s, %s).",
-          id,buddy_ready?buddy_id:0,paired?" on D":"",plan->native_action_count,plan->native_door_action?"native door action":"Open appended",
+ api->Log("Door sequence: opener=%u buddy=%u%s native actions=%d finish=%u (%s, %s).",
+          id,buddy_ready?buddy_id:0,paired?" on D":"",plan->native_action_count,plan->finish.type,
+          plan->native_door_action?"native door action":plan->finish.native_default?"native default appended":"Open appended",
           plan->retreat_queued?"retreat queued":paired?"no viable retreat":"retreat checked after opening");
  position_discard();
 }
