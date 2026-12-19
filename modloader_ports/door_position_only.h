@@ -8,7 +8,7 @@ typedef struct {
  DoorGeometry geometry;
  _Alignas(16) unsigned char path[184],look[4*84];void *arrays[3];int count,staging_index;
  unsigned char native_actions[DOOR_NATIVE_ACTION_CAPACITY*DOOR_ACTION_SIZE];
- int native_action_count;
+ int native_action_count,staging_native_count;
 } PositionPlan;
 static PositionPlan position_request,position_buddy;
 typedef struct {
@@ -159,6 +159,8 @@ static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,u
  plan->retreat_queued=!plan->native_door_action&&door_queue_retreat(human);
  if(!plan->native_door_action&&door_sync_hold_ready)door_prepare_arrival_look();
  position_find_buddy(client,human,plan);
+ if(position_buddy.active&&door_sync_hold_ready&&!plan->native_door_action&&!position_buddy.native_door_action)
+  position_append_buddy_check(client,plan);
 
  // Clear only the troopers for whom replacement plans are ready.
  clear_hovered_plan(id,client);
@@ -166,14 +168,32 @@ static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,u
  plan->started=GetTickCount64();plan->active=true;
 }
 
+static void position_send_actions(uintptr_t human,const PositionPlan *plan,unsigned char *actions,int count) {
+ typedef void(*notify_fn)(void*,void*,int,int,int,void*,bool);
+ ((notify_fn)path_notify_fn)((void*)human,(void*)(human+0xd90),0,plan->count,count,actions,false);
+}
+
 static void position_publish_actions(uintptr_t human,const PositionPlan *plan,
                                      const unsigned char *finish,int finish_count) {
- typedef void(*notify_fn)(void*,void*,int,int,int,void*,bool);
  unsigned char actions[(DOOR_NATIVE_ACTION_CAPACITY+3)*DOOR_ACTION_SIZE];
  int count=plan->native_action_count;
  memcpy(actions,plan->native_actions,(size_t)count*DOOR_ACTION_SIZE);
  if(finish_count)memcpy(actions+(size_t)count*DOOR_ACTION_SIZE,finish,(size_t)finish_count*DOOR_ACTION_SIZE);
- ((notify_fn)path_notify_fn)((void*)human,(void*)(human+0xd90),0,plan->count,count+finish_count,actions,false);
+ position_send_actions(human,plan,actions,count+finish_count);
+}
+
+static int position_buddy_sync_actions(const PositionPlan *plan,unsigned char *actions) {
+ int before=plan->staging_native_count,after=plan->native_action_count-before;
+ size_t prefix=(size_t)before*DOOR_ACTION_SIZE;
+ memcpy(actions,plan->native_actions,prefix);
+ memcpy(actions+prefix,plan->look+DOOR_ACTION_SIZE,2*DOOR_ACTION_SIZE);
+ memcpy(actions+prefix+2*DOOR_ACTION_SIZE,plan->native_actions+prefix,(size_t)after*DOOR_ACTION_SIZE);
+ int count=before+after+2;
+ if(plan->staging_index<plan->count-1) {
+  memcpy(actions+(size_t)count*DOOR_ACTION_SIZE,plan->look+3*DOOR_ACTION_SIZE,DOOR_ACTION_SIZE);
+  ++count;
+ }
+ return count;
 }
 
 static void position_only_post(void) {
@@ -214,8 +234,11 @@ static void position_only_post(void) {
   door_arm_retreat(client,map,human,id);
   position_publish_actions(human,plan,plan->look+DOOR_ACTION_SIZE,plan->native_door_action?0:1);
  }
- if(buddy_ready)position_publish_actions(buddy,&position_buddy,
-     paired?position_buddy.look+DOOR_ACTION_SIZE:position_buddy.look,paired?2:1);
+ if(paired) {
+  unsigned char actions[(DOOR_NATIVE_ACTION_CAPACITY+3)*DOOR_ACTION_SIZE];
+  int count=position_buddy_sync_actions(&position_buddy,actions);
+  position_send_actions(buddy,&position_buddy,actions,count);
+ }else if(buddy_ready)position_publish_actions(buddy,&position_buddy,position_buddy.look,1);
  api->Log("Door sequence: opener=%u buddy=%u%s native actions=%d (%s, %s).",
           id,buddy_ready?buddy_id:0,paired?" on D":"",plan->native_action_count,plan->native_door_action?"native door action":"Open appended",
           plan->retreat_queued?"retreat queued":paired?"no viable retreat":"retreat checked after opening");

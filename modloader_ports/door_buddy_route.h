@@ -114,6 +114,7 @@ static void position_find_buddy(uintptr_t client,uintptr_t human,const PositionP
    if(hypotf(stage.x-goal.x,stage.z-goal.z)<=.40f&&position_buddy_gap(opening,stage,spacing)) {
     position_buddy.owner=id;
     position_buddy.staging_index=position_buddy.count-1;
+    position_buddy.staging_native_count=position_buddy.native_action_count;
     position_buddy.active=true;
     position_buddy.native_door_action=position_native_handles_door(&position_buddy,opener->door);
     position_seed_door_look(&position_buddy,g,body,id);
@@ -130,5 +131,68 @@ static void position_find_buddy(uintptr_t client,uintptr_t human,const PositionP
  }
  api->Log("Door buddy: no reachable setup for trooper %u (candidates=%u routed=%u built=%u); using solo opening.",
           id,n,routed,built);
+}
+
+static bool position_append_check_leg(PositionPlan *plan,const PositionPlan *leg) {
+ int index=plan->count-1;
+ int count=index+leg->count;
+ if(leg->count<2||index<0||count>8192||
+    leg->native_action_count>DOOR_NATIVE_ACTION_CAPACITY-plan->native_action_count)return false;
+ for(int i=0;i<leg->native_action_count;++i) {
+  const unsigned char *action=leg->native_actions+(size_t)i*DOOR_ACTION_SIZE;
+  int point=-1;memcpy(&point,action+72,4);
+  if(point<0||point>=leg->count)return false;
+ }
+ for(unsigned i=0;i<2;++i)
+  memcpy((char*)plan->arrays[i]+(size_t)plan->count*12,(char*)leg->arrays[i]+12,(size_t)(leg->count-1)*12);
+ for(int i=0;i<leg->native_action_count;++i) {
+  const unsigned char *action=leg->native_actions+(size_t)i*DOOR_ACTION_SIZE;
+  unsigned char *copy=plan->native_actions+(size_t)plan->native_action_count++*DOOR_ACTION_SIZE;
+  int point=0;
+  memcpy(copy,action,DOOR_ACTION_SIZE);
+  memcpy(&point,copy+72,4);point+=index;memcpy(copy+72,&point,4);
+ }
+ plan->count=count;
+ return true;
+}
+
+static void position_append_buddy_check(uintptr_t client,const PositionPlan *opener) {
+ PositionPlan *buddy=&position_buddy;
+ uintptr_t human=0,finder=0;
+ int width=0,height=0;
+ if(!read_at(client+0x2e8+buddy->owner*8,&human,8)||!human||!read_at(client+24,&finder,8)||!finder||
+    !read_at(finder,&width,4)||!read_at(finder+4,&height,4)||width<=0||height<=0)return;
+ const DoorGeometry *g=&opener->geometry;
+ const float *stage=(const float*)buddy->arrays[0]+3*buddy->staging_index;
+ const float *end=(const float*)opener->arrays[0]+3*(opener->count-1);
+ DoorGround start={stage[0],stage[2]},opener_end={end[0],end[2]};
+ float spacing=fmaxf(position_buddy_core_spacing(),.025f);
+ static const float depths[]={1.0f,1.25f,1.5f,.75f};
+ for(unsigned i=0;i<sizeof depths/sizeof depths[0];++i) {
+  float offset=depths[i]*g->face;
+  DoorGround goal={g->center[0]+g->normal[0]*offset,g->center[1]+g->normal[1]*offset};
+  DoorRoutePoint route[DOOR_ROUTE_CAPACITY];
+  int count=0;
+  if(!door_find_move_route((void*)finder,width,height,start,goal,route,&count))continue;
+  PositionPlan leg={0};
+  bool built=position_build_solo(&leg,human,stage,goal,route,count,true);
+  bool appended=false;
+  if(built&&leg.count>=2&&!position_native_handles_door(&leg,opener->door)) {
+   const float *points=leg.arrays[0],*last=points+3*(leg.count-1);
+   DoorGround finish={last[0],last[2]};
+   appended=hypotf(finish.x-goal.x,finish.z-goal.z)<=.40f&&
+       position_buddy_gap(opener_end,finish,spacing)&&door_retreat_outside(g,points,leg.count)&&
+       position_append_check_leg(buddy,&leg);
+  }
+  position_free(&leg);
+  if(appended) {
+   float aim[3]={g->center[0]+g->along[0]*g->side*g->half*.5f,0,
+                 g->center[1]+g->along[1]*g->side*g->half*.5f};
+   memcpy(buddy->look+8,aim,12);
+   api->Log("Door buddy: center-check queued for trooper %u after D.",buddy->owner);
+   return;
+  }
+ }
+ api->Log("Door buddy: center-check unavailable for trooper %u; holding at setup.",buddy->owner);
 }
 #endif

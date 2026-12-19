@@ -91,6 +91,18 @@ static void test_door_without_wait_for_clear(void){
     }
     assert(memcmp(position_buddy.look+252+8,target,12)==0);
     assert(memcmp(position_buddy.look+252+60,route+6,12)==0);
+    position_buddy.native_action_count=2;
+    position_buddy.staging_native_count=1;
+    number(position_buddy.native_actions,0,20);
+    number(position_buddy.native_actions+84,0,21);
+    number(position_buddy.native_actions+84,72,2);
+    unsigned char buddy_actions[5*84];
+    assert(position_buddy_sync_actions(&position_buddy,buddy_actions)==5);
+    assert(door_action_field(buddy_actions,0,0)==20);
+    assert(door_action_field(buddy_actions,1,0)==7 && door_action_field(buddy_actions,1,56)==4);
+    assert(door_action_field(buddy_actions,2,0)==6 && door_action_field(buddy_actions,2,72)==1);
+    assert(door_action_field(buddy_actions,3,0)==21 && door_action_field(buddy_actions,3,72)==2);
+    assert(door_action_field(buddy_actions,4,0)==6 && door_action_field(buddy_actions,4,72)==2);
     unsigned char ordered[4*84];position_order_breacher_actions(ordered);
     assert(door_action_field(ordered,1,0)==6 && door_action_field(ordered,1,56)==4);
     assert(door_action_field(ordered,2,0)==21 && door_action_field(ordered,2,56)==0);
