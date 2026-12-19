@@ -1,0 +1,152 @@
+#ifndef R5K_DOOR_SOLO_ROUTE_H
+#define R5K_DOOR_SOLO_ROUTE_H
+
+// DK2 1.15 client navigation, using the same grid and movement mask as Click to Move.
+typedef struct { int x,z; } DoorCell;
+typedef struct { float x,z; } DoorGround;
+typedef struct { float x,y,z; } DoorRoutePoint;
+typedef int (*DoorGetPathFn)(void *,DoorCell,DoorCell,DoorRoutePoint *,int *,int,unsigned,bool,unsigned);
+typedef bool (*DoorPointClearFn)(void *,DoorGround,unsigned);
+typedef bool (*DoorLineBlockedFn)(void *,DoorGround,DoorGround,unsigned);
+
+static DoorGetPathFn door_get_path;
+static DoorPointClearFn door_point_clear;
+static DoorLineBlockedFn door_line_blocked;
+static unsigned door_move_mask;
+enum { DOOR_ROUTE_CAPACITY=256 };
+
+static bool door_grid_cell(DoorGround point,int width,int height,DoorCell *cell) {
+ float x=point.x*4+width/2,z=point.z*4+height/2;
+ if(!isfinite(x)||!isfinite(z)||x<=-1||z<=-1||x>=width||z>=height)return false;
+ *cell=(DoorCell){(int)x,(int)z};
+ return cell->x>=0&&cell->z>=0;
+}
+
+static bool init_door_solo_route(void) {
+ int64_t complete=-1,solid=0,blocked=0;
+ uintptr_t route=(uintptr_t)api->ResolveSymbol("Pathfinder::GetPath");
+ uintptr_t clear=(uintptr_t)api->ResolveSymbol("Pathfinder::IsPointClear");
+ uintptr_t line=(uintptr_t)api->ResolveSymbol("Pathfinder::LineHitsAny");
+ if(route!=image+0x283310||clear!=image+2631024||line!=image+2628576||
+    api->GetFieldOffset("GameCommon","m_pPathfinder")!=24||
+    api->GetFieldOffset("Pathfinder","m_width")!=0||api->GetFieldOffset("Pathfinder","m_height")!=4||
+    api->GetTypeSize("Vector2i")!=sizeof(DoorCell)||api->GetTypeSize("Vector2")!=sizeof(DoorGround)||
+    api->GetTypeSize("Vector3")!=sizeof(DoorRoutePoint)||
+    api->GetEnumValue("Pathfinder::eResult","RESULT_ALL_GOOD",&complete)!=DK2ML_OK||complete!=0||
+    api->GetEnumValue("eCollisionFlags","COL_SOLID",&solid)!=DK2ML_OK||solid!=2||
+    api->GetEnumValue("eCollisionFlags","COL_MOVEMENT_BLOCK",&blocked)!=DK2ML_OK||blocked!=4)return false;
+ door_get_path=(DoorGetPathFn)route;
+ door_point_clear=(DoorPointClearFn)clear;
+ door_line_blocked=(DoorLineBlockedFn)line;
+ door_move_mask=(unsigned)(solid|blocked);
+ return true;
+}
+
+typedef struct {DoorGround point; float lateral,approach;} DoorCandidate;
+
+static int door_candidate_order(const void *left,const void *right) {
+ const DoorCandidate *a=left,*b=right;
+ if(a->lateral!=b->lateral)return a->lateral>b->lateral?-1:1;
+ return (a->approach>b->approach)-(a->approach<b->approach);
+}
+
+static bool door_open_at(uintptr_t human,uint32_t door,DoorGround point,DoorQueryResult *result) {
+ uint32_t target=door_query_candidate((DoorQueryFn)position_query_fn,(void*)human,false,
+     point.x,.11f,point.z,result);
+ return door_query_open_candidate(door,target,result);
+}
+
+// Replay the native route through the same waypoint builder used for drawn paths.
+static bool position_build_solo(uintptr_t human,const float body[3],DoorGround goal,
+                                const DoorRoutePoint route[],int count) {
+ PositionPlan *plan=&position_request;
+ if(!clone_door_path(human+0xd90,plan->path,plan->arrays))return false;
+ unsigned char *path=plan->path;
+ DoorGround start={body[0],body[2]};
+ int one=1,zero=0;
+ memcpy(plan->arrays[0],body,12);memset(plan->arrays[1],0,12);memcpy(plan->arrays[2],&start,8);
+ memcpy(path+20,&zero,4);memcpy(path+56,&one,4);memcpy(path+80,&one,4);
+ memcpy(path+112,&one,4);memcpy(path+120,&start,8);
+
+ unsigned char actions[32*84]={0};
+ typedef void(*add_fn)(void*,void*,float,float,int*,int*,void*,int,int*);
+ DoorGround previous=start;
+ for(int i=0;i<=count;++i) {
+  DoorGround next=i==count?goal:(DoorGround){route[i].x,route[i].z};
+  if(!isfinite(next.x)||!isfinite(next.z))return false;
+  if(hypotf(next.x-previous.x,next.z-previous.z)<.005f)continue;
+  int modified=0,added=0,generated=0;
+  ((add_fn)path_add_fn)(path,(void*)human,next.x,next.z,&modified,&added,actions,32,&generated);
+  if(generated)return false;
+  previous=next;
+ }
+ ((void(*)(void*))path_end_fn)(path);
+ memcpy(&plan->count,path+56,4);
+ return plan->count>=1&&plan->count<=8192;
+}
+
+static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,uint32_t door,
+                               const DoorGeometry *g,const float body[3]) {
+ uintptr_t finder=0;
+ int width=0,height=0;
+ DoorGround start={body[0],body[2]};
+ DoorCell from;
+ if(!door_get_path||!read_at(client+24,&finder,8)||!finder||
+    !read_at(finder,&width,4)||!read_at(finder+4,&height,4)||width<=0||height<=0||
+    !door_grid_cell(start,width,height,&from)||
+    !door_point_clear((void*)finder,start,door_move_mask))return false;
+
+ DoorCell center;
+ if(!door_grid_cell((DoorGround){g->center[0],g->center[1]},width,height,&center))return false;
+ DoorCandidate candidates[512];
+ unsigned n=0;
+ // Search up to 1.25 m beyond each jamb, on the near side of the door.
+ float extent=g->half+1.25f;
+ float dx=start.x-g->center[0],dz=start.z-g->center[1];
+ float lateral=fabsf(dx*g->along[0]+dz*g->along[1]);
+ float front=(dx*g->normal[0]+dz*g->normal[1])*g->face;
+ if(front>=.15f&&front<=1.15f&&lateral<=extent)
+  candidates[n++]=(DoorCandidate){start,lateral,0};
+ int radius=(int)ceilf(4*hypotf(extent,1.15f));
+ for(int z=center.z-radius;z<=center.z+radius;++z) {
+  for(int x=center.x-radius;x<=center.x+radius;++x) {
+   if(x<0||z<0||x>=width||z>=height)continue;
+   DoorGround point={(x-width/2+.5f)*.25f,(z-height/2+.5f)*.25f};
+   float dx=point.x-g->center[0],dz=point.z-g->center[1];
+   float lateral=fabsf(dx*g->along[0]+dz*g->along[1]);
+   float front=(dx*g->normal[0]+dz*g->normal[1])*g->face;
+   if(front<.15f||front>1.15f||lateral>extent)continue;
+   if(n==sizeof candidates/sizeof candidates[0])return false;
+   candidates[n++]=(DoorCandidate){point,lateral,hypotf(point.x-start.x,point.z-start.z)};
+  }
+ }
+ qsort(candidates,n,sizeof candidates[0],door_candidate_order);
+ for(unsigned i=0;i<n;++i) {
+  DoorGround goal=candidates[i].point;
+  DoorQueryResult result={0};
+  if(!door_open_at(human,door,goal,&result)||!door_point_clear((void*)finder,goal,door_move_mask))continue;
+  DoorRoutePoint route[DOOR_ROUTE_CAPACITY];
+  int count=0;
+  if(door_line_blocked((void*)finder,start,goal,door_move_mask)) {
+   DoorCell to;
+   if(!door_grid_cell(goal,width,height,&to)||
+      door_get_path((void*)finder,from,to,route,&count,DOOR_ROUTE_CAPACITY,door_move_mask,true,0)!=0||
+      count<1||count>DOOR_ROUTE_CAPACITY)continue;
+   DoorGround last={route[count-1].x,route[count-1].z};
+   if(!isfinite(last.x)||!isfinite(last.z)||door_line_blocked((void*)finder,last,goal,door_move_mask))continue;
+  }
+  if(position_build_solo(human,body,goal,route,count)) {
+   const float *end=(const float*)position_request.arrays[0]+3*(position_request.count-1);
+   DoorGround actual={end[0],end[2]};
+   if(hypotf(actual.x-goal.x,actual.z-goal.z)<.06f&&door_open_at(human,door,actual,&result)&&
+      position_prepare_open(owner,door,g->center,result.vectors,result.vectors+3)) {
+    api->Log("Door solo: door=%u endpoint=(%.2f,%.2f) lateral=%.2f route=%s points=%d.",
+             door,actual.x,actual.z,candidates[i].lateral,count?"Pathfinder::GetPath":"direct",position_request.count);
+    return true;
+   }
+  }
+  position_free(&position_request);
+ }
+ return false;
+}
+#endif

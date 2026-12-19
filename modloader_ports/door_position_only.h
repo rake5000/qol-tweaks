@@ -3,7 +3,7 @@
 #include "door_query.h"
 static uintptr_t position_query_fn,position_resize_fn,position_bounds_fn,position_coarse_reserve_fn;
 typedef struct {
- bool active;uintptr_t client,map;uint32_t owner,door;ULONGLONG started;
+ bool active,solo_open;uintptr_t client,map;uint32_t owner,door;ULONGLONG started;
  _Alignas(16) unsigned char path[184],look[4*84];void *arrays[3];int count,staging_index;
 } PositionPlan;
 static PositionPlan position_request,position_buddy;
@@ -72,7 +72,7 @@ static bool position_append_buddy(uintptr_t human,const DoorGeometry *door) {
 }
 // One normal Open action, anchored to the final route point, never the cursor.
 static bool position_prepare_open(uint32_t owner,uint32_t door,const float center[2],const float v1[3],const float v2[3]) {
- if(!owner||!door||position_request.count<2||!position_request.arrays[0])return false;
+ if(!owner||!door||position_request.count<1||!position_request.arrays[0])return false;
  int index=position_request.count-1;const float *end=(const float*)position_request.arrays[0]+index*3;
  float dx=center[0]-end[0],dz=center[1]-end[2],length=hypotf(dx,dz);
  if(!isfinite(length)||length<.001f)return false;
@@ -117,14 +117,19 @@ static bool position_append_retreat(uintptr_t human,const DoorGeometry *breach) 
  for(unsigned i=0;i<3;++i)if(arrays[i])HeapFree(GetProcessHeap(),0,arrays[i]);
  return valid;
 }
+#include "door_solo_route.h"
+
 static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,uintptr_t door,uintptr_t wheel,const float anchor[3]) {
  position_discard();float body[3];uint32_t id=0,door_id=0;
  if(!read_at(human+108,body,12)||!friendly_human(human,client,&id)||!read_at(door+16,&door_id,4)){O_DIAG("END attempt=%u rejected: body/owner/door ID",door_diag_attempt);api->GuiShow((void*)wheel,0);return;}
  float approach[2]={anchor[0],anchor[2]};DoorGeometry reference;
  if(!door_geometry(door,approach,&reference)){O_DIAG("END attempt=%u rejected: geometry",door_diag_attempt);api->GuiShow((void*)wheel,0);return;}
- bool found=false;DoorGeometry chosen={0};
+ uint32_t buddy_id=nearest_door_buddy(human,client);
+ bool solo=buddy_id==0;
+ bool found=solo&&position_find_solo(client,human,id,door_id,&reference,body);
+ DoorGeometry chosen={0};
  // Fixed along-wall distance. Only search body clearance from the wall.
- for(int step=3;step<=13;++step) {
+ for(int step=3;!solo&&step<=13;++step) {
   DoorGeometry candidate;float clearance=step*.05f,v1[3]={0},v2[3]={0};
   if(!door_position_goal(&reference,anchor,door_breach_distance,clearance,&candidate)){O_DIAG("03 candidate=%d rejected: goal validation",step);continue;}
   uint32_t detected=0;
@@ -154,7 +159,7 @@ static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,u
  if(!found){O_DIAG("END attempt=%u rejected: all candidates",door_diag_attempt);position_discard();api->Log("Door hotkey: no reachable opening-valid destination; existing orders preserved.");return;}
  O_DIAG("06 accepted: owner=%u door=%u points=%d",id,door_id,position_request.count);
  // Buddy selection uses current body distance, never a distant future waypoint.
- uint32_t buddy_id=nearest_door_buddy(human,client);uintptr_t buddy=0;uint32_t verified=0;
+ uintptr_t buddy=0;uint32_t verified=0;
  if(buddy_id&&buddy_id<door_entity_limit&&read_at(client+0x2e8+buddy_id*8,&buddy,8)&&friendly_human(buddy,client,&verified)&&verified==buddy_id) {
   float opening[3];memcpy(opening,position_request.look+84+60,12);
   if(!position_build_buddy(buddy,buddy_id,&chosen,opening)||!position_append_buddy(buddy,&chosen)) {
@@ -166,7 +171,7 @@ static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,u
  O_DIAG("07 clear requested owner=%u returned=%d",id,clear_result);
  if(position_buddy.active){clear_result=clear_hovered_plan(position_buddy.owner,client);O_DIAG("07 clear requested buddy=%u returned=%d",position_buddy.owner,clear_result);}
  position_request.client=client;position_request.map=map;position_request.owner=id;position_request.door=door_id;
- position_request.started=GetTickCount64();position_request.active=true;
+ position_request.started=GetTickCount64();position_request.active=true;position_request.solo_open=solo;
  QOL_TRACE("Door 1.4.2: clear requested; waiting for old plan removal.");
 }
 static void position_log_clear_once(unsigned bit,const char *reason,uint32_t id,int count) {
@@ -263,9 +268,16 @@ static void position_only_post(void) {
  if(buddy&&!position_commit_plan(buddy,&position_buddy)) {
   api->Log("Door hotkey: buddy local path commit failed; solo opening retained.");position_free(&position_buddy);buddy=0;
  }
- position_prepare_sync();
+ if(!position_request.solo_open)position_prepare_sync();
  if(!position_commit_local(human)){O_DIAG("END attempt=%u rejected: local commit",door_diag_attempt);api->Log("Door hotkey: local path commit failed; no notification sent.");position_discard();return;}
  typedef void(*notify_fn)(void*,void*,int,int,int,void*,bool);
+ if(position_request.solo_open) {
+  door_sync_track(map,id,position_request.door,(float[2]){0,0},false,-1);
+  ((notify_fn)path_notify_fn)((void*)human,(void*)(human+0xd90),0,position_request.count,1,position_request.look+84,false);
+  api->Log("Door solo: submitted Open for trooper %u.",id);
+  position_discard();
+  return;
+ }
  unsigned char ordered[4*84];position_order_breacher_actions(ordered);
  float sync_target[3];memcpy(sync_target,position_request.look+168+8,12);
  int solo_opening_index=-1;
@@ -319,6 +331,8 @@ static bool init_position_only(void) {
    if(!read_at(image+0x1410c9,bytes,sizeof bytes)||memcmp(bytes,query_call_115,sizeof bytes)||
       !read_at(image+0xa6635,bytes,sizeof bytes)||memcmp(bytes,default_call_115,sizeof bytes))return false;
   }
+  if(init_door_solo_route())api->Log("Door solo: DK2 1.15 pathfinder ready.");
+  else api->Log("Door solo: pathfinder binding or layout guard failed.");
   return install_door_completion_sync();
  }
 
