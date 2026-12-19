@@ -53,7 +53,6 @@ static bool (*checkbox)(const char*,bool*);
 static bool (*slider)(const char*,int,void*,const void*,const void*,const char*,int);
 static void (*text)(const char*,...);static void (*same_line)(float,float);
 static void (*align_text)(void);
-static float (*text_line_height)(void);
 static float (*calc_item_width)(void);
 static float binding_control_width(void){
  float width=calc_item_width?calc_item_width():250.0f;
@@ -244,7 +243,6 @@ int qol_ui_prepare(const DK2ML_API *loader){
  button_ex=button_plain?NULL:(void*)api->ResolveSymbol("ImGui::ButtonEx");checkbox=(void*)api->ResolveSymbol("ImGui::Checkbox");
  slider=(void*)api->ResolveSymbol("ImGui::SliderScalar");text=(void*)api->ResolveSymbol("ImGui::Text");same_line=(void*)api->ResolveSymbol("ImGui::SameLine");
  align_text=(void*)api->ResolveSymbol("ImGui::AlignTextToFramePadding");
- text_line_height=(void*)api->ResolveSymbol("ImGui::GetTextLineHeight");
  calc_item_width=(void*)api->ResolveSymbol("ImGui::CalcItemWidth");
  int64_t t=0;if(api->GetEnumValue("ImGuiDataType_","ImGuiDataType_Float",&t)!=DK2ML_OK)return 1;scalar_float=(int)t;
  if(api->GetEnumValue("ImGuiDataType_","ImGuiDataType_S32",&t)!=DK2ML_OK)return 1;scalar_int=(int)t;

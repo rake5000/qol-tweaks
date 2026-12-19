@@ -2,6 +2,10 @@
 
 Windows x64 native module for Door Kickers 2 1.15 and 1.14 (114-A and 114-B), with DK2 Modloader (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game-speed controls and shared settings.
 
+## Version 0.4.17-dev
+
+- Removes the unused ImGui text line height symbol lookup to avoid a spurious Modloader warning.
+
 ## Version 0.4.16-dev
 
 - Attach the replay settings button whenever the native replay HUD is available, rather than waiting for the replay flag. Log installed XML presence and unresolved GUI items for the reported missing button.
