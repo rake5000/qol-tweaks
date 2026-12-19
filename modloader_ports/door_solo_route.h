@@ -132,7 +132,7 @@ static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,u
   }
  }
  qsort(candidates,n,sizeof candidates[0],door_candidate_order);
- unsigned open_valid=0,clear=0,routed=0;
+ unsigned open_valid=0,clear=0,routed=0,built=0,endpoint_valid=0;
  for(unsigned i=0;i<n;++i) {
   DoorGround goal=candidates[i].point;
   DoorQueryResult result={0};
@@ -152,19 +152,28 @@ static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,u
   }
   ++routed;
   if(position_build_solo(human,body,goal,route,count)) {
+   ++built;
    const float *end=(const float*)position_request.arrays[0]+3*(position_request.count-1);
    DoorGround actual={end[0],end[2]};
-   if(hypotf(actual.x-goal.x,actual.z-goal.z)<.06f&&door_open_at(human,door,actual,&result)&&
+   DoorCandidate actual_candidate;
+   // The waypoint builder may move the last point within a navigation cell.
+   // Accept that correction only if the endpoint still belongs to this setup tier.
+   bool valid=door_local_candidate(g,actual,start,&actual_candidate)&&
+              actual_candidate.tier==candidates[i].tier&&
+              hypotf(actual.x-goal.x,actual.z-goal.z)<=.25f&&
+              door_point_clear((void*)finder,actual,door_move_mask);
+   if(valid)++endpoint_valid;
+   if(valid&&door_open_at(human,door,actual,&result)&&
       position_prepare_open(owner,door,g->center,result.vectors,result.vectors+3)) {
     api->Log("Door solo: door=%u endpoint=(%.2f,%.2f) lateral=%.2f route=%s points=%d.",
-             door,actual.x,actual.z,candidates[i].lateral,count?"Pathfinder::GetPath":"direct",position_request.count);
+             door,actual.x,actual.z,actual_candidate.lateral,count?"Pathfinder::GetPath":"direct",position_request.count);
     return true;
    }
   }
   position_free(&position_request);
  }
- api->Log("Door solo: door=%u cursor side=%+.0f candidates=%u open-valid=%u clear=%u routed=%u; no plan accepted.",
-          door,g->side,n,open_valid,clear,routed);
+ api->Log("Door solo: door=%u cursor side=%+.0f candidates=%u open-valid=%u clear=%u routed=%u built=%u endpoint-valid=%u; no plan accepted.",
+          door,g->side,n,open_valid,clear,routed,built,endpoint_valid);
  return false;
 }
 #endif
