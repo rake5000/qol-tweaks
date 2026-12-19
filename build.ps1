@@ -14,8 +14,8 @@ New-Item -ItemType Directory -Force -Path $build | Out-Null
 # Only stage the replay button assets. Workshop metadata stays with the installed package.
 $replayAssets = @(
     'gui/r5k_replay_settings.xml'
-    'textures/gui/rake5000_replay_settings_normal.tga'
-    'textures/gui/rake5000_replay_settings_hover.tga'
+    'textures/gui/rake5000_modules_normal.tga'
+    'textures/gui/rake5000_modules_hover.tga'
 )
 foreach ($relative in $replayAssets) {
     $asset = Join-Path $project "package/$relative"

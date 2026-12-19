@@ -265,8 +265,19 @@ static void frame(const DK2ML_Event *event,void *user) {
     (void)event;(void)user;
     apply_speed_default();
     replay_settings_attach(&replay_button,api,open_replay_settings);
+    const bool replaying=api->IsReplaying&&api->IsReplaying()!=0;
+    if(replaying&&replay_button.attached){
+        RECT bounds;
+        HWND hwnd=api->GetGameWindow?api->GetGameWindow():NULL;
+        float half_width=0.0f;
+        if(hwnd&&GetClientRect(hwnd,&bounds)&&bounds.bottom>bounds.top){
+            // DK2's GUI coordinates use a 1440-unit reference height.
+            half_width=720.0f*(bounds.right-bounds.left)/(bounds.bottom-bounds.top);
+        }
+        replay_settings_place(&replay_button,api,half_width);
+    }
     if(window_open&&!replay_settings_window_allowed(window_from_replay,
-          api->IsGameMenuOpen()!=0,api->IsReplaying&&api->IsReplaying()!=0))window_open=false;
+          api->IsGameMenuOpen()!=0,replaying))window_open=false;
     if(!window_open)window_from_replay=false;
     if(!window_open){
 #ifdef R5K_QOL_UI

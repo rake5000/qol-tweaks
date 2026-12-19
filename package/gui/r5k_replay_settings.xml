@@ -1,14 +1,13 @@
-<!-- Independent GUI document, attached to HUD_Replay_Full by QOL Tweaks.
-     Left of playback controls to leave the right-hand replay mod buttons alone. -->
+<!-- QOL Tweaks attaches this to HUD_Replay_Full. The XML origin is the left fallback. -->
 <GUIItems>
     <Item name="#r5k_replay_settings" origin="-876 0" hidden="true">
         <Button name="#r5k_replay_settings_button" sizeX="80" sizeY="80" tooltip="Rake5000 mod settings">
-            <RenderObject2D texture="data/textures/gui/rake5000_replay_settings_normal.tga"/>
+            <RenderObject2D texture="data/textures/gui/rake5000_modules_normal.tga"/>
             <OnHover>
-                <RenderObject2D texture="data/textures/gui/rake5000_replay_settings_hover.tga"/>
+                <RenderObject2D texture="data/textures/gui/rake5000_modules_hover.tga"/>
             </OnHover>
             <OnClick>
-                <RenderObject2D texture="data/textures/gui/rake5000_replay_settings_hover.tga" scaleX="0.9" scaleY="0.9"/>
+                <RenderObject2D texture="data/textures/gui/rake5000_modules_hover.tga" scaleX="0.9" scaleY="0.9"/>
                 <Action type="Callback" target="#r5k_replay_settings"/>
             </OnClick>
         </Button>
