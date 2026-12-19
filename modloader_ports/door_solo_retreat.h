@@ -83,6 +83,17 @@ static bool door_plan_retreat(PositionPlan *plan,uintptr_t client,uintptr_t huma
  return false;
 }
 
+static void door_prepare_arrival_look(void) {
+ const float *points=position_request.arrays[0];
+ const DoorGeometry *g=&position_request.geometry;
+ int opening=position_request.staging_index;
+ position_seed_door_look(&position_request,g,points,position_request.owner);
+ unsigned char *pie=position_request.look+168;
+ memcpy(pie,position_request.look,84);
+ memcpy(pie+60,position_request.look+84+60,12);
+ memcpy(pie+72,&opening,4);
+}
+
 static bool door_queue_retreat(uintptr_t human) {
  if(!door_sync_hold_ready)return false;
  int opening=position_request.count-1;
@@ -96,13 +107,6 @@ static bool door_queue_retreat(uintptr_t human) {
  memcpy((char*)position_request.arrays[1]+(opening+1)*12,(char*)retreat.arrays[1]+12,(size_t)legs*12);
  position_request.count+=legs;
  position_free(&retreat);
- // Keep the 1.15 handoff's arrival aim, Open, and retreat aim at the exact
- // opening anchor. The approach follows the native travel heading.
- position_seed_door_look(&position_request,g,points,position_request.owner);
- unsigned char *pie=position_request.look+168;
- memcpy(pie,position_request.look,84);
- memcpy(pie+60,position_request.look+84+60,12);
- memcpy(pie+72,&opening,4);
  return true;
 }
 

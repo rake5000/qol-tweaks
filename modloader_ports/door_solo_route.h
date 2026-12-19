@@ -12,7 +12,7 @@ typedef bool (*DoorLineBlockedFn)(void *,DoorGround,DoorGround,unsigned);
 static DoorGetPathFn door_get_path;
 static DoorPointClearFn door_point_clear;
 static DoorLineBlockedFn door_line_blocked;
-static unsigned door_move_mask;
+static unsigned door_move_mask,door_vision_mask;
 enum { DOOR_ROUTE_CAPACITY=256 };
 
 static bool door_grid_cell(DoorGround point,int width,int height,DoorCell *cell) {
@@ -23,7 +23,7 @@ static bool door_grid_cell(DoorGround point,int width,int height,DoorCell *cell)
 }
 
 static bool init_door_solo_route(void) {
- int64_t complete=-1,solid=0,blocked=0;
+ int64_t complete=-1,solid=0,blocked=0,vision=0;
  uintptr_t route=(uintptr_t)api->ResolveSymbol("Pathfinder::GetPath");
  uintptr_t clear=(uintptr_t)api->ResolveSymbol("Pathfinder::IsPointClear");
  uintptr_t line=(uintptr_t)api->ResolveSymbol("Pathfinder::LineHitsAny");
@@ -34,11 +34,13 @@ static bool init_door_solo_route(void) {
     api->GetTypeSize("Vector3")!=sizeof(DoorRoutePoint)||
     api->GetEnumValue("Pathfinder::eResult","RESULT_ALL_GOOD",&complete)!=DK2ML_OK||complete!=0||
     api->GetEnumValue("eCollisionFlags","COL_SOLID",&solid)!=DK2ML_OK||solid!=2||
-    api->GetEnumValue("eCollisionFlags","COL_MOVEMENT_BLOCK",&blocked)!=DK2ML_OK||blocked!=4)return false;
+    api->GetEnumValue("eCollisionFlags","COL_MOVEMENT_BLOCK",&blocked)!=DK2ML_OK||blocked!=4||
+    api->GetEnumValue("eCollisionFlags","COL_VISION_BLOCK",&vision)!=DK2ML_OK||vision!=8)return false;
  door_get_path=(DoorGetPathFn)route;
  door_point_clear=(DoorPointClearFn)clear;
  door_line_blocked=(DoorLineBlockedFn)line;
  door_move_mask=(unsigned)(solid|blocked);
+ door_vision_mask=(unsigned)vision;
  return true;
 }
 
