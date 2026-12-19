@@ -100,19 +100,14 @@ static bool position_record_native_actions(PositionPlan *plan,int first,
  return true;
 }
 
-static bool position_native_actions_valid(const PositionPlan *plan,uint32_t door) {
- int previous=-1;
+static bool position_native_handles_door(const PositionPlan *plan,uint32_t door) {
  for(int i=0;i<plan->native_action_count;++i) {
   const unsigned char *action=plan->native_actions+(size_t)i*DOOR_ACTION_SIZE;
-  uint32_t target=0;
-  int index=-1;
-  memcpy(&target,action+4,4);memcpy(&index,action+72,4);
-  // The final Open owns the destination door. Other native actions are
-  // kept in their original order and at their original path indices.
-  if(target==door||index<0||index<previous||index>=plan->count-1)return false;
-  previous=index;
+  uint32_t type=0,target=0;
+  memcpy(&type,action,4);memcpy(&target,action+4,4);
+  if(target==door&&(type==20||type==21))return true;
  }
- return true;
+ return false;
 }
 
 // Like Click to Move, feed each route leg to the native drawing code in
@@ -209,7 +204,7 @@ static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,u
   if(door_local_candidate(g,middle,start,&candidates[n]))++n;
  }
  qsort(candidates,n,sizeof candidates[0],door_candidate_order);
- unsigned open_valid=0,clear=0,routed=0,built=0,endpoint_valid=0,actions_rejected=0;
+ unsigned open_valid=0,clear=0,routed=0,built=0,endpoint_valid=0;
  float closest_endpoint=INFINITY;
  for(unsigned i=0;i<n;++i) {
   DoorGround goal=candidates[i].point;
@@ -224,11 +219,7 @@ static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,u
   ++routed;
   if(position_build_solo(&position_request,human,body,goal,route,count,true)) {
    ++built;
-   if(!position_native_actions_valid(&position_request,door)) {
-    ++actions_rejected;
-    position_free(&position_request);
-    continue;
-   }
+   bool native_handles_door=position_native_handles_door(&position_request,door);
    const float *end=(const float*)position_request.arrays[0]+3*(position_request.count-1);
    DoorGround actual={end[0],end[2]};
    DoorCandidate actual_candidate;
@@ -240,10 +231,11 @@ static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,u
               actual_candidate.tier==candidates[i].tier&&
               offset<=.40f&&
               door_point_clear((void*)finder,actual,door_move_mask);
-   if(valid)valid=door_open_at(human,door,actual,&result);
+   if(valid&&!native_handles_door)valid=door_open_at(human,door,actual,&result);
    if(valid)++endpoint_valid;
-   if(valid&&
-      position_prepare_open(owner,door,g->center,result.vectors,result.vectors+3)) {
+   if(valid&&(native_handles_door||
+      position_prepare_open(owner,door,g->center,result.vectors,result.vectors+3))) {
+    position_request.native_door_action=native_handles_door;
     api->Log("Door solo: door=%u cursor side=%+.0f setup=%s start=(%.2f,%.2f) goal=(%.2f,%.2f) endpoint=(%.2f,%.2f) lateral=%.2f route=%s waypoints=%d.",
              door,g->side,actual_candidate.tier?"front":"selected jamb",
              start.x,start.z,goal.x,goal.z,actual.x,actual.z,actual_candidate.lateral,count?"Pathfinder::GetPath":"direct",position_request.count);
@@ -252,8 +244,8 @@ static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,u
   }
   position_free(&position_request);
  }
- api->Log("Door solo: door=%u cursor side=%+.0f candidates=%u open-valid=%u clear=%u routed=%u built=%u actions-rejected=%u endpoint-valid=%u closest endpoint offset=%.2f; no plan accepted.",
-          door,g->side,n,open_valid,clear,routed,built,actions_rejected,endpoint_valid,closest_endpoint);
+ api->Log("Door solo: door=%u cursor side=%+.0f candidates=%u open-valid=%u clear=%u routed=%u built=%u endpoint-valid=%u closest endpoint offset=%.2f; no plan accepted.",
+          door,g->side,n,open_valid,clear,routed,built,endpoint_valid,closest_endpoint);
  return false;
 }
 #endif

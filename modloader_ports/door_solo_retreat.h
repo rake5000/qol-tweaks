@@ -140,7 +140,7 @@ static void door_retreat_post(void) {
    r->owner=0;
    continue;
   }
-  if(!opened)continue;
+  if(!opened||hypotf(body[0]-r->opening[0],body[2]-r->opening[1])>.25f)continue;
   if(!r->opened_since)r->opened_since=now;
   if(now-r->opened_since>2000) {
    api->Log("Door solo: retreat expired waiting for Open to finish for trooper %u.",owner);
@@ -148,7 +148,6 @@ static void door_retreat_post(void) {
    continue;
   }
   if(!can_issue||atomic_load(&clear_all_requested)||atomic_load(&clear_body_id)==owner||
-     hypotf(body[0]-r->opening[0],body[2]-r->opening[1])>.25f||
      !position_no_actions(client,owner,r->count))continue;
   r->owner=0;
   PositionPlan plan={0};

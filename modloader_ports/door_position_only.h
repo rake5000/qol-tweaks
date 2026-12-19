@@ -4,7 +4,7 @@
 static uintptr_t position_query_fn,position_resize_fn,position_bounds_fn,position_coarse_reserve_fn;
 enum { DOOR_NATIVE_ACTION_CAPACITY=128, DOOR_ACTION_SIZE=84 };
 typedef struct {
- bool active,solo_open;uintptr_t client,map;uint32_t owner,door;ULONGLONG started;
+ bool active,solo_open,native_door_action;uintptr_t client,map;uint32_t owner,door;ULONGLONG started;
  DoorGeometry geometry;
  _Alignas(16) unsigned char path[184],look[4*84];void *arrays[3];int count,staging_index;
  unsigned char native_actions[DOOR_NATIVE_ACTION_CAPACITY*DOOR_ACTION_SIZE];
@@ -295,27 +295,33 @@ static void position_only_post(void) {
  }
  if(!position_request.solo_open)position_prepare_sync();
  int opening_index=position_request.count-1;
- bool queued_retreat=position_request.solo_open&&door_queue_retreat(human);
+ bool queued_retreat=position_request.solo_open&&!position_request.native_door_action&&door_queue_retreat(human);
  if(!position_commit_local(human)){O_DIAG("END attempt=%u rejected: local commit",door_diag_attempt);api->Log("Door hotkey: local path commit failed; no notification sent.");position_discard();return;}
  typedef void(*notify_fn)(void*,void*,int,int,int,void*,bool);
  if(position_request.solo_open) {
   door_sync_track(map,id,position_request.door,position_request.geometry.center,false,queued_retreat?opening_index:-1);
   unsigned char actions[(DOOR_NATIVE_ACTION_CAPACITY+3)*DOOR_ACTION_SIZE];
   int native_count=position_request.native_action_count;
+  int finish_count=0;
   memcpy(actions,position_request.native_actions,(size_t)native_count*DOOR_ACTION_SIZE);
   unsigned char *finish=actions+(size_t)native_count*DOOR_ACTION_SIZE;
   if(queued_retreat) {
    unsigned char ordered[4*84];
    position_order_breacher_actions(ordered);
    memcpy(finish,ordered+84,3*DOOR_ACTION_SIZE);
+   finish_count=3;
   }else{
    door_arm_retreat(client,map,human,id);
-   memcpy(finish,position_request.look+84,DOOR_ACTION_SIZE);
+   if(!position_request.native_door_action) {
+    memcpy(finish,position_request.look+84,DOOR_ACTION_SIZE);
+    finish_count=1;
+   }
   }
   ((notify_fn)path_notify_fn)((void*)human,(void*)(human+0xd90),0,position_request.count,
-                            native_count+(queued_retreat?3:1),actions,false);
-  api->Log("Door solo: submitted Open for trooper %u after %d native approach actions (%s).",
-           id,native_count,queued_retreat?"retreat queued":"retreat checked after Open");
+                            native_count+finish_count,actions,false);
+  api->Log("Door solo: submitted %d native approach actions for trooper %u (%s, %s).",
+           native_count,id,finish_count?"Open appended":"destination handled by native route",
+           queued_retreat?"retreat queued":"retreat checked after opening");
   position_discard();
   return;
  }
