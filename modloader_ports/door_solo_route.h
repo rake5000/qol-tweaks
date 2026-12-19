@@ -67,7 +67,8 @@ static bool door_open_at(uintptr_t human,uint32_t door,DoorGround point,DoorQuer
  return door_query_open_candidate(door,target,result);
 }
 
-// Replay the native route through the same waypoint builder used for drawn paths.
+// Like Click to Move, feed each route leg to the native drawing code in
+// evenly spaced samples no more than 0.30 m apart.
 static bool position_build_solo(uintptr_t human,const float body[3],DoorGround goal,
                                 const DoorRoutePoint route[],int count) {
  PositionPlan *plan=&position_request;
@@ -82,13 +83,21 @@ static bool position_build_solo(uintptr_t human,const float body[3],DoorGround g
  unsigned char actions[32*84]={0};
  typedef void(*add_fn)(void*,void*,float,float,int*,int*,void*,int,int*);
  DoorGround previous=start;
+ unsigned samples=0;
  for(int i=0;i<=count;++i) {
   DoorGround next=i==count?goal:(DoorGround){route[i].x,route[i].z};
-  if(!isfinite(next.x)||!isfinite(next.z))return false;
-  if(hypotf(next.x-previous.x,next.z-previous.z)<.005f)continue;
-  int modified=0,added=0,generated=0;
-  ((add_fn)path_add_fn)(path,(void*)human,next.x,next.z,&modified,&added,actions,32,&generated);
-  if(generated)return false;
+  float dx=next.x-previous.x,dz=next.z-previous.z;
+  float steps=ceilf(hypotf(dx,dz)/.30f);
+  if(!isfinite(steps)||steps>8190-samples)return false;
+  unsigned segments=(unsigned)steps;
+  samples+=segments;
+  for(unsigned j=1;j<=segments;++j) {
+   float t=(float)j/segments;
+   int modified=0,added=0,generated=0;
+   memset(actions,0,sizeof actions);
+   ((add_fn)path_add_fn)(path,(void*)human,previous.x+t*dx,previous.z+t*dz,&modified,&added,actions,32,&generated);
+   if(generated)return false;
+  }
   previous=next;
  }
  ((void(*)(void*))path_end_fn)(path);
