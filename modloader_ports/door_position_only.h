@@ -3,7 +3,7 @@
 #include "door_query.h"
 static uintptr_t position_query_fn,position_resize_fn,position_bounds_fn,position_coarse_reserve_fn;
 enum { DOOR_NATIVE_ACTION_CAPACITY=128, DOOR_ACTION_SIZE=84,
-       DOOR_PACKET_ACTION_CAPACITY=DOOR_NATIVE_ACTION_CAPACITY+5 };
+       DOOR_PACKET_ACTION_CAPACITY=DOOR_NATIVE_ACTION_CAPACITY+4 };
 typedef struct {
  bool active,retreat_queued,native_door_action;uintptr_t client,map;uint32_t owner,door;ULONGLONG started;
  DoorActionChoice finish;
@@ -121,7 +121,7 @@ static bool position_commit_plan(uintptr_t human,const PositionPlan *plan) {
  memset((void*)(human+0xd84),0,12);
  return true;
 }
-// Gate at staging, reapply pie after D, then maintain it at the center-check endpoint.
+// Gate at staging and reapply the same aim for the center-check movement.
 static bool position_prepare_sync(void) {
  uint32_t zero=0;memcpy(position_request.look+84+56,&zero,4);memcpy(position_request.look+168+56,&zero,4);
  PositionPlan *plan=&position_buddy;int stage=plan->staging_index,last=plan->count-1;
@@ -133,9 +133,6 @@ static bool position_prepare_sync(void) {
  memcpy(ready+60,origin,12);memcpy(ready+72,&stage,4);memcpy(ready+80,&wait,2);
  unsigned char *moving=plan->look+168;memcpy(moving,plan->look,84);
  memcpy(moving+60,origin,12);memcpy(moving+72,&stage,4);memcpy(moving+56,&zero,4);
- origin[0]=points[last*3];origin[2]=points[last*3+2];
- unsigned char *arrival=plan->look+252;memcpy(arrival,moving,84);
- memcpy(arrival+60,origin,12);memcpy(arrival+72,&last,4);
  // Look types keep aiming while D waits; Open itself remains ungated.
  memcpy(position_request.look+168+56,&d,4);return true;
 }
@@ -269,12 +266,7 @@ static int position_buddy_sync_actions(const PositionPlan *plan,unsigned char *a
  memcpy(actions+prefix+DOOR_ACTION_SIZE,plan->look+DOOR_ACTION_SIZE,2*DOOR_ACTION_SIZE);
  memcpy(actions+prefix+3*DOOR_ACTION_SIZE,plan->native_actions+(size_t)before*DOOR_ACTION_SIZE,
         (size_t)after*DOOR_ACTION_SIZE);
- int count=approach+after+3;
- if(plan->staging_index<plan->count-1) {
-  memcpy(actions+(size_t)count*DOOR_ACTION_SIZE,plan->look+3*DOOR_ACTION_SIZE,DOOR_ACTION_SIZE);
-  ++count;
- }
- return count;
+ return approach+after+3;
 }
 
 static void position_only_post(void) {

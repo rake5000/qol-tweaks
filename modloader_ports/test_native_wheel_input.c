@@ -64,8 +64,8 @@ static void reset(void){
         number(simple_events[i],64,(const unsigned[]){8,1,9,0}[i]);
     }
 }
-// Exercise the actual O synchronization builder: the final buddy waypoint
-// must be a persistent ungated pie, not the former Wait for clear.
+// The buddy keeps the staging aim through the center-check without an
+// additional action at the final waypoint.
 static uint32_t door_action_field(const unsigned char *actions,unsigned slot,unsigned offset){
     uint32_t result;memcpy(&result,actions+slot*84+offset,4);return result;
 }
@@ -82,29 +82,28 @@ static void test_door_without_wait_for_clear(void){
     position_buddy.staging_index=1;position_buddy.count=3;position_buddy.arrays[0]=route;
     assert(position_prepare_sync());
     assert(sizeof position_buddy.look/84==4);
-    const uint32_t types[]={6,7,6,6},codes[]={0,4,0,0},indices[]={0,1,1,2};
-    for(unsigned i=0;i<4;i++){
+    const uint32_t types[]={6,7,6},codes[]={0,4,0},indices[]={0,1,1};
+    for(unsigned i=0;i<3;i++){
         assert(door_action_field(position_buddy.look,i,0)==types[i]);
         assert(door_action_field(position_buddy.look,i,56)==codes[i]);
         assert(door_action_field(position_buddy.look,i,72)==indices[i]);
         assert(door_action_field(position_buddy.look,i,48)==42);
     }
-    assert(memcmp(position_buddy.look+252+8,target,12)==0);
-    assert(memcmp(position_buddy.look+252+60,route+6,12)==0);
+    assert(memcmp(position_buddy.look+168+8,target,12)==0);
+    assert(memcmp(position_buddy.look+168+60,route+3,12)==0);
     position_buddy.native_action_count=2;
     position_buddy.staging_native_count=1;
     number(position_buddy.native_actions,0,20);
     number(position_buddy.native_actions+84,0,21);
     number(position_buddy.native_actions+84,72,2);
-    unsigned char buddy_actions[6*84];
-    assert(position_buddy_sync_actions(&position_buddy,buddy_actions)==6);
+    unsigned char buddy_actions[5*84];
+    assert(position_buddy_sync_actions(&position_buddy,buddy_actions)==5);
     assert(door_action_field(buddy_actions,0,0)==20);
     assert(door_action_field(buddy_actions,1,0)==6 && door_action_field(buddy_actions,1,72)==1);
     assert(door_action_field(buddy_actions,1,56)==0 && memcmp(buddy_actions+84+8,target,12)==0);
     assert(door_action_field(buddy_actions,2,0)==7 && door_action_field(buddy_actions,2,56)==4);
     assert(door_action_field(buddy_actions,3,0)==6 && door_action_field(buddy_actions,3,72)==1);
     assert(door_action_field(buddy_actions,4,0)==21 && door_action_field(buddy_actions,4,72)==2);
-    assert(door_action_field(buddy_actions,5,0)==6 && door_action_field(buddy_actions,5,72)==2);
     unsigned char ordered[4*84];position_order_breacher_actions(ordered);
     assert(door_action_field(ordered,1,0)==6 && door_action_field(ordered,1,56)==4);
     assert(door_action_field(ordered,2,0)==21 && door_action_field(ordered,2,56)==0);
@@ -115,7 +114,7 @@ static void test_door_without_wait_for_clear(void){
     assert(door_action_field(ordered,1,56)==0 && door_action_field(ordered,2,0)==21);
     memset(&position_request,0,sizeof position_request);
     memset(&position_buddy,0,sizeof position_buddy);
-    puts("PASS: O retains D staging, opening and arrival pie without automatic Wait for clear; solo sequence remains ungated.");
+    puts("PASS: O retains staging aim and D, then opens and center-checks without a duplicate final buddy aim.");
 }
 // Exercise the real relocation anchor selector with the captured server
 // path and marker. The stale origin must not be used, and marker Y is not
@@ -363,6 +362,9 @@ static void test_door_approach_look(void) {
 
 int main(void){
     test_door_approach_look();
+    const DoorBuddyCandidate close_setup={.gap=.25f,.ring=0,.rank=4};
+    const DoorBuddyCandidate distant_sight={.gap=.50f,.ring=5,.rank=0};
+    assert(position_buddy_distance_order(&close_setup,&distant_sight)<0);
     float fallback_end[]={1,0,2};
     position_request.count=1;
     position_request.arrays[0]=fallback_end;
