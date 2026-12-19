@@ -343,11 +343,10 @@ int main(void){
     assert(!door_retreat_outside(&retreat_door,crossing_route,3));
     float paired_route[]={0,0,.4f, 0,0,.6f, -.3f,0,.6f};
     PositionPlan opener={.geometry=retreat_door,.count=3,.staging_index=1,.arrays={paired_route}};
-    DoorGround sight={0,.15f};
-    assert(position_buddy_clear(&opener,(DoorGround){.3f,.8f},sight,.225f));
-    assert(!position_buddy_clear(&opener,(DoorGround){0,.95f},sight,.225f));
-    assert(!position_buddy_clear(&opener,(DoorGround){.1f,.65f},sight,.225f));
-    assert(!position_buddy_clear(&opener,(DoorGround){-.35f,.65f},sight,.225f));
+    assert(position_buddy_clear(&opener,(DoorGround){.3f,.8f},.225f));
+    assert(position_buddy_clear(&opener,(DoorGround){0,.95f},.225f));
+    assert(!position_buddy_clear(&opener,(DoorGround){.1f,.65f},.225f));
+    assert(!position_buddy_clear(&opener,(DoorGround){-.35f,.65f},.225f));
     test_door_sync_solo_pie();
     test_door_sync_handoff_window();
     test_door_without_wait_for_clear();

@@ -22,14 +22,13 @@ static float door_distance_to_leg(DoorGround point,DoorGround start,DoorGround e
  return hypotf(point.x-start.x-t*dx,point.z-start.z-t*dz);
 }
 
-static bool position_buddy_clear(const PositionPlan *opener,DoorGround goal,DoorGround target,float spacing) {
+static bool position_buddy_clear(const PositionPlan *opener,DoorGround goal,float spacing) {
  const DoorGeometry *g=&opener->geometry;
  const float *route=opener->arrays[0],*end=route+3*opener->staging_index;
  DoorGround opening={end[0],end[2]};
  float separation=hypotf(goal.x-opening.x,goal.z-opening.z);
  float back=((goal.x-opening.x)*g->normal[0]+(goal.z-opening.z)*g->normal[1])*g->face;
- if(!isfinite(separation)||separation<spacing||separation>1.5f||back<-.025f||
-    door_distance_to_leg(opening,goal,target)<spacing*.5f+.025f)return false;
+ if(!isfinite(separation)||separation<spacing||separation>1.5f||back<-.025f)return false;
 
  // Leave room for the opener to finish the approach and take the retreat.
  float approach_length=0;
@@ -45,6 +44,16 @@ static bool position_buddy_clear(const PositionPlan *opener,DoorGround goal,Door
  return true;
 }
 
+static bool position_buddy_has_sight(void *finder,DoorGround start,DoorGround opening,
+                                    const DoorGeometry *g,float spacing) {
+ // The target door is closed while plotting. Check the unobstructed line
+ // toward the near side of the opening, one navigation cell off the wall.
+ float depth=.30f*g->face;
+ DoorGround target={g->center[0]+g->normal[0]*depth,g->center[1]+g->normal[1]*depth};
+ return door_distance_to_leg(opening,start,target)>=spacing*.5f+.025f&&
+        !door_line_blocked(finder,start,target,door_vision_mask);
+}
+
 typedef struct {DoorGround point;float gap;} DoorBuddyCandidate;
 static int position_buddy_distance_order(const void *left,const void *right) {
  const DoorBuddyCandidate *a=left,*b=right;
@@ -56,7 +65,11 @@ static void position_find_buddy(uintptr_t client,uintptr_t human,const PositionP
  uintptr_t buddy=0,finder=0;
  int width=0,height=0;
  float body[3];
- if(!id||id>=door_entity_limit||!read_at(client+0x2e8+id*8,&buddy,8)||
+ if(!id) {
+  api->Log("Door buddy: no eligible teammate within 1.50 m of the opener.");
+  return;
+ }
+ if(id>=door_entity_limit||!read_at(client+0x2e8+id*8,&buddy,8)||
     !friendly_human(buddy,client,&verified)||verified!=id||!read_at(buddy+108,body,12)||
     !read_at(client+24,&finder,8)||!finder||!read_at(finder,&width,4)||!read_at(finder+4,&height,4)||
     width<=0||height<=0)return;
@@ -67,45 +80,50 @@ static void position_find_buddy(uintptr_t client,uintptr_t human,const PositionP
  float core=position_buddy_core_spacing(),spacing=core+.025f;
  float preferred=fmaxf(spacing,door_buddy_spacing)*g->face;
  DoorGround ideal={opening.x+g->normal[0]*preferred,opening.z+g->normal[1]*preferred};
- // Test the sightline up to the near face. The closed target door itself
- // must not obscure the approach side of its opening.
- DoorGround target={g->center[0]+g->normal[0]*g->face*.15f,
-                    g->center[1]+g->normal[1]*g->face*.15f};
  DoorBuddyCandidate candidates[627];
  unsigned n=0;
  candidates[n++]=(DoorBuddyCandidate){ideal,0};
- if(position_buddy_clear(opener,start,target,spacing))
+ if(position_buddy_clear(opener,start,spacing))
   candidates[n++]=(DoorBuddyCandidate){start,hypotf(start.x-opening.x,start.z-opening.z)};
  for(int z=-12;z<=12;++z)for(int x=-12;x<=12;++x) {
   DoorGround point={opening.x+x*.125f,opening.z+z*.125f};
-  if(position_buddy_clear(opener,point,target,spacing))
+  if(position_buddy_clear(opener,point,spacing))
    candidates[n++]=(DoorBuddyCandidate){point,hypotf(point.x-opening.x,point.z-opening.z)};
  }
  qsort(candidates+1,n-1,sizeof candidates[0],position_buddy_distance_order);
- for(unsigned i=0;i<n;++i) {
-  DoorGround goal=candidates[i].point;
-  DoorRoutePoint route[DOOR_ROUTE_CAPACITY];
-  int count=0;
-  if(!position_buddy_clear(opener,goal,target,spacing)||
-     door_line_blocked((void*)finder,goal,target,door_vision_mask)||
-     !door_find_move_route((void*)finder,width,height,start,goal,route,&count))continue;
-  if(position_build_solo(&position_buddy,buddy,body,goal,route,count,true)&&
-     !position_native_handles_door(&position_buddy,opener->door)) {
-   const float *actual=(const float*)position_buddy.arrays[0]+3*(position_buddy.count-1);
-   DoorGround stage={actual[0],actual[2]};
-   if(hypotf(stage.x-goal.x,stage.z-goal.z)<=.125f&&position_buddy_clear(opener,stage,target,spacing)&&
-      !door_line_blocked((void*)finder,stage,target,door_vision_mask)) {
-    position_buddy.owner=id;
-    position_buddy.staging_index=position_buddy.count-1;
-    position_buddy.active=true;
-    position_seed_door_look(&position_buddy,g,body,id);
-    api->Log("Door buddy: trooper=%u endpoint=(%.2f,%.2f) core-spacing=%.2f gap=%.2f route points=%d.",
-             id,stage.x,stage.z,core,hypotf(stage.x-opening.x,stage.z-opening.z),position_buddy.count);
-    return;
+ unsigned routed=0,built=0;
+ // Prefer sight at the ideal setup or a nearby alternative. If none can
+ // see the closed doorway, use the closest reachable spacing-safe setup.
+ for(unsigned pass=0;pass<2;++pass) {
+  for(unsigned i=pass==0?0:1;i<n;++i) {
+   DoorGround goal=candidates[i].point;
+   DoorRoutePoint route[DOOR_ROUTE_CAPACITY];
+   int count=0;
+   if(!position_buddy_clear(opener,goal,spacing)||
+      (pass==0&&!position_buddy_has_sight((void*)finder,goal,opening,g,spacing))||
+      !door_find_move_route((void*)finder,width,height,start,goal,route,&count))continue;
+   ++routed;
+   if(position_build_solo(&position_buddy,buddy,body,goal,route,count,true)&&
+      !position_native_handles_door(&position_buddy,opener->door)) {
+    ++built;
+    const float *actual=(const float*)position_buddy.arrays[0]+3*(position_buddy.count-1);
+    DoorGround stage={actual[0],actual[2]};
+    if(hypotf(stage.x-goal.x,stage.z-goal.z)<=.40f&&position_buddy_clear(opener,stage,spacing)&&
+       (pass!=0||position_buddy_has_sight((void*)finder,stage,opening,g,spacing))) {
+     position_buddy.owner=id;
+     position_buddy.staging_index=position_buddy.count-1;
+     position_buddy.active=true;
+     position_seed_door_look(&position_buddy,g,body,id);
+     api->Log("Door buddy: trooper=%u endpoint=(%.2f,%.2f) core-spacing=%.2f gap=%.2f route points=%d setup=%s.",
+              id,stage.x,stage.z,core,hypotf(stage.x-opening.x,stage.z-opening.z),position_buddy.count,
+              pass?"closest reachable":"clear sightline");
+     return;
+    }
    }
+   position_free(&position_buddy);
   }
-  position_free(&position_buddy);
  }
- api->Log("Door buddy: no reachable setup for trooper %u; using solo opening.",id);
+ api->Log("Door buddy: no reachable setup for trooper %u (candidates=%u routed=%u built=%u); using solo opening.",
+          id,n,routed,built);
 }
 #endif

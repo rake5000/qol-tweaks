@@ -194,6 +194,7 @@ static void position_only_post(void) {
    position_free(&position_buddy);
   else if(!position_is_cleared(client,buddy,buddy_id)) {
    if(GetTickCount64()-position_request.started<800)return;
+   api->Log("Door buddy: prior orders did not clear for trooper %u; using solo opening.",buddy_id);
    position_free(&position_buddy);
   }
  }
@@ -201,6 +202,7 @@ static void position_only_post(void) {
   api->Log("Door hotkey: local path commit failed; no notification sent.");position_discard();return;
  }
  bool paired=position_buddy.active&&position_commit_plan(buddy,&position_buddy);
+ if(position_buddy.active&&!paired)api->Log("Door buddy: local route commit failed for trooper %u.",buddy_id);
  if(!paired)position_free(&position_buddy);
  paired=position_prepare_sync();
  PositionPlan *plan=&position_request;
