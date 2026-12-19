@@ -81,6 +81,40 @@ static bool door_find_move_route(void *finder,int width,int height,DoorGround st
  return isfinite(last.x)&&isfinite(last.z)&&!door_line_blocked(finder,last,goal,door_move_mask);
 }
 
+static bool position_record_native_actions(PositionPlan *plan,int first,
+                                           const unsigned char *actions,int generated) {
+ if(first<0||first>=8192||generated<0||generated>32)return false;
+ int kept=0;
+ // A native path edit replaces the suffix beginning at first.
+ for(int i=0;i<plan->native_action_count;++i) {
+  unsigned char *record=plan->native_actions+(size_t)i*DOOR_ACTION_SIZE;
+  int index=-1;memcpy(&index,record+72,4);
+  if(index<first) {
+   memmove(plan->native_actions+(size_t)kept*DOOR_ACTION_SIZE,record,DOOR_ACTION_SIZE);
+   ++kept;
+  }
+ }
+ if(generated>DOOR_NATIVE_ACTION_CAPACITY-kept)return false;
+ memcpy(plan->native_actions+(size_t)kept*DOOR_ACTION_SIZE,actions,(size_t)generated*DOOR_ACTION_SIZE);
+ plan->native_action_count=kept+generated;
+ return true;
+}
+
+static bool position_native_actions_valid(const PositionPlan *plan,uint32_t door) {
+ int previous=-1;
+ for(int i=0;i<plan->native_action_count;++i) {
+  const unsigned char *action=plan->native_actions+(size_t)i*DOOR_ACTION_SIZE;
+  uint32_t target=0;
+  int index=-1;
+  memcpy(&target,action+4,4);memcpy(&index,action+72,4);
+  // The final Open owns the destination door. Other native actions are
+  // kept in their original order and at their original path indices.
+  if(target==door||index<0||index<previous||index>=plan->count-1)return false;
+  previous=index;
+ }
+ return true;
+}
+
 // Like Click to Move, feed each route leg to the native drawing code in
 // evenly spaced samples no more than 0.30 m apart.
 static bool position_build_solo(PositionPlan *plan,uintptr_t human,const float body[3],DoorGround goal,
@@ -112,8 +146,16 @@ static bool position_build_solo(PositionPlan *plan,uintptr_t human,const float b
    float t=(float)j/segments;
    int modified=0,added=0,generated=0;
    memset(actions,0,sizeof actions);
+   if(fresh_approach) {
+    float direction=1.0f;int16_t wait=500;
+    for(unsigned k=0;k<32;++k) {
+     memcpy(actions+k*DOOR_ACTION_SIZE+8,&direction,4);
+     memcpy(actions+k*DOOR_ACTION_SIZE+80,&wait,2);
+    }
+   }
    ((add_fn)path_add_fn)(path,(void*)human,previous.x+t*dx,previous.z+t*dz,&modified,&added,actions,32,&generated);
-   if(generated)return false;
+   if(!fresh_approach&&generated)return false;
+   if(fresh_approach&&added>0&&!position_record_native_actions(plan,modified,actions,generated))return false;
   }
   previous=next;
  }
@@ -167,7 +209,7 @@ static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,u
   if(door_local_candidate(g,middle,start,&candidates[n]))++n;
  }
  qsort(candidates,n,sizeof candidates[0],door_candidate_order);
- unsigned open_valid=0,clear=0,routed=0,built=0,endpoint_valid=0;
+ unsigned open_valid=0,clear=0,routed=0,built=0,endpoint_valid=0,actions_rejected=0;
  float closest_endpoint=INFINITY;
  for(unsigned i=0;i<n;++i) {
   DoorGround goal=candidates[i].point;
@@ -182,6 +224,11 @@ static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,u
   ++routed;
   if(position_build_solo(&position_request,human,body,goal,route,count,true)) {
    ++built;
+   if(!position_native_actions_valid(&position_request,door)) {
+    ++actions_rejected;
+    position_free(&position_request);
+    continue;
+   }
    const float *end=(const float*)position_request.arrays[0]+3*(position_request.count-1);
    DoorGround actual={end[0],end[2]};
    DoorCandidate actual_candidate;
@@ -205,8 +252,8 @@ static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,u
   }
   position_free(&position_request);
  }
- api->Log("Door solo: door=%u cursor side=%+.0f candidates=%u open-valid=%u clear=%u routed=%u built=%u endpoint-valid=%u closest endpoint offset=%.2f; no plan accepted.",
-          door,g->side,n,open_valid,clear,routed,built,endpoint_valid,closest_endpoint);
+ api->Log("Door solo: door=%u cursor side=%+.0f candidates=%u open-valid=%u clear=%u routed=%u built=%u actions-rejected=%u endpoint-valid=%u closest endpoint offset=%.2f; no plan accepted.",
+          door,g->side,n,open_valid,clear,routed,built,actions_rejected,endpoint_valid,closest_endpoint);
  return false;
 }
 #endif

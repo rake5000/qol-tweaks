@@ -2,10 +2,13 @@
 #define R5K_DOOR_POSITION_ONLY_H
 #include "door_query.h"
 static uintptr_t position_query_fn,position_resize_fn,position_bounds_fn,position_coarse_reserve_fn;
+enum { DOOR_NATIVE_ACTION_CAPACITY=128, DOOR_ACTION_SIZE=84 };
 typedef struct {
  bool active,solo_open;uintptr_t client,map;uint32_t owner,door;ULONGLONG started;
  DoorGeometry geometry;
  _Alignas(16) unsigned char path[184],look[4*84];void *arrays[3];int count,staging_index;
+ unsigned char native_actions[DOOR_NATIVE_ACTION_CAPACITY*DOOR_ACTION_SIZE];
+ int native_action_count;
 } PositionPlan;
 static PositionPlan position_request,position_buddy;
 typedef struct {
@@ -297,15 +300,22 @@ static void position_only_post(void) {
  typedef void(*notify_fn)(void*,void*,int,int,int,void*,bool);
  if(position_request.solo_open) {
   door_sync_track(map,id,position_request.door,position_request.geometry.center,false,queued_retreat?opening_index:-1);
+  unsigned char actions[(DOOR_NATIVE_ACTION_CAPACITY+3)*DOOR_ACTION_SIZE];
+  int native_count=position_request.native_action_count;
+  memcpy(actions,position_request.native_actions,(size_t)native_count*DOOR_ACTION_SIZE);
+  unsigned char *finish=actions+(size_t)native_count*DOOR_ACTION_SIZE;
   if(queued_retreat) {
    unsigned char ordered[4*84];
    position_order_breacher_actions(ordered);
-   ((notify_fn)path_notify_fn)((void*)human,(void*)(human+0xd90),0,position_request.count,3,ordered+84,false);
+   memcpy(finish,ordered+84,3*DOOR_ACTION_SIZE);
   }else{
    door_arm_retreat(client,map,human,id);
-   ((notify_fn)path_notify_fn)((void*)human,(void*)(human+0xd90),0,position_request.count,1,position_request.look+84,false);
+   memcpy(finish,position_request.look+84,DOOR_ACTION_SIZE);
   }
-  api->Log("Door solo: submitted Open for trooper %u (%s).",id,queued_retreat?"retreat queued":"retreat checked after Open");
+  ((notify_fn)path_notify_fn)((void*)human,(void*)(human+0xd90),0,position_request.count,
+                            native_count+(queued_retreat?3:1),actions,false);
+  api->Log("Door solo: submitted Open for trooper %u after %d native approach actions (%s).",
+           id,native_count,queued_retreat?"retreat queued":"retreat checked after Open");
   position_discard();
   return;
  }

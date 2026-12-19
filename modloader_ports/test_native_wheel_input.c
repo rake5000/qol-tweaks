@@ -322,6 +322,20 @@ static void test_door_selected_side_fallback(void) {
 
 int main(void){
     test_door_selected_side_fallback();
+    PositionPlan routed={.count=20};
+    unsigned char generated[2*DOOR_ACTION_SIZE]={0};
+    number(generated,0,20);
+    number(generated,4,13);
+    number(generated,72,5);
+    number(generated+DOOR_ACTION_SIZE,0,20);
+    number(generated+DOOR_ACTION_SIZE,4,25);
+    number(generated+DOOR_ACTION_SIZE,72,10);
+    assert(position_record_native_actions(&routed,0,generated,2));
+    assert(position_native_actions_valid(&routed,28));
+    assert(!position_native_actions_valid(&routed,25));
+    assert(position_record_native_actions(&routed,9,generated,0));
+    assert(routed.native_action_count==1);
+    assert(position_native_actions_valid(&routed,25));
     const DoorGeometry retreat_door={.normal={0,1},.face=1};
     const float retreat_route[]={0,0,.2f, .3f,0,.3f, .5f,0,.25f};
     const float crossing_route[]={0,0,.2f, .3f,0,-.01f, .5f,0,.25f};
