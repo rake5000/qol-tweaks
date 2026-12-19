@@ -74,4 +74,4 @@ https://github.com/rake5000/qol-tweaks/
 [h1]Credits[/h1]
 Special thanks to gabrweu for creating Door Kickers 2 Modloader.
 
-[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="QOL Tweaks 0.4.14&#10;&#10;- Added an Only unplayed filter to Workshop missions, enabled by default. Turn it off to show previously played maps. Your preference is remembered." languageMod="" tags="UI,Other" ugcId="3846437095"/>
+[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="QOL Tweaks 0.4.19&#10;&#10;- Added access to the Rake5000 mod settings from the replay HUD.&#10;- Now requires Door Kickers 2 v1.15 and DK2 Modloader 2.0.3." languageMod="" tags="UI,Other" ugcId="3846437095"/>
