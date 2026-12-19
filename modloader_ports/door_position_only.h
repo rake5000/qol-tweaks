@@ -300,7 +300,7 @@ static void position_only_post(void) {
   if(queued_retreat) {
    unsigned char ordered[4*84];
    position_order_breacher_actions(ordered);
-   ((notify_fn)path_notify_fn)((void*)human,(void*)(human+0xd90),0,position_request.count,4,ordered,false);
+   ((notify_fn)path_notify_fn)((void*)human,(void*)(human+0xd90),0,position_request.count,3,ordered+84,false);
   }else{
    door_arm_retreat(client,map,human,id);
    ((notify_fn)path_notify_fn)((void*)human,(void*)(human+0xd90),0,position_request.count,1,position_request.look+84,false);
@@ -341,6 +341,7 @@ static bool init_position_only(void) {
    {"Path","m_waypoints",0},{"Path","m_maxPoints",88},{"Path","m_coarseWaypoints",96},
    {"Path","m_pathEndPoint",120},{"Path","m_pathBounds",128},{"Path","m_waypointsRenderObject",144},
    {"Path","m_renderObjectDirtyIndex",160},{"Path","m_bPathRedrawUnconfirmed",168},
+   {"Path","m_pathBlockerEntity",172},{"Path","m_pathBlockerNormal",176},
    {"Waypoints","m_iCurrentIndex",20},{"Waypoints","m_vPoints",40},{"Waypoints","m_vParams",64},
    {"List<Vector2>","m_size",0},{"List<Vector2>","m_list",8},{"List<Vector2>","m_elements",16},
    {"List<Vector2>","m_bUserMemory",20},{"Entity_Common","m_origin",108},

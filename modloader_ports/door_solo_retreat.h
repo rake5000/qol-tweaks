@@ -68,7 +68,7 @@ static bool door_plan_retreat(PositionPlan *plan,uintptr_t client,uintptr_t huma
    DoorRoutePoint route[DOOR_ROUTE_CAPACITY];
    int count=0;
    if(!door_find_move_route((void*)finder,width,height,start,goal,route,&count))continue;
-   if(position_build_solo(plan,human,body,goal,route,count)&&plan->count>=2) {
+   if(position_build_solo(plan,human,body,goal,route,count,false)&&plan->count>=2) {
     const float *points=plan->arrays[0];
     const float *end=points+(plan->count-1)*3;
     if(hypotf(end[0]-goal.x,end[2]-goal.z)<.08f&&
@@ -96,8 +96,8 @@ static bool door_queue_retreat(uintptr_t human) {
  memcpy((char*)position_request.arrays[1]+(opening+1)*12,(char*)retreat.arrays[1]+12,(size_t)legs*12);
  position_request.count+=legs;
  position_free(&retreat);
- // Use the verified 1.15 sequence: approach aim, arrival aim, Open, then
- // retreat aim. All three arrival actions share the exact opening anchor.
+ // Keep the 1.15 handoff's arrival aim, Open, and retreat aim at the exact
+ // opening anchor. The approach follows the native travel heading.
  position_seed_door_look(&position_request,g,points,position_request.owner);
  unsigned char *pie=position_request.look+168;
  memcpy(pie,position_request.look,84);

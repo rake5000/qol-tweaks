@@ -84,14 +84,18 @@ static bool door_find_move_route(void *finder,int width,int height,DoorGround st
 // Like Click to Move, feed each route leg to the native drawing code in
 // evenly spaced samples no more than 0.30 m apart.
 static bool position_build_solo(PositionPlan *plan,uintptr_t human,const float body[3],DoorGround goal,
-                                const DoorRoutePoint route[],int count) {
+                                const DoorRoutePoint route[],int count,bool fresh_approach) {
  if(!clone_door_path(human+0xd90,plan->path,plan->arrays))return false;
  unsigned char *path=plan->path;
  DoorGround start={body[0],body[2]};
  int one=1,zero=0;
+ // StartPathEdit seeds the coarse list and leaves the fine points empty.
+ // Preserve a body point only when Open requires no movement.
+ int initial=(fresh_approach&&(count||hypotf(goal.x-start.x,goal.z-start.z)>=.005f))?0:1;
  memcpy(plan->arrays[0],body,12);memset(plan->arrays[1],0,12);memcpy(plan->arrays[2],&start,8);
- memcpy(path+20,&zero,4);memcpy(path+56,&one,4);memcpy(path+80,&one,4);
+ memcpy(path+20,&zero,4);memcpy(path+56,&initial,4);memcpy(path+80,&initial,4);
  memcpy(path+112,&one,4);memcpy(path+120,&start,8);
+ memset(path+172,0,12);
 
  unsigned char actions[32*84]={0};
  typedef void(*add_fn)(void*,void*,float,float,int*,int*,void*,int,int*);
@@ -116,29 +120,6 @@ static bool position_build_solo(PositionPlan *plan,uintptr_t human,const float b
  ((void(*)(void*))path_end_fn)(path);
  memcpy(&plan->count,path+56,4);
  return plan->count>=1&&plan->count<=8192;
-}
-
-// Preserve the complete engine route when replaying it as a drawn path shifts
-// the endpoint. Check the connections from the exact body and to the exact goal.
-static bool position_keep_solo_route(void *finder,const float body[3],DoorGround goal,
-                                     const DoorRoutePoint route[],int count) {
- DoorGround previous={body[0],body[2]};
- float *points=position_request.arrays[0];
- int written=1;
- memcpy(points,body,12);
- for(int i=0;i<=count;++i) {
-  DoorRoutePoint next=i==count?(DoorRoutePoint){goal.x,body[1],goal.z}:route[i];
-  if(!isfinite(next.x)||!isfinite(next.y)||!isfinite(next.z))return false;
-  DoorGround ground={next.x,next.z};
-  if(hypotf(ground.x-previous.x,ground.z-previous.z)<.001f)continue;
-  if(door_line_blocked(finder,previous,ground,door_move_mask))return false;
-  memcpy(points+3*written,&next,12);
-  ++written;
-  previous=ground;
- }
- memset(position_request.arrays[1],0,(size_t)written*12);
- position_request.count=written;
- return true;
 }
 
 static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,uint32_t door,
@@ -186,7 +167,8 @@ static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,u
   if(door_local_candidate(g,middle,start,&candidates[n]))++n;
  }
  qsort(candidates,n,sizeof candidates[0],door_candidate_order);
- unsigned open_valid=0,clear=0,routed=0,built=0,endpoint_valid=0,kept=0;
+ unsigned open_valid=0,clear=0,routed=0,built=0,endpoint_valid=0;
+ float closest_endpoint=INFINITY;
  for(unsigned i=0;i<n;++i) {
   DoorGround goal=candidates[i].point;
   DoorQueryResult result={0};
@@ -198,38 +180,33 @@ static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,u
   int count=0;
   if(!door_find_move_route((void*)finder,width,height,start,goal,route,&count))continue;
   ++routed;
-  if(position_build_solo(&position_request,human,body,goal,route,count)) {
+  if(position_build_solo(&position_request,human,body,goal,route,count,true)) {
    ++built;
    const float *end=(const float*)position_request.arrays[0]+3*(position_request.count-1);
    DoorGround actual={end[0],end[2]};
    DoorCandidate actual_candidate;
-   // The waypoint builder may move the last point within a navigation cell.
-   // Accept that correction only if the endpoint still belongs to this setup tier.
+   // Like Click to Move, allow up to 0.4 m of endpoint adjustment. The
+   // adjusted endpoint must still open this exact door in the selected tier.
+   float offset=hypotf(actual.x-goal.x,actual.z-goal.z);
+   closest_endpoint=fminf(closest_endpoint,offset);
    bool valid=door_local_candidate(g,actual,start,&actual_candidate)&&
               actual_candidate.tier==candidates[i].tier&&
-              hypotf(actual.x-goal.x,actual.z-goal.z)<=.25f&&
+              offset<=.40f&&
               door_point_clear((void*)finder,actual,door_move_mask);
    if(valid)valid=door_open_at(human,door,actual,&result);
-   if(!valid&&position_keep_solo_route((void*)finder,body,goal,route,count)) {
-    end=(const float*)position_request.arrays[0]+3*(position_request.count-1);
-    actual=(DoorGround){end[0],end[2]};
-    valid=door_local_candidate(g,actual,start,&actual_candidate)&&
-          actual_candidate.tier==candidates[i].tier&&door_open_at(human,door,actual,&result);
-    if(valid)++kept;
-   }
    if(valid)++endpoint_valid;
    if(valid&&
       position_prepare_open(owner,door,g->center,result.vectors,result.vectors+3)) {
-    api->Log("Door solo: door=%u cursor side=%+.0f setup=%s endpoint=(%.2f,%.2f) lateral=%.2f route=%s points=%d retained=%u.",
+    api->Log("Door solo: door=%u cursor side=%+.0f setup=%s start=(%.2f,%.2f) goal=(%.2f,%.2f) endpoint=(%.2f,%.2f) lateral=%.2f route=%s waypoints=%d.",
              door,g->side,actual_candidate.tier?"front":"selected jamb",
-             actual.x,actual.z,actual_candidate.lateral,count?"Pathfinder::GetPath":"direct",position_request.count,kept);
+             start.x,start.z,goal.x,goal.z,actual.x,actual.z,actual_candidate.lateral,count?"Pathfinder::GetPath":"direct",position_request.count);
     return true;
    }
   }
   position_free(&position_request);
  }
- api->Log("Door solo: door=%u cursor side=%+.0f candidates=%u open-valid=%u clear=%u routed=%u built=%u endpoint-valid=%u; no plan accepted.",
-          door,g->side,n,open_valid,clear,routed,built,endpoint_valid);
+ api->Log("Door solo: door=%u cursor side=%+.0f candidates=%u open-valid=%u clear=%u routed=%u built=%u endpoint-valid=%u closest endpoint offset=%.2f; no plan accepted.",
+          door,g->side,n,open_valid,clear,routed,built,endpoint_valid,closest_endpoint);
  return false;
 }
 #endif
