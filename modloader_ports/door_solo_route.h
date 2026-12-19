@@ -96,6 +96,29 @@ static bool position_build_solo(uintptr_t human,const float body[3],DoorGround g
  return plan->count>=1&&plan->count<=8192;
 }
 
+// Preserve the complete engine route when replaying it as a drawn path shifts
+// the endpoint. Check the connections from the exact body and to the exact goal.
+static bool position_keep_solo_route(void *finder,const float body[3],DoorGround goal,
+                                     const DoorRoutePoint route[],int count) {
+ DoorGround previous={body[0],body[2]};
+ float *points=position_request.arrays[0];
+ int written=1;
+ memcpy(points,body,12);
+ for(int i=0;i<=count;++i) {
+  DoorRoutePoint next=i==count?(DoorRoutePoint){goal.x,body[1],goal.z}:route[i];
+  if(!isfinite(next.x)||!isfinite(next.y)||!isfinite(next.z))return false;
+  DoorGround ground={next.x,next.z};
+  if(hypotf(ground.x-previous.x,ground.z-previous.z)<.001f)continue;
+  if(door_line_blocked(finder,previous,ground,door_move_mask))return false;
+  memcpy(points+3*written,&next,12);
+  ++written;
+  previous=ground;
+ }
+ memset(position_request.arrays[1],0,(size_t)written*12);
+ position_request.count=written;
+ return true;
+}
+
 static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,uint32_t door,
                                const DoorGeometry *g,const float body[3],const float anchor[3]) {
  uintptr_t finder=0;
@@ -132,7 +155,7 @@ static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,u
   }
  }
  qsort(candidates,n,sizeof candidates[0],door_candidate_order);
- unsigned open_valid=0,clear=0,routed=0,built=0,endpoint_valid=0;
+ unsigned open_valid=0,clear=0,routed=0,built=0,endpoint_valid=0,kept=0;
  for(unsigned i=0;i<n;++i) {
   DoorGround goal=candidates[i].point;
   DoorQueryResult result={0};
@@ -162,11 +185,18 @@ static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,u
               actual_candidate.tier==candidates[i].tier&&
               hypotf(actual.x-goal.x,actual.z-goal.z)<=.25f&&
               door_point_clear((void*)finder,actual,door_move_mask);
+   if(valid)valid=door_open_at(human,door,actual,&result);
+   if(!valid&&position_keep_solo_route((void*)finder,body,goal,route,count)) {
+    end=(const float*)position_request.arrays[0]+3*(position_request.count-1);
+    actual=(DoorGround){end[0],end[2]};
+    valid=door_local_candidate(g,actual,start,&actual_candidate)&&door_open_at(human,door,actual,&result);
+    if(valid)++kept;
+   }
    if(valid)++endpoint_valid;
-   if(valid&&door_open_at(human,door,actual,&result)&&
+   if(valid&&
       position_prepare_open(owner,door,g->center,result.vectors,result.vectors+3)) {
-    api->Log("Door solo: door=%u endpoint=(%.2f,%.2f) lateral=%.2f route=%s points=%d.",
-             door,actual.x,actual.z,actual_candidate.lateral,count?"Pathfinder::GetPath":"direct",position_request.count);
+    api->Log("Door solo: door=%u endpoint=(%.2f,%.2f) lateral=%.2f route=%s points=%d retained=%u.",
+             door,actual.x,actual.z,actual_candidate.lateral,count?"Pathfinder::GetPath":"direct",position_request.count,kept);
     return true;
    }
   }
