@@ -2,12 +2,15 @@
 #define R5K_DOOR_POSITION_ONLY_H
 #include "door_query.h"
 static uintptr_t position_query_fn,position_resize_fn,position_bounds_fn,position_coarse_reserve_fn;
-enum { DOOR_NATIVE_ACTION_CAPACITY=128, DOOR_ACTION_SIZE=84 };
+enum { DOOR_NATIVE_ACTION_CAPACITY=128, DOOR_ACTION_SIZE=84,
+       DOOR_PACKET_ACTION_CAPACITY=DOOR_NATIVE_ACTION_CAPACITY+5 };
 typedef struct {
  bool active,retreat_queued,native_door_action;uintptr_t client,map;uint32_t owner,door;ULONGLONG started;
  DoorGeometry geometry;
  _Alignas(16) unsigned char path[184],look[4*84];void *arrays[3];int count,staging_index;
  unsigned char native_actions[DOOR_NATIVE_ACTION_CAPACITY*DOOR_ACTION_SIZE];
+ unsigned char approach_look[DOOR_ACTION_SIZE];
+ bool has_approach_look;
  int native_action_count,staging_native_count;
 } PositionPlan;
 static PositionPlan position_request,position_buddy;
@@ -137,6 +140,43 @@ static bool position_commit_local(uintptr_t human) {return position_commit_plan(
 #include "door_solo_retreat.h"
 #include "door_buddy_route.h"
 
+static bool door_waypoint_sees_center(void *finder,const DoorGeometry *g,const float point[3]) {
+ DoorGround from={point[0],point[2]};
+ float face=(from.x-g->center[0])*g->normal[0]+(from.z-g->center[1])*g->normal[1];
+ if(!isfinite(face)||fabsf(face)<g->half_depth)return false;
+ // Trace to the visible surface of the closed door. Aim at its actual center.
+ float depth=copysignf(fmaxf(.25f,g->half_depth+.125f),face);
+ DoorGround surface={g->center[0]+g->normal[0]*depth,g->center[1]+g->normal[1]*depth};
+ return !door_line_blocked(finder,from,surface,door_vision_mask);
+}
+
+static int door_first_sight_waypoint(void *finder,const DoorGeometry *g,const float *points,int setup) {
+ bool previous=false;
+ for(int i=0;i<=setup;++i) {
+  bool visible=door_waypoint_sees_center(finder,g,points+3*i);
+  if(visible&&previous)return i-1;
+  previous=visible;
+ }
+ return -1;
+}
+
+static void position_plan_approach_look(PositionPlan *plan,uintptr_t client,const DoorGeometry *g) {
+ uintptr_t finder=0;
+ if(plan->staging_index<1||plan->staging_index>=plan->count||!plan->arrays[0]||
+    !read_at(client+24,&finder,8)||!finder)return;
+ const float *points=plan->arrays[0];
+ int index=door_first_sight_waypoint((void*)finder,g,points,plan->staging_index);
+ if(index<0)return;
+ const float *point=points+3*index;
+ unsigned char *look=plan->approach_look;
+ uint32_t type=6;int16_t wait=500;
+ float target[3]={g->center[0],0,g->center[1]},origin[3]={point[0],.11f,point[2]};
+ memcpy(look,&type,4);memcpy(look+8,target,12);memcpy(look+48,&plan->owner,4);
+ memcpy(look+60,origin,12);memcpy(look+72,&index,4);memcpy(look+80,&wait,2);
+ plan->has_approach_look=true;
+ api->Log("Door sequence: trooper=%u first sight at waypoint %d of setup %d.",plan->owner,index,plan->staging_index);
+}
+
 static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,uintptr_t door,uintptr_t wheel,const float anchor[3]) {
  position_discard();
  float body[3];
@@ -161,6 +201,8 @@ static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,u
  position_find_buddy(client,human,plan);
  if(position_buddy.active&&door_sync_hold_ready&&!plan->native_door_action&&!position_buddy.native_door_action)
   position_append_buddy_check(client,plan);
+ position_plan_approach_look(plan,client,&geometry);
+ if(position_buddy.active)position_plan_approach_look(&position_buddy,client,&geometry);
 
  // Clear only the troopers for whom replacement plans are ready.
  clear_hovered_plan(id,client);
@@ -173,25 +215,43 @@ static void position_send_actions(uintptr_t human,const PositionPlan *plan,unsig
  ((notify_fn)path_notify_fn)((void*)human,(void*)(human+0xd90),0,plan->count,count,actions,false);
 }
 
+static int position_approach_actions(const PositionPlan *plan,unsigned char *actions,int native_count) {
+ int before=native_count;
+ if(plan->has_approach_look) {
+  int aim_index=-1;memcpy(&aim_index,plan->approach_look+72,4);
+  for(int i=0;i<native_count;++i) {
+   int index=-1;memcpy(&index,plan->native_actions+(size_t)i*DOOR_ACTION_SIZE+72,4);
+   if(index>aim_index){before=i;break;}
+  }
+ }
+ size_t prefix=(size_t)before*DOOR_ACTION_SIZE;
+ memcpy(actions,plan->native_actions,prefix);
+ if(plan->has_approach_look)memcpy(actions+prefix,plan->approach_look,DOOR_ACTION_SIZE);
+ int extra=plan->has_approach_look?1:0;
+ memcpy(actions+prefix+(size_t)extra*DOOR_ACTION_SIZE,plan->native_actions+prefix,
+        (size_t)(native_count-before)*DOOR_ACTION_SIZE);
+ return native_count+extra;
+}
+
 static void position_publish_actions(uintptr_t human,const PositionPlan *plan,
                                      const unsigned char *finish,int finish_count) {
- unsigned char actions[(DOOR_NATIVE_ACTION_CAPACITY+3)*DOOR_ACTION_SIZE];
- int count=plan->native_action_count;
- memcpy(actions,plan->native_actions,(size_t)count*DOOR_ACTION_SIZE);
+ unsigned char actions[DOOR_PACKET_ACTION_CAPACITY*DOOR_ACTION_SIZE];
+ int count=position_approach_actions(plan,actions,plan->native_action_count);
  if(finish_count)memcpy(actions+(size_t)count*DOOR_ACTION_SIZE,finish,(size_t)finish_count*DOOR_ACTION_SIZE);
  position_send_actions(human,plan,actions,count+finish_count);
 }
 
 static int position_buddy_sync_actions(const PositionPlan *plan,unsigned char *actions) {
  int before=plan->staging_native_count,after=plan->native_action_count-before;
- size_t prefix=(size_t)before*DOOR_ACTION_SIZE;
- memcpy(actions,plan->native_actions,prefix);
+ int approach=position_approach_actions(plan,actions,before);
+ size_t prefix=(size_t)approach*DOOR_ACTION_SIZE;
  // Apply the staging pie on arrival, then wait for D. Reapply the same
  // aim on release so the center-check leg keeps the intended facing.
  memcpy(actions+prefix,plan->look+2*DOOR_ACTION_SIZE,DOOR_ACTION_SIZE);
  memcpy(actions+prefix+DOOR_ACTION_SIZE,plan->look+DOOR_ACTION_SIZE,2*DOOR_ACTION_SIZE);
- memcpy(actions+prefix+3*DOOR_ACTION_SIZE,plan->native_actions+prefix,(size_t)after*DOOR_ACTION_SIZE);
- int count=before+after+3;
+ memcpy(actions+prefix+3*DOOR_ACTION_SIZE,plan->native_actions+(size_t)before*DOOR_ACTION_SIZE,
+        (size_t)after*DOOR_ACTION_SIZE);
+ int count=approach+after+3;
  if(plan->staging_index<plan->count-1) {
   memcpy(actions+(size_t)count*DOOR_ACTION_SIZE,plan->look+3*DOOR_ACTION_SIZE,DOOR_ACTION_SIZE);
   ++count;
@@ -238,7 +298,7 @@ static void position_only_post(void) {
   position_publish_actions(human,plan,plan->look+DOOR_ACTION_SIZE,plan->native_door_action?0:1);
  }
  if(paired) {
-  unsigned char actions[(DOOR_NATIVE_ACTION_CAPACITY+4)*DOOR_ACTION_SIZE];
+  unsigned char actions[DOOR_PACKET_ACTION_CAPACITY*DOOR_ACTION_SIZE];
   int count=position_buddy_sync_actions(&position_buddy,actions);
   position_send_actions(buddy,&position_buddy,actions,count);
  }else if(buddy_ready)position_publish_actions(buddy,&position_buddy,position_buddy.look,1);

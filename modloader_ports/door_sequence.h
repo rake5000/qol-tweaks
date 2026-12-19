@@ -22,6 +22,7 @@ static bool door_geometry(uintptr_t door,const float approach[2],DoorGeometry *g
  origin[2]+scale*(left[2]*(hi[0]+lo[0])*.5f+forward[2]*(hi[2]+lo[2])*.5f)};
  float along[2]={x>=z?left[0]:forward[0],x>=z?left[2]:forward[2]};
  bool ok=door_goal(g,center,along,fmaxf(x,z)*scale*.5f,approach,door_sidestep_distance);
+ if(ok)g->half_depth=fminf(x,z)*scale*.5f;
  O_DIAG("03 geometry validation=%d center=(%.4f,%.4f) approach=(%.4f,%.4f)",ok,(double)center[0],(double)center[1],(double)approach[0],(double)approach[1]);
  return ok;
 }

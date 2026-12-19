@@ -334,7 +334,35 @@ static void test_door_selected_side_fallback(void) {
  assert(!door_local_candidate(&door,(DoorGround){.375f,.5f},start,&edge));
 }
 
+static bool sight_test_blocked(void *finder,DoorGround from,DoorGround to,unsigned mask) {
+    (void)finder;(void)to;(void)mask;
+    return from.x==0||from.x==2;
+}
+
+static void test_door_approach_look(void) {
+    DoorLineBlockedFn original=door_line_blocked;
+    door_line_blocked=sight_test_blocked;
+    const DoorGeometry doorway={.normal={0,1}};
+    const float points[]={0,0,1, 1,0,1, 2,0,1, 3,0,1, 4,0,1};
+    assert(door_first_sight_waypoint(NULL,&doorway,points,2)==-1);
+    assert(door_first_sight_waypoint(NULL,&doorway,points,4)==3);
+    door_line_blocked=original;
+    PositionPlan plan={.native_action_count=2,.has_approach_look=true};
+    number(plan.native_actions,0,20);
+    number(plan.native_actions,72,2);
+    number(plan.native_actions+84,0,21);
+    number(plan.native_actions+84,72,4);
+    number(plan.approach_look,0,6);
+    number(plan.approach_look,72,3);
+    unsigned char actions[3*84];
+    assert(position_approach_actions(&plan,actions,2)==3);
+    assert(door_action_field(actions,0,0)==20);
+    assert(door_action_field(actions,1,0)==6 && door_action_field(actions,1,72)==3);
+    assert(door_action_field(actions,2,0)==21);
+}
+
 int main(void){
+    test_door_approach_look();
     test_door_selected_side_fallback();
     PositionPlan routed={.count=20};
     unsigned char generated[2*DOOR_ACTION_SIZE]={0};

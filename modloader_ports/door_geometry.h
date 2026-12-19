@@ -2,12 +2,13 @@
 #define R5K_DOOR_GEOMETRY_H
 #include <math.h>
 #include <stdbool.h>
-typedef struct {float center[2],along[2],normal[2],half,face,side,goal[2];} DoorGeometry;
+typedef struct {float center[2],along[2],normal[2],half,face,side,goal[2],half_depth;} DoorGeometry;
 static inline bool door_goal(DoorGeometry *g,const float center[2],const float along[2],float half,const float approach[2],float distance) {
  float len=hypotf(along[0],along[1]);
  if(!isfinite(len)||len<.001f||!isfinite(half)||half<.25f||half>3.5f||!isfinite(distance)||distance<.1f||distance>3.0f)return false;
  for(unsigned i=0;i<2;++i){if(!isfinite(center[i])||!isfinite(approach[i]))return false;g->center[i]=center[i];g->along[i]=along[i]/len;}
  g->normal[0]=-g->along[1];g->normal[1]=g->along[0];g->half=half;
+ g->half_depth=0;
  float dx=approach[0]-center[0],dz=approach[1]-center[1];
  float a=dx*g->along[0]+dz*g->along[1],n=dx*g->normal[0]+dz*g->normal[1];
  if(fabsf(n)<.05f)return false;
