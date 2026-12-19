@@ -124,7 +124,9 @@ static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,u
  if(!read_at(human+108,body,12)||!friendly_human(human,client,&id)||!read_at(door+16,&door_id,4)){O_DIAG("END attempt=%u rejected: body/owner/door ID",door_diag_attempt);api->GuiShow((void*)wheel,0);return;}
  float approach[2]={anchor[0],anchor[2]};DoorGeometry reference;
  if(!door_geometry(door,approach,&reference)){O_DIAG("END attempt=%u rejected: geometry",door_diag_attempt);api->GuiShow((void*)wheel,0);return;}
- uint32_t buddy_id=nearest_door_buddy(human,client);
+ // Keep O on the solo MVP until the new buddy planner is ready.
+ const bool solo_mvp=true;
+ uint32_t buddy_id=solo_mvp?0:nearest_door_buddy(human,client);
  bool solo=buddy_id==0;
  bool found=solo&&position_find_solo(client,human,id,door_id,&reference,body,anchor);
  DoorGeometry chosen={0};

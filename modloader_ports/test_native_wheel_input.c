@@ -305,7 +305,23 @@ static void test_pie_capture_115(void){
     puts("PASS: 115 pie capture native instruction guards and bridge destinations.");
 }
 
+static void test_door_selected_side_fallback(void) {
+ DoorGeometry door={.along={1,0},.normal={0,1},.half=.5f,.face=1,.side=1};
+ DoorGround start={2,1};
+ DoorCandidate jamb,edge,middle;
+ assert(door_local_candidate(&door,(DoorGround){.75f,.5f},start,&jamb));
+ assert(door_local_candidate(&door,(DoorGround){.375f,.5f},start,&edge));
+ assert(door_local_candidate(&door,(DoorGround){0,.5f},start,&middle));
+ assert(door_candidate_order(&jamb,&edge)<0);
+ assert(door_candidate_order(&edge,&middle)<0);
+ assert(!door_local_candidate(&door,(DoorGround){-.375f,.5f},start,&edge));
+ door.side=-1;
+ assert(door_local_candidate(&door,(DoorGround){-.375f,.5f},start,&edge));
+ assert(!door_local_candidate(&door,(DoorGround){.375f,.5f},start,&edge));
+}
+
 int main(void){
+    test_door_selected_side_fallback();
     test_door_sync_solo_pie();
     test_door_sync_handoff_window();
     test_door_without_wait_for_clear();

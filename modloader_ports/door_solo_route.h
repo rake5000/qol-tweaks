@@ -50,7 +50,7 @@ static bool door_local_candidate(const DoorGeometry *g,DoorGround point,DoorGrou
  float lateral=fabsf(along),front=(dx*g->normal[0]+dz*g->normal[1])*g->face;
  if(!isfinite(lateral)||!isfinite(front)||front<.15f||front>1.15f||lateral>g->half+1.25f)return false;
  unsigned tier=lateral<g->half?1u:0u;
- if(tier==0&&along*g->side<0)return false;
+ if(along*g->side<-.001f)return false;
  *out=(DoorCandidate){point,lateral,hypotf(point.x-start.x,point.z-start.z),tier};
  return true;
 }
@@ -58,10 +58,7 @@ static bool door_local_candidate(const DoorGeometry *g,DoorGround point,DoorGrou
 static int door_candidate_order(const void *left,const void *right) {
  const DoorCandidate *a=left,*b=right;
  if(a->tier!=b->tier)return a->tier<b->tier?-1:1;
- if(a->lateral!=b->lateral){
-  if(a->tier==0)return a->lateral>b->lateral?-1:1;
-  return a->lateral<b->lateral?-1:1;
- }
+ if(a->lateral!=b->lateral)return a->lateral>b->lateral?-1:1;
  return (a->approach>b->approach)-(a->approach<b->approach);
 }
 
@@ -151,21 +148,30 @@ static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,u
 
  DoorCell center;
  if(!door_grid_cell((DoorGround){g->center[0],g->center[1]},width,height,&center))return false;
- DoorCandidate candidates[512];
+ DoorCandidate candidates[768];
  unsigned n=0;
  // Search the selected jamb and the front of the opening on the approach face.
  float extent=g->half+1.25f;
  if(door_local_candidate(g,start,start,&candidates[n]))++n;
  DoorGround cursor={anchor[0],anchor[2]};
  if(hypotf(cursor.x-start.x,cursor.z-start.z)>=.005f&&door_local_candidate(g,cursor,start,&candidates[n]))++n;
- int radius=(int)ceilf(4*hypotf(extent,1.15f));
- for(int z=center.z-radius;z<=center.z+radius;++z) {
-  for(int x=center.x-radius;x<=center.x+radius;++x) {
-   if(x<0||z<0||x>=width||z>=height)continue;
-   DoorGround point={(x-width/2+.5f)*.25f,(z-height/2+.5f)*.25f};
+ DoorGround grid_center={(center.x-width/2+.5f)*.25f,(center.z-height/2+.5f)*.25f};
+ // Check half-cell offsets for interaction reach. GetPath still uses whole cells.
+ int radius=(int)ceilf(8*hypotf(extent,1.15f));
+ for(int z=-radius;z<=radius;++z) {
+  for(int x=-radius;x<=radius;++x) {
+   DoorGround point={grid_center.x+x*.125f,grid_center.z+z*.125f};
+   DoorCell cell;
+   if(!door_grid_cell(point,width,height,&cell))continue;
    if(n==sizeof candidates/sizeof candidates[0])return false;
    if(door_local_candidate(g,point,start,&candidates[n]))++n;
   }
+ }
+ for(int step=2;step<=9;++step) {
+  float clearance=step*.125f*g->face;
+  DoorGround middle={g->center[0]+g->normal[0]*clearance,g->center[1]+g->normal[1]*clearance};
+  if(n==sizeof candidates/sizeof candidates[0])return false;
+  if(door_local_candidate(g,middle,start,&candidates[n]))++n;
  }
  qsort(candidates,n,sizeof candidates[0],door_candidate_order);
  unsigned open_valid=0,clear=0,routed=0,built=0,endpoint_valid=0,kept=0;
