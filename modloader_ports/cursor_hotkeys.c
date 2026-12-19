@@ -2,6 +2,7 @@
 // Hooks and frame callbacks are managed by dk2ml.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <math.h>
 #include <stdint.h>
 #include <stdbool.h>
 #include <string.h>
@@ -657,8 +658,11 @@ typedef struct {
     void *button;
     char name[192];
     unsigned visited;
+    bool merged;
+    float radius;
 } GrenadeChoice;
 static unsigned wheel_clicked_event=73;
+static int wheel_origin_offset;
 static bool read_item_name(uintptr_t item,char name[192]) {
     uintptr_t text=0;
     if(!read_at(item+40,&text,8)||!text)return false;
@@ -679,13 +683,24 @@ static void scan_grenade_buttons(void *node,unsigned depth,GrenadeChoice *best) 
             uintptr_t action=0;uint32_t kind=0,event=0,type=0;int slot=0;
             if(!read_at(actions+i*8,&action,8)||!action||!read_at(action+8,&kind,4)||kind!=6||
                 !read_at(action+40,&event,4)||event!=wheel_clicked_event||!read_at(action+64,&type,4)||type!=23||
-                !read_at(action+68,&slot,4)||slot<=0||slot>=27||slot>=best->slot)continue;
+                !read_at(action+68,&slot,4)||slot<=0||slot>=27)continue;
+            float radius=0;
+            if(best->merged) {
+                // Era puts target-page buttons 128 GUI units outside the path ring.
+                // The door badge is an unnamed clone and only marks paired slots.
+                float origin[2];
+                if(read_at((uintptr_t)node+wheel_origin_offset,origin,sizeof origin))
+                    radius=hypotf(origin[0],origin[1]);
+            }
+            if(radius+64<best->radius)continue;
+            int best_slot=radius>best->radius+64?27:best->slot;
             uintptr_t equipment=best->human+1072+(uintptr_t)slot*88,item=0;int quantity=0;unsigned equipment_type=0;
             char name[192];
             if(!read_at(equipment,&item,8)||!item||!read_at(item+32,&equipment_type,4)||equipment_type!=3||
                 !read_at(equipment+12,&quantity,4)||
-                !read_item_name(item,name)||!grenade_candidate(best->desired,name,quantity,true,slot,best->slot))continue;
+                !read_item_name(item,name)||!grenade_candidate(best->desired,name,quantity,true,slot,best_slot))continue;
             best->button=node;memcpy(best->name,name,strlen(name)+1);best->slot=slot;
+            best->radius=radius;
         }
     }
     void *children[128];int n=api->GuiChildren(node,children,128);
@@ -807,12 +822,17 @@ static void dismiss_temporary_hotkey_wheel(unsigned binding,uintptr_t wheel,uint
 #endif
 }
 
+static void *visible_wheel_item(uintptr_t wheel,const char *name) {
+    void *item=api->GuiFind((void*)wheel,name);
+    return item&&api->GuiIsShown(item)?item:NULL;
+}
+
 static bool switch_action_wheel(uintptr_t wheel) {
     static const char *const switches[]={"#switch_to_path_options","#switch_to_target_options"};
     for(unsigned i=0;i<sizeof(switches)/sizeof(switches[0]);++i) {
-        void *button=api->GuiFind((void*)wheel,switches[i]);
+        void *button=visible_wheel_item(wheel,switches[i]);
         unsigned char accepts=0;
-        if(button&&api->GuiIsShown(button)&&read_at((uintptr_t)button+144,&accepts,1)&&accepts)
+        if(button&&read_at((uintptr_t)button+144,&accepts,1)&&accepts)
             return api->GuiClick(button)==DK2ML_OK;
     }
     return false;
@@ -828,17 +848,30 @@ static bool refresh_action_wheel(ActionWheelContext *context) {
     return true;
 }
 
+static GrenadeChoice find_grenade(const ActionWheelContext *context,unsigned desired) {
+    GrenadeChoice best={.human=context->human,.slot=27,.desired=desired,
+        .merged=wheel_origin_offset>0&&visible_wheel_item(context->wheel,"#dk2ml_wm_outer")};
+    scan_grenade_buttons((void*)context->wheel,0,&best);
+    return best;
+}
+
 static void dispatch_grenade(unsigned binding) {
     ActionWheelContext context;
     if(!read_action_wheel(&context)) {
         api->Log("Grenade hotkey: no valid friendly trooper context; no order placed.");return;
     }
-    GrenadeChoice best={.human=context.human,.slot=27,.desired=binding==BIND_SMOKE?3:binding==BIND_FRAG?2:1};
-    scan_grenade_buttons((void*)context.wheel,0,&best);
-    if(!best.button&&switch_action_wheel(context.wheel)) {
+    unsigned desired=binding==BIND_SMOKE?3:binding==BIND_FRAG?2:1;
+    GrenadeChoice best=find_grenade(&context,desired);
+    bool on_path=visible_wheel_item(context.wheel,"#switch_to_target_options")!=NULL;
+    if((on_path||!best.button)&&switch_action_wheel(context.wheel)) {
+        bool return_for_free=on_path&&best.button;
         if(!refresh_action_wheel(&context))return;
-        best.visited=0;
-        scan_grenade_buttons((void*)context.wheel,0,&best);
+        best=find_grenade(&context,desired);
+        // The switch rebuilds the wheel. Reacquire the free button on its page.
+        if(!best.button&&return_for_free&&switch_action_wheel(context.wheel)) {
+            if(!refresh_action_wheel(&context))return;
+            best=find_grenade(&context,desired);
+        }
     }
     if(!best.button) {
         api->Log("Grenade hotkey: no available %s action; no order placed.",best.desired==1?"flash/9-bang":best.desired==2?"frag":"smoke");
@@ -1489,6 +1522,7 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
     basic_113=version!=112;
     if(basic_113){
         api=loader;
+        wheel_origin_offset=api->GetFieldOffset("GUI::Item","m_localOrigin");
         uintptr_t camera=(uintptr_t)api->ResolveSymbol("GameClient::UpdateCamera");
         if(!camera)return 1;
         if(hotkeys_114){if(!qol_select_114(loader,&image))return 1;}

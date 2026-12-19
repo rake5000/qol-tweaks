@@ -4,9 +4,12 @@
 
 static unsigned char game[0xff0eb0],client[0x105820],gui[16];
 static unsigned char wheels[2][864],buttons[2][288],switches[2][152];
+static unsigned char outer_ring;
 static unsigned char waypoint[0x228],human[1200],vtable[16],actions[2][72],item[48];
 static void *action_lists[2][1];
 static int page,action_clicks,switch_clicks,hidden,wrong_waypoint;
+static bool merged,outer_first;
+static void *clicked;
 
 static void put_pointer(unsigned char *dst,size_t offset,const void *value) {
     memcpy(dst+offset,&value,sizeof value);
@@ -16,15 +19,22 @@ static void put_number(unsigned char *dst,size_t offset,int32_t value) {
 }
 static void *mock_find(void *root,const char *name) {
     if(root!=wheels[page])return NULL;
+    if(merged)return strcmp(name,"#dk2ml_wm_outer")==0?&outer_ring:NULL;
     if(strcmp(name,page?"#switch_to_target_options":"#switch_to_path_options")==0)return switches[page];
     return NULL;
 }
 static int mock_children(void *root,void **out,int capacity) {
     if(root!=wheels[page]||capacity<1)return 0;
+    if(merged&&capacity>=2) {
+        out[0]=buttons[outer_first?0:1];
+        out[1]=buttons[outer_first?1:0];
+        return 2;
+    }
     out[0]=buttons[page];
     return 1;
 }
 static int mock_shown(void *node) {
+    if(merged)return node==wheels[page]||node==&outer_ring||node==buttons[0]||node==buttons[1];
     return node==wheels[page]||node==switches[page]||node==buttons[page];
 }
 static DK2ML_Status mock_click(void *button) {
@@ -34,7 +44,8 @@ static DK2ML_Status mock_click(void *button) {
         if(wrong_waypoint)put_number(wheels[page],856,3);
         return DK2ML_OK;
     }
-    assert(button==buttons[page]);
+    assert(button==buttons[page]||(merged&&button==buttons[1]));
+    clicked=button;
     ++action_clicks;
     return DK2ML_OK;
 }
@@ -45,6 +56,7 @@ static void mock_show(void *node,int show) {
 static void mock_log(const char *format,...) {(void)format;}
 static void begin_case(int start,int first,int second,int stale) {
     page=start;switch_clicks=0;action_clicks=0;hidden=0;wrong_waypoint=stale;
+    merged=outer_first=false;clicked=NULL;
     buttons[0][144]=(unsigned char)first;buttons[1][144]=(unsigned char)second;
     put_pointer(gui,8,wheels[page]);
     put_number(wheels[0],856,1);put_number(wheels[1],856,1);
@@ -70,7 +82,13 @@ int main(void) {
         put_number(actions[i],64,23);put_number(actions[i],68,1);
     }
     begin_case(0,1,1,0);dispatch_grenade(BIND_FLASH);
-    assert(action_clicks==1&&switch_clicks==0&&!hidden);
+    assert(action_clicks==1&&switch_clicks==0&&clicked==buttons[0]&&!hidden);
+    begin_case(1,1,1,0);dispatch_grenade(BIND_FLASH);
+    assert(action_clicks==1&&switch_clicks==1&&clicked==buttons[0]&&!hidden);
+    begin_case(1,0,1,0);dispatch_grenade(BIND_FLASH);
+    assert(action_clicks==1&&switch_clicks==2&&clicked==buttons[1]&&!hidden);
+    begin_case(1,1,1,1);dispatch_grenade(BIND_FLASH);
+    assert(!action_clicks&&switch_clicks==1&&!hidden);
     begin_case(0,0,1,0);dispatch_grenade(BIND_FLASH);
     assert(action_clicks==1&&switch_clicks==1&&page==1&&!hidden);
     begin_case(1,1,0,0);put_pointer(item,40,"FOG_Frag_1x");dispatch_grenade(BIND_FRAG);
@@ -116,6 +134,22 @@ int main(void) {
     put_pointer(item,40,"Flashbang");
     begin_case(0,1,1,0);dispatch_grenade(BIND_SMOKE);
     assert(!action_clicks&&hidden==1);
+    // Era's outer and inner copies can have identical click payloads.
+    wheel_origin_offset=32;
+    const float attached_origin[]={0,-315},free_origin[]={0,-187};
+    memcpy(buttons[0]+wheel_origin_offset,attached_origin,sizeof attached_origin);
+    memcpy(buttons[1]+wheel_origin_offset,free_origin,sizeof free_origin);
+    for(int first=0;first<2;++first) {
+        begin_case(0,1,1,0);merged=true;outer_first=first!=0;
+        dispatch_grenade(BIND_FLASH);
+        assert(action_clicks==1&&!switch_clicks&&clicked==buttons[0]);
+    }
+    begin_case(0,0,1,0);merged=true;
+    dispatch_grenade(BIND_FLASH);
+    assert(action_clicks==1&&!switch_clicks&&clicked==buttons[1]);
+    begin_case(0,1,0,0);merged=true;
+    dispatch_grenade(BIND_FLASH);
+    assert(action_clicks==1&&!switch_clicks&&clicked==buttons[0]);
     for(int i=0;i<2;++i)put_number(actions[i],64,17);
     begin_case(0,1,1,0);dispatch_suppression();
     assert(action_clicks==1&&switch_clicks==0&&!hidden);
