@@ -1,6 +1,10 @@
 # QOL Tweaks
 
-Windows x64 native module for Door Kickers 2 1.15 and 1.14 (114-A and 114-B), with DK2 Modloader (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game-speed controls and shared settings.
+Windows x64 native module for Door Kickers 2 1.15 with DK2 Modloader 2.0.3 (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game-speed controls and shared settings.
+
+## Version 0.4.19-dev
+
+- Retired native support for older DK2 builds and reduced startup logging. Current-build layout checks, settings, and hotkeys are retained.
 
 ## Version 0.4.17-dev
 
@@ -49,7 +53,7 @@ The maintainer confirmed all five smoke hotkey in-game checks on 0.4.5-dev (`7a3
 - Reorganized the shared settings window, with six focused Gameplay Tweaks tabs, yellow headings and aligned controls.
 - Improved hotkey customization: dedicated Clear buttons, Backspace and Delete are bindable, Escape cancels assignment.
 
-**Compatibility:** Default Interaction supports 114-B and 1.15. QOL Tweaks works independently. When using Rake5000 Gameplay Tweaks, keep both modules updated; the FOV preview patch belongs exclusively to QOL Tweaks. Fully restart the game after updating.
+**Compatibility:** QOL Tweaks targets DK2 1.15. QOL Tweaks works independently. When using Rake5000 Gameplay Tweaks, keep both modules updated; the FOV preview patch belongs exclusively to QOL Tweaks. Fully restart the game after updating.
 
 The maintainer validated development candidate `3768592e572583a0c299af158e451911dc4d2a55` (0.3.39-dev) on 114-B with Modloader 2.0.2: local build, regression suite and in-game smoke test passed. The stable native source differs only in the manifest version. Build and smoke-test the stable artifact locally before publishing.
 
@@ -74,7 +78,7 @@ Install Zig 0.16.0 and put it on PATH (or pass the exact executable as `-Zig`). 
 .\build.ps1 -RunTests
 ```
 
-This compiles `build/Rake5000QOLBase.dll` and runs the existing Windows regression fixtures locally. Supply `-GameFolder` and `-Symtest` together if a local SDK validator is available. The release installer also checks the installed EXE/PDB hash pair against the supported 114-A, 114-B and 115 identities before deploying. Earlier game builds are not qualified for the XML-free package.
+This compiles `build/Rake5000QOLBase.dll` and runs the existing Windows regression fixtures locally. Supply `-GameFolder` and `-Symtest` together if a local SDK validator is available. The release installer also checks the installed EXE/PDB hash pair against the supported 1.15 identity before deploying.
 
 ## Packaging and publishing
 

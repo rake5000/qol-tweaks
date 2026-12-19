@@ -86,7 +86,7 @@ function Read-Mod([string]$Path) {
     if (!(Test-Path -LiteralPath $Path -PathType Leaf)) { throw "Missing mod.xml: $Path" }
     [xml]$doc = Get-Content -LiteralPath $Path -Raw -Encoding UTF8
     $m = $doc.DocumentElement
-    if ($m.Name -cne 'Mod' -or $m.GetAttribute('title') -cne 'QOL Tweaks' -or $m.GetAttribute('author') -cne 'Rake5000' -or $m.GetAttribute('gameVersion') -cne '114' -or $m.GetAttribute('ugcId') -cne '3846437095') { throw "Unexpected QOL package identity: $Path" }
+    if ($m.Name -cne 'Mod' -or $m.GetAttribute('title') -cne 'QOL Tweaks' -or $m.GetAttribute('author') -cne 'Rake5000' -or $m.GetAttribute('gameVersion') -cne '115' -or $m.GetAttribute('ugcId') -cne '3846437095') { throw "Unexpected QOL package identity: $Path" }
     return $m
 }
 function Inventory([string]$Path) {
@@ -119,8 +119,6 @@ if (!$GameFolder) { throw 'No DK2 folder selected.' }
 $exe = Join-Path $GameFolder 'DoorKickers2.exe'; $pdb = Join-Path $GameFolder 'DoorKickers2.pdb'
 $exeHash = Hash-File $exe; $pdbHash = Hash-File $pdb
 $profiles = @(
-    @{Id='114-A'; Exe='4b453c079e52102fd4598de86855b374d290059bd30b82a8e7f73168df518e40'; Pdb='1ed8f0fbd19c2d9b65f9025d29d8ab64f61c244ef3fca54ca14ae21f2a6ac8d4'},
-    @{Id='114-B'; Exe='9847f612b2ccd97f98a0d8dcddfdbae53e23bc24ad6531db8c5e56b8b0a93b90'; Pdb='43a2b965f8852c77de8f6f5ec9b77f266b67c766eca6397088ab9ed2bc4d5cfd'},
     @{Id='115'; Exe='1c9fda2b94e75838c8908f41ab955d4254af4b765e618527c7e584b7fd1180f8'; Pdb='320f819a76dff2197c8c1c889a9c6fdd90b4cfe395e3affc5878984b0c7bcbbe'}
 )
 $matchesProfile = @($profiles | Where-Object { $_.Exe -ceq $exeHash -and $_.Pdb -ceq $pdbHash })

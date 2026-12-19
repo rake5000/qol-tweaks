@@ -6,7 +6,7 @@
 #include "../enemy_autopause/sdk/include/dk2ml.h"
 #include "qol_ui.h"
 
-DK2ML_PLUGIN_MANIFEST(3,"QOL Tweaks","0.4.18-dev","Rake5000","",115);
+DK2ML_PLUGIN_MANIFEST(3,"QOL Tweaks","0.4.19-dev","Rake5000","",115);
 
 // Persistent per-feature API copies preserve the legacy configuration namespace.
 // Do not merge translation units: their private state intentionally stays isolated.
@@ -27,9 +27,10 @@ extern int qol_workshop_mission_filter_init(const DK2ML_API *);
 
 DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader,const DK2ML_PluginInfo *info){
     if(!loader||loader->apiVersion<3)return 1;
-    const unsigned version=loader->GetGameVersion();
-    if(version!=112&&version!=113&&version!=114&&version!=115)return 1;
-    const bool basic_113=version==113;
+    if(loader->GetGameVersion()!=115){
+        loader->Log("QOL Tweaks requires Door Kickers 2 1.15.");
+        return 1;
+    }
     if(qol_ui_prepare(loader))return 1;
     if(GetModuleHandleW(L"DK2SpeedChanger.addon64")){
         loader->Log("QOL Tweaks refused: legacy ReShade Speed Changer is loaded.");return 1;
@@ -80,13 +81,6 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader,const DK2ML_PluginInfo
     if(qol_workshop_description_init(loader))return 1;
     if(qol_workshop_mission_filter_init(loader))return 1;
     if(qol_ui_register())return 1;
-    if(version==115)
-        loader->Log("QOL Tweaks 1.15 ready: core hotkeys, Default Interaction, normal door opening, go-code autoexecution, Speed Changer registration, normal-speed replays and trooper names. Runtime patch installation and optional features reported separately.");
-    else if(version==114)
-        loader->Log("QOL Tweaks 1.14 ready: core hotkeys, normal door opening, go-code autoexecution, Speed Changer, normal-speed replays and trooper names. Experimental O sequence status reported separately.");
-    else if(basic_113)
-        loader->Log("QOL Tweaks 1.13 ready: waypoint hotkeys, door commands, go-code autoexecution, Speed Changer, normal-speed replays and trooper names.");
-    else
-        loader->Log("QOL Tweaks ready: hotkeys including breaching, native Speed Changer, normal-speed replays, names and shared settings.");
+    loader->Log("QOL Tweaks 1.15 ready: native suite initialized.");
     return 0;
 }

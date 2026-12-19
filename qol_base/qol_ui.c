@@ -44,10 +44,9 @@ static int capture=-1;static bool conflict_notice;
 static bool capture_swallowed[256];
 static int scalar_float,scalar_int;
 typedef struct {float x,y;} Vec2;
-static bool (*button_ex)(const char*,const Vec2*,int);
 static bool (*button_plain)(const char*,const Vec2*);
 static bool draw_button(const char *label,const Vec2 *size){
- return button_plain?button_plain(label,size):(button_ex&&button_ex(label,size,0));
+ return button_plain(label,size);
 }
 static bool (*checkbox)(const char*,bool*);
 static bool (*slider)(const char*,int,void*,const void*,const void*,const char*,int);
@@ -240,13 +239,13 @@ int qol_ui_prepare(const DK2ML_API *loader){
  }
  if(invalid)api->Log("QOL: invalid saved binding table; using defaults without overwriting the file.");
  button_plain=(void*)api->ResolveSymbol("ImGui::Button");
- button_ex=button_plain?NULL:(void*)api->ResolveSymbol("ImGui::ButtonEx");checkbox=(void*)api->ResolveSymbol("ImGui::Checkbox");
+ checkbox=(void*)api->ResolveSymbol("ImGui::Checkbox");
  slider=(void*)api->ResolveSymbol("ImGui::SliderScalar");text=(void*)api->ResolveSymbol("ImGui::Text");same_line=(void*)api->ResolveSymbol("ImGui::SameLine");
  align_text=(void*)api->ResolveSymbol("ImGui::AlignTextToFramePadding");
  calc_item_width=(void*)api->ResolveSymbol("ImGui::CalcItemWidth");
  int64_t t=0;if(api->GetEnumValue("ImGuiDataType_","ImGuiDataType_Float",&t)!=DK2ML_OK)return 1;scalar_float=(int)t;
  if(api->GetEnumValue("ImGuiDataType_","ImGuiDataType_S32",&t)!=DK2ML_OK)return 1;scalar_int=(int)t;
- return !((button_plain||button_ex)&&checkbox&&slider&&text&&same_line);
+ return !(button_plain&&checkbox&&slider&&text&&same_line);
 }
 static bool is_default_slow_speed(const DK2ML_Option *option){
  return strcmp(option->label,"Default slow-motion speed")==0;
@@ -265,7 +264,7 @@ int qol_ui_register(void){
    DK2ML_Option o={0};o.structSize=sizeof o;o.type=DK2ML_OPTION_KEY;o.label=bindings[i].label;
    o.value=&bindings[i].key;o.onChange=binding_changed;o.user=(void*)(uintptr_t)i;
    o.tooltip="Click to change the keyboard key; Backspace/Delete unbinds. Choose modifiers in the next row. Duplicate QOL combinations are refused.";
-   if(bindings[i].action==BIND_DEFAULT_INTERACTION)o.tooltip="Toggle the default interaction at the hovered trooper or path point (DK2 114-B and 115). Release the mouse button first.";
+   if(bindings[i].action==BIND_DEFAULT_INTERACTION)o.tooltip="Toggle the default interaction at the hovered trooper or path point. Release the mouse button first.";
    if(bindings[i].action==257)o.tooltip="The sequence only works on unlocked doors. Sufficient space and unobstructed straight paths from the current positions are required for automatic waypoint placement.";
    if(api->AddOption(&o)!=DK2ML_OK)return 1;
    char label[128];snprintf(label,sizeof label,"Modifiers: %s",bindings[i].label);

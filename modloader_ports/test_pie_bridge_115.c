@@ -9,8 +9,8 @@ static unsigned char native_pie_pressed __attribute__((used));
 static uintptr_t pie_just_down __attribute__((used));
 static uintptr_t pie_capture_change __attribute__((used));
 static uintptr_t pie_capture_look_update __attribute__((used));
-static uintptr_t pie_capture_cycle_113 __attribute__((used));
-#include "pie_right_drag_bridge_114b.h"
+static uintptr_t pie_capture_cycle __attribute__((used));
+#include "pie_right_drag_bridge_115.h"
 
 // Jump destinations stand in for the native continuations. Return the selected
 // action, or distinguish the original look-update and click-cycle continuations.
@@ -19,18 +19,18 @@ __attribute__((naked,used)) static void look(void){__asm__ volatile("movl $100,%
 __attribute__((naked,used)) static void cycle(void){__asm__ volatile("movl $101,%eax; ret");}
 __attribute__((naked,used)) static void just_down(void){__asm__ volatile("movzbl native_pie_pressed(%rip),%eax; ret");}
 // At the actual native patch RSP is 16-byte aligned, with shadow space.
-// Provide the same stack contract and B's previous-action/click registers.
+// Preserve the caller's nonvolatile RSI and provide that exact stack contract.
 __attribute__((naked,noinline)) static unsigned invoke(unsigned action __attribute__((unused)),unsigned clicks __attribute__((unused)),unsigned strafe __attribute__((unused))){
     __asm__ volatile(
         "pushq %rsi\n"
         "subq $40,%rsp\n"
-        "movl %ecx,%r11d\n"
-        "movl %edx,%r10d\n"
+        "movl %ecx,%esi\n"
+        "movl %edx,%r11d\n"
         "testl %r8d,%r8d\n"
         "jnz 1f\n"
-        "call pie_capture_bridge_114b\n"
+        "call pie_capture_bridge_115\n"
         "jmp 2f\n"
-        "1: call pie_native_strafe_bridge_114b\n"
+        "1: call pie_native_strafe_bridge_115\n"
         "2: addq $40,%rsp\n"
         "popq %rsi\n"
         "ret\n");
@@ -46,7 +46,7 @@ int main(void){
     pie_just_down=(uintptr_t)just_down;
     pie_capture_change=(uintptr_t)change;
     pie_capture_look_update=(uintptr_t)look;
-    pie_capture_cycle_113=(uintptr_t)cycle;
+    pie_capture_cycle=(uintptr_t)cycle;
     assert(run(4,0,1,0,0,0,0)==5);
     assert(run(4,0,0,0,0,0,1)==6);
     assert(run(4,0,0,0,0,0,0)==100);
@@ -59,6 +59,6 @@ int main(void){
     assert(run(4,1,0,1,0,0,0)==101&&!pie_capture_active);
     assert(run(4,2,1,1,0,0,0)==100&&!pie_capture_active);
     assert(invoke(4,0,1)==5); // consumed permission cannot latch
-    puts("PASS: 114-B native drag bridge: vanilla strafe/pie/cycle/look, overrides, same-action toggle, click bit and one-use gate.");
+    puts("PASS: 1.15 native drag bridge: vanilla strafe/pie/cycle/look, overrides, same-action toggle, click bit and one-use gate.");
     return 0;
 }

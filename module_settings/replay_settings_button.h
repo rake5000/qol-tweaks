@@ -30,9 +30,9 @@ static inline void replay_settings_attach(ReplaySettingsButton *state,const DK2M
     void *container=api->GuiFind(NULL,"#r5k_replay_settings");
     void *hud=api->GuiFind(NULL,"HUD_Replay_Full");
     if(!container||!hud){
-        if(!state->missing_reported&&(hud||api->IsReplaying())){
-            api->Log("Module Settings: replay HUD lookup pending (custom XML item=%d, native HUD=%d, IsReplaying=%d).",
-                container!=NULL,hud!=NULL,api->IsReplaying());
+        if(!state->missing_reported&&api->IsReplaying()){
+            api->Log("Module Settings: replay settings button unavailable yet (XML item found=%d, native HUD found=%d).",
+                container!=NULL,hud!=NULL);
             state->missing_reported=true;
         }
         return; // GUI may still be loading
@@ -50,7 +50,6 @@ static inline void replay_settings_attach(ReplaySettingsButton *state,const DK2M
     state->hud=hud;
     state->container=container;
     state->origin_x=-876.0f;
-    api->Log("Module Settings: replay HUD button attached to HUD_Replay_Full (IsReplaying=%d).",api->IsReplaying());
 }
 
 static inline void replay_settings_place(ReplaySettingsButton *state,const DK2ML_API *api,float viewport_half_width){

@@ -28,8 +28,7 @@ static bool door_sync_reorder(uintptr_t *items,int count,uintptr_t barrier,uintp
  if(b<0||o<0||b>=o)return false;
  memmove(items+b,items+b+1,(SIZE_T)(o-b)*sizeof(*items));items[o]=barrier;return true;
 }
-#ifdef R5K_QOL_UI
-// 114-A and B TryToSyncAfterWaypoint create the barrier at the actor's
+// TryToSyncAfterWaypoint creates the barrier at the actor's
 // current origin, in both Entity_Common's transform and sActionWP::origin.
 // Reordering it after Open also requires moving that saved anchor. Use the
 // authoritative route point, not the elevated client action marker.
@@ -64,19 +63,18 @@ static bool door_sync_reanchor(uintptr_t human,uintptr_t opening,uintptr_t barri
  door_sync_transform((void*)barrier,anchor,matrix,scale);
  return true;
 }
-// 114-B and 115 handoff: the door command drains its queue and clears
+// The door command drains its queue and clears
 // standing before Open is disabled/deleted. Hold through Open and the
 // relocated barrier for paired O, or through Open alone for solo O.
 static bool door_sync_hold_ready;
 // 115 evaluates standing twice around the movement branch and once after collision.
 static const uintptr_t door_sync_returns_115[]={0x2d6229,0x2d6278,0x2d62a0,0x2d6386,0x2eccbf};
 static bool door_sync_hold_caller(uintptr_t caller){
- if(qol_build_115){
+ {
   for(unsigned i=0;i<sizeof door_sync_returns_115/sizeof *door_sync_returns_115;i++)
    if(door_sync_returns_115[i]==caller)return true;
   return false;
  }
- return caller==0x2a82f5||caller==0x2a8345||caller==0x2a837f||caller==0x2be758;
 }
 static bool door_sync_hold_window(DoorSyncPlan *p,uint32_t tick,bool start){
  if(p->hold_expired)return false;
@@ -123,7 +121,7 @@ static bool door_sync_hold_handoff(uintptr_t human){
   uint32_t id=0,type=0,flags=0,q1=0,q2=0,move=0,door=0;
   int count=0,index=-1,action_index=-1;
   if(!read_at(door_client_slot,&client,8)||!client||!read_at(client+0x28,&map,8)||map!=door_sync_map||
-     !read_at(image+(qol_build_115?0x10ee298:0x103bc18),&server,8)||!server||!read_at(server+8,&tick,4)||
+     !read_at(image+0x10ee298,&server,8)||!server||!read_at(server+8,&tick,4)||
      !read_at(human+0x1538,&count,4)||count<1||count>4096||
      !read_at(human+0x1530,&list,8)||!list||!read_at(list,&head,8)||!head||
      !read_at(head+16,&id,4)||!read_at(head+0x13c,&type,4)||
@@ -167,7 +165,7 @@ static void door_sync_standing_post(DK2ML_Regs *regs,void *user){
 static int door_sync_orientation_pre(DK2ML_Regs *regs,void *user){
  (void)user;
  // Preserve facing only during this brief, verified action handoff.
- if((uintptr_t)regs->stack[0]-image==(qol_build_115?0x2d4136:0x2a6ab1)&&
+ if((uintptr_t)regs->stack[0]-image==(0x2d4136)&&
     door_sync_hold_handoff((uintptr_t)DK2ML_Arg(regs,0)))return DK2ML_SKIP_ORIGINAL;
  return DK2ML_CALL_ORIGINAL;
 }
@@ -179,8 +177,8 @@ static bool door_sync_call_matches(uintptr_t ret,uintptr_t target){
 }
 static void door_sync_install_handoff(void){
  door_sync_hold_ready=false;
- if(!qol_build_114b&&!qol_build_115)return;
- if(qol_build_115){
+
+ {
   for(unsigned i=0;i<sizeof door_sync_returns_115/sizeof *door_sync_returns_115;i++)
    if(!door_sync_call_matches(door_sync_returns_115[i],0x2dcca0))return;
   if(!door_sync_call_matches(0x2d4136,0x2d6ff0))return;
@@ -188,31 +186,24 @@ static void door_sync_install_handoff(void){
  if(api->GetFieldOffset("Human_Server","m_moveFlags")!=0x1fc||
     api->GetFieldOffset("Human_Server","m_waypoints")!=0x148||
     api->GetFieldOffset("sActionWP","flags")!=0x34||
-    (uintptr_t)api->ResolveSymbol("g_pGameServer")!=image+(qol_build_115?0x10ee298:0x103bc18))return;
- bool standing=hook_named("Human_Server::CmdMovementIsStanding",qol_build_115?0x2dcca0:0x2aede0,door_sync_standing_pre,door_sync_standing_post);
- bool orientation=hook_named("Human_Server::UpdateOrientationOnWaypoints",qol_build_115?0x2d6ff0:0x2a8fe0,door_sync_orientation_pre,NULL);
+    (uintptr_t)api->ResolveSymbol("g_pGameServer")!=image+0x10ee298)return;
+ bool standing=hook_named("Human_Server::CmdMovementIsStanding",0x2dcca0,door_sync_standing_pre,door_sync_standing_post);
+ bool orientation=hook_named("Human_Server::UpdateOrientationOnWaypoints",0x2d6ff0,door_sync_orientation_pre,NULL);
  door_sync_hold_ready=standing&&orientation;
- api->Log("Door retreat handoff guard: %s",door_sync_hold_ready?(qol_build_115?"ready (115)":"ready (114-B)"):"unavailable; native fallback");
 }
 static void door_sync_bind_transform(void){
  // The 115 constructor calls SetTransform. Bind the separate raw helper
- // for translation only, preserving the original 114-B correction.
+ // for translation only, and keep the remaining transform intact.
  static const unsigned char entry_115[]={0x48,0x8b,0xc4,0x53,0x48,0x81,0xec,0xc0,0,0,0,0x0f,0x29,0x70,0xe8};
  static const unsigned char origin_115[]={0xf2,0x0f,0x11,0x41,0x6c};
  static const unsigned char scale_115[]={0xf3,0x0f,0x11,0x99,0x9c,0,0,0};
- // Verified from the original native constructor in both exact 114 PEs:
- // A calls 20c790 at 2d48f7; B calls 1fd8b0 at 2bcd78.
- // Both take (entity, origin, 3x3 matrix, scale) and refresh native bounds.
- static const unsigned char call_a[]={0xe8,0x94,0x7e,0xf3,0xff};
- static const unsigned char call_b[]={0xe8,0x33,0x0b,0xf4,0xff};
- static const unsigned char entry_a[]={0x40,0x55,0x53,0x56,0x57,0x41,0x56,0x41,0x57,0x48,0x8d,0x6c,0x24,0xd1};
- static const unsigned char entry_b[]={0x40,0x53,0x48,0x83,0xec,0x70,0x41,0x8b,0x00,0x48,0x8b,0xd9,0x89,0x41,0x78};
- uintptr_t fn=image+QOL_PROFILE(0x20c790,0x1fd8b0,0x21af60);
- const unsigned char *entry=QOL_PROFILE(entry_a,entry_b,entry_115);
- SIZE_T length=QOL_PROFILE(sizeof entry_a,sizeof entry_b,sizeof entry_115);
+
+ uintptr_t fn=image+0x21af60;
+ const unsigned char *entry=entry_115;
+ SIZE_T length=sizeof entry_115;
  unsigned char bytes[16];
  door_sync_transform=NULL;
- if(qol_build_115&&((uintptr_t)api->ResolveSymbol("Entity_Common::SetTransformRaw")!=fn||
+ if(((uintptr_t)api->ResolveSymbol("Entity_Common::SetTransformRaw")!=fn||
     !door_sync_call_matches(0x2eaa1d,0x21a8b0)||
     !read_at(image+0x21aff8,bytes,sizeof origin_115)||memcmp(bytes,origin_115,sizeof origin_115)||
     !read_at(image+0x21b003,bytes,sizeof scale_115)||memcmp(bytes,scale_115,sizeof scale_115)))return;
@@ -222,12 +213,10 @@ static void door_sync_bind_transform(void){
     api->GetFieldOffset("Entity_Common","m_left")==120&&
     api->GetFieldOffset("Entity_Common","m_forward")==144&&
     api->GetFieldOffset("Entity_Common","m_scale")==156&&
-    (qol_build_115||(read_at(image+QOL114(0x2d48f7,0x2bcd78),bytes,5)&&!memcmp(bytes,QOL114(call_a,call_b),5)))&&
     read_at(fn,bytes,length)&&!memcmp(bytes,entry,length)){
   door_sync_transform=(DoorSyncTransformFn)fn;
  }else api->Log("Door retreat anchor correction unavailable: native transform guard rejected; retaining baseline behavior.");
 }
-#endif
 static int door_sync_pre(DK2ML_Regs *regs,void *user) {
  (void)user;regs->scratch[0]=0;
  uintptr_t human=(uintptr_t)DK2ML_Arg(regs,0),action=(uintptr_t)DK2ML_Arg(regs,1),client=0,map=0,list=0;
@@ -269,38 +258,34 @@ static void door_sync_post(DK2ML_Regs *regs,void *user) {
  SIZE_T written=0;
  if(!WriteProcessMemory(GetCurrentProcess(),(void*)(barrier+0x184),&opening_index,4,&written)||written!=4)return;
  if(WriteProcessMemory(GetCurrentProcess(),(void*)list,items,(SIZE_T)count*8,&written)&&written==(SIZE_T)count*8){
-#ifdef R5K_QOL_UI
-  if(hotkeys_114&&door_sync_transform){
+  if(door_sync_transform){
    if(door_sync_reanchor(human,(uintptr_t)regs->scratch[1],barrier,opening_index)){
     door_sync_arm_handoff(human,(uintptr_t)regs->scratch[1],barrier,opening_index);
    }else api->Log("DOOR-RETREAT barrier reanchor rejected: opening route or native barrier snapshot does not match.");
   }
-#endif
   QOL_TRACE("Door 1.4.2: moved native completion-sync barrier after Open (group=%u, index=%d->%d).",(unsigned)regs->scratch[2],old_index,opening_index);
  }
 }
 static bool install_door_completion_sync(void) {
-#ifdef R5K_QOL_UI
- if(hotkeys_114){
+ {
   door_sync_bind_transform();
   bool installed=api->GetFieldOffset("Human_Server","m_actionWaypoints")==0x1528&&
   api->GetFieldOffset("ActionWP_Server","m_action")==0x13c&&
   api->GetTypeSize("List<ActionWP_Server *>")==24&&
   api->GetFieldOffset("List<ActionWP_Server *>","m_list")==8&&
   api->GetFieldOffset("List<ActionWP_Server *>","m_elements")==16&&
-  hook_named("Human_Server::TryToSyncAfterWaypoint",QOL_PROFILE(0x2d46e0,0x2bcb30,0x2ea800),door_sync_pre,door_sync_post);
-  if(qol_build_115)door_sync_hold_ready=false;
+  hook_named("Human_Server::TryToSyncAfterWaypoint",0x2ea800,door_sync_pre,door_sync_post);
+  door_sync_hold_ready=false;
   if(installed&&door_sync_transform)door_sync_install_handoff();
-  if(qol_build_115&&!door_sync_hold_ready){
+  if(!door_sync_hold_ready){
    door_sync_transform=NULL;
    api->Log("Door retreat correction unavailable on 115, retaining baseline synchronization.");
   }
   return installed;
  }
- if(basic_113)return api->GetFieldOffset("Human_Server","m_actionWaypoints")==0x1528&&
+ return api->GetFieldOffset("Human_Server","m_actionWaypoints")==0x1528&&
   api->GetFieldOffset("ActionWP_Server","m_action")==0x13c&&
   hook_named("Human_Server::TryToSyncAfterWaypoint",0x2bc350,door_sync_pre,door_sync_post);
-#endif
  return hook_named("Human_Server::TryToSyncAfterWaypoint",0x2ad6e0,door_sync_pre,door_sync_post);
 }
 #endif

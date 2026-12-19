@@ -1,6 +1,6 @@
 #ifndef R5K_DEFAULT_INTERACTION_H
 #define R5K_DEFAULT_INTERACTION_H
-// 114-B: use the native idle hover preview and standalone main-path request.
+// Use the native idle hover preview and standalone main-path request.
 // No wheel setup (which clears the offered action), path edits or XML matching.
 static uintptr_t interaction_input_slot,interaction_preview_slot;
 static uintptr_t interaction_hover_origin,interaction_hover_index;
@@ -12,7 +12,7 @@ static void (*interaction_default)(const void *,const void *,const float *,
 static bool (*interaction_can_control)(const void *);
 
 static bool init_default_interaction(void) {
-    if(!hotkeys_114||!(qol_build_114b||qol_build_115))return false;
+
     uintptr_t input=(uintptr_t)api->ResolveSymbol("g_pGameInput");
     uintptr_t preview=(uintptr_t)api->ResolveSymbol("ActionWP_Client::s_potential");
     uintptr_t build=(uintptr_t)api->ResolveSymbol("GameInput::UpdatePotentialActionWaypoint");
@@ -20,12 +20,12 @@ static bool init_default_interaction(void) {
     uintptr_t remove=(uintptr_t)api->ResolveSymbol("ActionWP_Client::OnDelete");
     uintptr_t resolve=(uintptr_t)api->ResolveSymbol("ActionWP_Client::GetDefaultAction");
     uintptr_t control=(uintptr_t)api->ResolveSymbol("ActionWP_Client::Net_CanLocalClientControl");
-    if(input!=image+(qol_build_115?0x10c1d40:0x100f700)||global_client_113!=image+(qol_build_115?0x10ec2b0:0x1039c60)||
-       preview!=image+(qol_build_115?0x10bf590:0x100cf58)||build!=image+(qol_build_115?0x140e70:0x130420)||create!=image+(qol_build_115?0xa1340:0x9bab0)||
-       remove!=image+(qol_build_115?0xa0420:0x9ad30)||resolve!=image+(qol_build_115?0x9e4e0:0x997c0)||control!=image+(qol_build_115?0xa6080:0x9ff70)||
-       (uintptr_t)change_waypoint_action_113!=image+(qol_build_115?0xa0740:0x9b0e0)||
-       human_type_113!=image+(qol_build_115?0xb2c90:0xaa3b0)||waypoint_type_113!=image+(qol_build_115?0x9bfe0:0x97740)||
-       hovered_human_fn!=image+(qol_build_115?0x148080:0x135fd0)||api->GetTypeSize("sActionWP")!=84||
+    if(input!=image+0x10c1d40||global_client!=image+0x10ec2b0||
+       preview!=image+0x10bf590||build!=image+0x140e70||create!=image+0xa1340||
+       remove!=image+0xa0420||resolve!=image+0x9e4e0||control!=image+0xa6080||
+       (uintptr_t)change_waypoint_action!=image+0xa0740||
+       human_type!=image+0xb2c90||waypoint_type!=image+0x9bfe0||
+       hovered_human_fn!=image+0x148080||api->GetTypeSize("sActionWP")!=84||
        api->GetFieldOffset("ActionWP_Client","m_action")!=0x1f0||
        api->GetFieldOffset("sActionWP","ownerId")!=48||
        api->GetFieldOffset("sActionWP","gocode")!=56||
@@ -33,10 +33,9 @@ static bool init_default_interaction(void) {
        api->GetFieldOffset("GameCommon","m_entityPool")!=0x2e8)return false;
     if(image==(uintptr_t)GetModuleHandleW(NULL)){
         static const unsigned char control_bytes[]={0x40,0x53,0x48,0x83,0xec,0x20,0x8b,0x91,0x20,0x02,0x00,0x00};
-        static const unsigned char create_bytes[]={0x48,0x8b,0xc4,0x55,0x53,0x48,0x8d,0x68,0xa1,0x48,0x81,0xec};
         unsigned char actual[12];
         if(!read_at(control,actual,12)||memcmp(actual,control_bytes,12))return false;
-        if(qol_build_115){
+        {
             static const unsigned char create_115[]={0x48,0x8b,0xc4,0x55,0x53,0x48,0x8d,0x68,0xa1,0x48,0x81,0xec,0xb8,0,0,0};
             static const unsigned char hover_leas[]={0x48,0x8d,0x05,0xa1,0x0f,0x32,0x01,0x48,0x89,0x44,0x24,0x28,0x4c,0x8d,0x0d,0xd5,0x7e,0x32,0x01};
             static const unsigned char hover_reads[]={0xf2,0x0f,0x10,0x05,0x18,0x7e,0x32,0x01,0x48,0x8b,0xd6,0x8b,0x05,0x17,0x7e,0x32,0x01,0x44,0x8b,0x0d,0xc8,0x0e,0x32,0x01};
@@ -44,10 +43,10 @@ static bool init_default_interaction(void) {
             if(!read_at(create,check,sizeof create_115)||memcmp(check,create_115,sizeof create_115)||
                !read_at(image+0x140938,check,sizeof hover_leas)||memcmp(check,hover_leas,sizeof hover_leas)||
                !read_at(image+0x140a00,check,sizeof hover_reads)||memcmp(check,hover_reads,sizeof hover_reads))return false;
-        }else if(!read_at(create,actual,12)||memcmp(actual,create_bytes,12))return false;
+        }
     }
     interaction_input_slot=input;interaction_preview_slot=preview;
-    interaction_hover_origin=image+(qol_build_115?0x1468820:0x13b6d90);interaction_hover_index=image+(qol_build_115?0x14618e0:0x13afe30);
+    interaction_hover_origin=image+0x1468820;interaction_hover_index=image+0x14618e0;
     interaction_build=(bool (*)(void *,const void *,float *,int))build;
     interaction_create=(void (*)(void *))create;
     interaction_delete=(void (*)(void *))remove;
@@ -57,7 +56,7 @@ static bool init_default_interaction(void) {
 }
 static bool interaction_entity(uintptr_t client,uint32_t id,uintptr_t *entity) {
     uint32_t actual=0;
-    return id&&id<waypoint_pool_limit_113&&
+    return id&&id<waypoint_pool_limit&&
         read_at(client+0x2e8+(uintptr_t)id*8,entity,8)&&*entity&&
         read_at(*entity+0x10,&actual,4)&&actual==id;
 }
@@ -68,7 +67,7 @@ static bool interaction_type(uintptr_t entity,uintptr_t expected) {
 }
 static bool interaction_human(uintptr_t human) {
     float health=0;
-    return interaction_type(human,human_type_113)&&
+    return interaction_type(human,human_type)&&
         read_at(human+0x28,&health,4)&&isfinite(health)&&health>0;
 }
 static bool interaction_finite(const float p[3]){
@@ -85,7 +84,7 @@ typedef struct {
 } InteractionRecord;
 static bool interaction_record(uintptr_t wp,InteractionRecord *out){
     InteractionRecord rec={0};uintptr_t link=0;
-    if(!interaction_type(wp,waypoint_type_113)||
+    if(!interaction_type(wp,waypoint_type)||
        !read_at(wp+0x1d0,&link,8)||!link||link==wp+0x1d0||
        !read_at(wp+0x1f0,&rec.action,4)||!read_at(wp+0x1f4,&rec.target,4)||
        !read_at(wp+0x21c,&rec.equipment,4)||!read_at(wp+0x220,&rec.owner,4)||
@@ -108,7 +107,7 @@ static bool interaction_read_hover(InteractionHover *out){
        !interaction_default||!interaction_can_control||!hovered_human_fn||
        !read_at(interaction_input_slot,&c.input,8)||!c.input||
        !read_at(c.input+0x130,&capture,4)||capture!=0||
-       !read_at(global_client_113,&c.client,8)||!c.client||
+       !read_at(global_client,&c.client,8)||!c.client||
        !read_at(c.client+0x28,&c.map,8)||!c.map||
        !read_at(c.input+0xc,&c.raw_id,4)||
        !interaction_entity(c.client,c.raw_id,&c.raw))return false;
@@ -144,7 +143,7 @@ static bool interaction_preview_record(const InteractionHover *hover,int index,b
 static void interaction_apply(const InteractionHover *hover,bool body){
     uintptr_t preview=0,target=0;InteractionRecord rec={0};
     if(!read_at(interaction_preview_slot,&preview,8))return;
-    if(hover->raw!=preview&&interaction_type(hover->raw,waypoint_type_113)){
+    if(hover->raw!=preview&&interaction_type(hover->raw,waypoint_type)){
         // A committed action under the cursor takes precedence over any ghost.
         if(!interaction_record(hover->raw,&rec)||rec.owner!=hover->owner||
            !interaction_main_index(hover->human,rec.index,rec.index==0)||
@@ -153,7 +152,7 @@ static void interaction_apply(const InteractionHover *hover,bool body){
             if(!interaction_matches_default(hover,&rec)){
                 return;
             }
-            if(rec.go_code)change_waypoint_action_113((void *)hover->raw,0,0,0);
+            if(rec.go_code)change_waypoint_action((void *)hover->raw,0,0,0);
             else interaction_delete((void *)hover->raw);
             if(play_gui_click)play_gui_click();
             return;

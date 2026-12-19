@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <wchar.h>
-#include "../native/build_114.h"
+#include "../native/build_115.h"
 
 // Verified DK2 115 contracts: dk2-symbol-checks 260c038,
 // handover/115/workshop-mission-filter.md.
@@ -225,13 +225,12 @@ static void mf_frame(const DK2ML_Event *event,void *user){
  (void)event;(void)user;
  if(mf_attempted)return;
  mf_attempted=true;
- if(qol114_mapped_identity(mf_base,&qol115)&&mf_install(mf_base))
-  mf_api->Log("Workshop mission filter: ready; Only unplayed=%u.",(unsigned)mf_enabled);
- else mf_api->Log("Workshop mission filter: unavailable (native guard or hook installation failed).");
+ if(!qol115_mapped_identity(mf_base,&qol115)||!mf_install(mf_base))
+  mf_api->Log("Workshop mission filter: unavailable (native guard or hook installation failed).");
 }
 int qol_workshop_mission_filter_init(const DK2ML_API *loader){
  if(loader->GetGameVersion()!=115)return 0;
- if(!qol_select_114(loader,&mf_base)||!qol_build_115)return 0;
+ if(!qol_select_115(loader,&mf_base))return 0;
  mf_api=loader;
  if(!loader->GuiFind||!loader->GuiParent||!loader->GuiChildren||!loader->GuiIsShown||!loader->GuiShow||
     !loader->GuiSetText||!loader->GuiAddChild||!loader->GuiSetOrigin)return 0;

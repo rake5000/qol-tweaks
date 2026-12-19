@@ -95,24 +95,24 @@ static void frame(uintptr_t renderer,const uintptr_t units[4],unsigned expected)
     for(unsigned i=0;i<4;i++)assert(draws[i]==((expected&(1u<<i))?25u:0u));
     phase=0;
 }
-static void exercise(unsigned profile){
+static void exercise(void){
     unsigned char *img=calloc(1,0x10f0000),*cl=calloc(1,0x108000),*ren=calloc(1,0x1000),*humans=calloc(4,0x400);
     unsigned char *context=calloc(1,25048);
     uintptr_t manager[4]={0},native_font[10]={0},fonts[]={(uintptr_t)native_font};
     uintptr_t gui_manager[24]={0},gui[4]={0},input_stack[3]={0},viewport[16]={0},viewports[]={(uintptr_t)viewport};
     assert(img&&cl&&ren&&humans&&context);
-    image=(uintptr_t)img;api=&fake_api;names_113=names_114=true;qol_build_114b=profile==1;qol_build_115=profile==2;
+    image=(uintptr_t)img;api=&fake_api;
     renderer_camera=0x528;camera_view=48;camera_projection=180;camera_left=156;client_camera=0x107294;client_player=0x10583c;
-    putptr(image+QOL_PROFILE(0x105d400,0x1039c60,0x10ec2b0),(uintptr_t)cl);
-    putptr(image+QOL_PROFILE(0x105d3f0,0x1039c50,0x10ec2a0),(uintptr_t)ren);
-    putptr(image+QOL_PROFILE(0x1032ea0,0x100f700,0x10c1d40),(uintptr_t)cl);
-    putptr(image+QOL_PROFILE(0x105d450,0x1039cb0,0x10ec300),(uintptr_t)manager);
+    putptr(image+0x10ec2b0,(uintptr_t)cl);
+    putptr(image+0x10ec2a0,(uintptr_t)ren);
+    putptr(image+0x10c1d40,(uintptr_t)cl);
+    putptr(image+0x10ec300,(uintptr_t)manager);
     putptr((uintptr_t)manager+8,(uintptr_t)fonts);putu((uintptr_t)manager+0x10,1);
     putptr((uintptr_t)native_font+0x10,(uintptr_t)"paragraph_3");putu((uintptr_t)native_font+0x30,16);
     expected_native_font=(uintptr_t)native_font;
-    imgui_context_slot=image+QOL_PROFILE(0x105f400,0x103bc60,0x10ee2e0);
-    gui_manager_slot=image+QOL_PROFILE(0x1030940,0x100d1a0,0x10bf7d0);
-    game_gui_slot=image+QOL_PROFILE(0x10315d8,0x100de38,0x10c0478);
+    imgui_context_slot=image+0x10ee2e0;
+    gui_manager_slot=image+0x10bf7d0;
+    game_gui_slot=image+0x10c0478;
     putptr(imgui_context_slot,(uintptr_t)context);
     putptr(gui_manager_slot,(uintptr_t)gui_manager);putptr(game_gui_slot,(uintptr_t)gui);
     expected_viewport=(uintptr_t)viewport;expected_overlay_font=0x4321;
@@ -180,8 +180,8 @@ static void exercise(unsigned profile){
     free(context);free(humans);free(ren);free(cl);free(img);
 }
 int main(void){
-    exercise(0);exercise(1);exercise(2);
+    exercise();
     puts("PASS: 115 foreground overlay production callbacks with localized names, hover, modal filtering and HUD scaling.");
-    puts("PASS: recovered 0.2.58 foreground overlay on exact 114-A/B profiles: native GUI cannot consume labels; localized glyphs, footprint, scaling, outline, modal and hover behavior preserved.");
+    puts("PASS: recovered 0.2.58 foreground overlay on DK2 1.15: native GUI cannot consume labels; localized glyphs, footprint, scaling, outline, modal and hover behavior preserved.");
     return 0;
 }

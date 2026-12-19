@@ -64,12 +64,12 @@ int main(void){
     playing=false;
     available=true;
     replay_settings_attach(&state,&api,click);
-    assert(state.attached&&shown&&binds==1&&moves==1&&logs==2);
+    assert(state.attached&&shown&&binds==1&&moves==1&&logs==1);
     replay_settings_attach(&state,&api,click);
     assert(binds==1&&moves==1);
     replay_settings_reset(&state);attached=false;shown=false;fail_binding=true;
     replay_settings_attach(&state,&api,click);
-    assert(state.failed&&!shown&&moves==1&&binds==2);
+    assert(state.failed&&!shown&&moves==1&&binds==2&&logs==2);
     replay_settings_attach(&state,&api,click);
     assert(binds==2);
     replay_settings_reset(&state);fail_binding=false;

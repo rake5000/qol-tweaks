@@ -73,35 +73,26 @@ if ($RunTests) {
     if($LASTEXITCODE -ne 0){throw 'XML-free wheel fixture build failed'}
     & $wheelTest
     if($LASTEXITCODE -ne 0){throw 'XML-free wheel fixture failed'}
-    $replayTest=Join-Path $build 'test_replay_114.exe'
-    & $Zig cc -target x86_64-windows-gnu -O0 -Wall -Wextra -Werror (Join-Path $project 'modloader_ports/test_replay_114.c') -o $replayTest -luser32
-    if($LASTEXITCODE -ne 0){throw '1.14 replay fixture build failed'}
+    $replayTest=Join-Path $build 'test_replay_115.exe'
+    & $Zig cc -target x86_64-windows-gnu -O0 -Wall -Wextra -Werror (Join-Path $project 'modloader_ports/test_replay_115.c') -o $replayTest -luser32
+    if($LASTEXITCODE -ne 0){throw '1.15 replay fixture build failed'}
     & $replayTest
-    if($LASTEXITCODE -ne 0){throw '1.14 replay fixture failed'}
-    $pieTest=Join-Path $build 'test_pie_bridge_114.exe'
-    & $Zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror (Join-Path $project 'modloader_ports/test_pie_bridge_114.c') -o $pieTest
-    if($LASTEXITCODE -ne 0){throw '1.14 pie bridge fixture build failed'}
+    if($LASTEXITCODE -ne 0){throw '1.15 replay fixture failed'}
+    $pieTest=Join-Path $build 'test_pie_bridge_115.exe'
+    & $Zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror (Join-Path $project 'modloader_ports/test_pie_bridge_115.c') -o $pieTest
+    if($LASTEXITCODE -ne 0){throw 'Pie drag bridge fixture build failed'}
     & $pieTest
-    if($LASTEXITCODE -ne 0){throw '1.14 pie bridge fixture failed'}
-    $pieBTest=Join-Path $build 'test_pie_bridge_114b.exe'
-    & $Zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror (Join-Path $project 'modloader_ports/test_pie_bridge_114b.c') -o $pieBTest
-    if($LASTEXITCODE -ne 0){throw '114-B pie bridge fixture build failed'}
-    & $pieBTest
-    if($LASTEXITCODE -ne 0){throw '114-B pie bridge fixture failed'}
-    $doorQueryTest=Join-Path $build 'test_door_query_114.exe'
-    & $Zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror (Join-Path $project 'modloader_ports/test_door_query_114.c') -o $doorQueryTest
-    if($LASTEXITCODE -ne 0){throw '1.14 door query fixture build failed'}
+    if($LASTEXITCODE -ne 0){throw 'Pie drag bridge fixture failed'}
+    $doorQueryTest=Join-Path $build 'test_door_query.exe'
+    & $Zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror (Join-Path $project 'modloader_ports/test_door_query.c') -o $doorQueryTest
+    if($LASTEXITCODE -ne 0){throw 'Native door query fixture build failed'}
     & $doorQueryTest
-    if($LASTEXITCODE -ne 0){throw '1.14 door query fixture failed'}
+    if($LASTEXITCODE -ne 0){throw 'Native door query fixture failed'}
     $speed=Join-Path $project 'speed_changer'
-    & $Zig cc -DR5K_QOL_NATIVE -DR5K_QOL_UI -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror (Join-Path $speed 'test_speed_step_114.c') (Join-Path $speed 'test_speed_step_114.S') (Join-Path $speed 'speed_step.S') -o (Join-Path $build 'test_native_speed_step_114.exe')
-    if($LASTEXITCODE -ne 0){throw '1.14 native speed fixture build failed'}
-    & (Join-Path $build 'test_native_speed_step_114.exe')
-    if($LASTEXITCODE -ne 0){throw '1.14 native speed fixture failed'}
-    & $Zig cc -DR5K_QOL_NATIVE -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror (Join-Path $speed 'test_speed_step.c') (Join-Path $speed 'test_speed_step.S') (Join-Path $speed 'speed_step.S') -o (Join-Path $build 'test_native_speed_step.exe')
-    if($LASTEXITCODE -ne 0){throw 'Native speed test build failed'}
-    & (Join-Path $build 'test_native_speed_step.exe')
-    if($LASTEXITCODE -ne 0){throw 'Native speed test failed'}
+    & $Zig cc -DR5K_QOL_NATIVE -DR5K_QOL_UI -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror (Join-Path $speed 'test_speed_step_115.c') (Join-Path $speed 'test_speed_step_115.S') (Join-Path $speed 'speed_step.S') -o (Join-Path $build 'test_native_speed_step_115.exe')
+    if($LASTEXITCODE -ne 0){throw '1.15 native speed fixture build failed'}
+    & (Join-Path $build 'test_native_speed_step_115.exe')
+    if($LASTEXITCODE -ne 0){throw '1.15 native speed fixture failed'}
     & $Zig cc -DR5K_QOL_NATIVE -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror (Join-Path $speed 'test_speed_settings.c') (Join-Path $speed 'speed_step.S') -o (Join-Path $build 'test_native_speed_settings.exe') -luser32 -lgdi32
     if($LASTEXITCODE -ne 0){throw 'Native speed settings test build failed'}
     & (Join-Path $build 'test_native_speed_settings.exe')

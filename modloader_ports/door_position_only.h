@@ -1,6 +1,6 @@
 #ifndef R5K_DOOR_POSITION_ONLY_H
 #define R5K_DOOR_POSITION_ONLY_H
-#include "door_query_114.h"
+#include "door_query.h"
 static uintptr_t position_query_fn,position_resize_fn,position_bounds_fn,position_coarse_reserve_fn;
 typedef struct {
  bool active;uintptr_t client,map;uint32_t owner,door;ULONGLONG started;
@@ -122,27 +122,23 @@ static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,u
  if(!read_at(human+108,body,12)||!friendly_human(human,client,&id)||!read_at(door+16,&door_id,4)){O_DIAG("END attempt=%u rejected: body/owner/door ID",door_diag_attempt);api->GuiShow((void*)wheel,0);return;}
  float approach[2]={anchor[0],anchor[2]};DoorGeometry reference;
  if(!door_geometry(door,approach,&reference)){O_DIAG("END attempt=%u rejected: geometry",door_diag_attempt);api->GuiShow((void*)wheel,0);return;}
- typedef uint32_t(*query_fn)(void*,bool,float,float,float*,float*);
  bool found=false;DoorGeometry chosen={0};
  // Fixed along-wall distance. Only search body clearance from the wall.
  for(int step=3;step<=13;++step) {
   DoorGeometry candidate;float clearance=step*.05f,v1[3]={0},v2[3]={0};
   if(!door_position_goal(&reference,anchor,door_breach_distance,clearance,&candidate)){O_DIAG("03 candidate=%d rejected: goal validation",step);continue;}
   uint32_t detected=0;
-#ifdef R5K_QOL_UI
-   if(hotkeys_114){
-    DoorQuery114Result result={0};
-    detected=door_query_114_candidate((DoorQuery114Fn)position_query_fn,(void*)human,false,
+   {
+    DoorQueryResult result={0};
+    detected=door_query_candidate((DoorQueryFn)position_query_fn,(void*)human,false,
      candidate.goal[0],.11f,candidate.goal[1],&result);
     O_DIAG("04 native query action=%u inventory=%u",result.action,result.inventory);
     // Native default Kick is valid target detection, not a requested order.
     // The dispatcher verified Open availability; position_prepare_open emits 21.
-    if(door_query_114_open_candidate(door_id,detected,&result)){
+    if(door_query_open_candidate(door_id,detected,&result)){
      memcpy(v1,result.vectors,12);memcpy(v2,result.vectors+3,12);
     }else detected=0;
-   }else
-#endif
-   detected=((query_fn)position_query_fn)((void*)human,false,candidate.goal[0],candidate.goal[1],v1,v2);
+   }
   O_DIAG("04 candidate=%d target expected=%u returned=%u",step,door_id,detected);
   if(detected!=door_id)continue;
   const char *rejected=NULL;
@@ -183,33 +179,19 @@ static void position_log_clear_once(unsigned bit,const char *reason,uint32_t id,
 static bool position_is_cleared(uintptr_t client,uintptr_t human,uint32_t id) {
  int count=0;if(!read_at(human+0xd90+56,&count,4)||count<0||count>1){position_log_clear_once(1,"path count",id,count);return false;}
  if(count==1){uintptr_t p=0;float point[3],body[3];if(!read_at(human+0xd90+48,&p,8)||!read_at(p,point,12)||!read_at(human+108,body,12)||hypotf(point[0]-body[0],point[2]-body[2])>.1f){position_log_clear_once(2,"remaining point",id,count);return false;}}
- uintptr_t head=0,wp=0,node=0,potential=0;
+ uintptr_t potential=0;
  if(!read_at(door_potential_slot,&potential,8)){position_log_clear_once(4,"potential slot unreadable",id,count);return false;}
-#ifdef R5K_QOL_UI
- if(basic_113){
-  uintptr_t entities[waypoint_pool_limit_113];
-  if(!read_at(client+entity_pool_offset_113,entities,sizeof entities)){position_log_clear_once(8,"entity pool unreadable",id,count);return false;}
-  for(unsigned i=1;i<waypoint_pool_limit_113;i++){
+ {
+  uintptr_t entities[waypoint_pool_limit];
+  if(!read_at(client+entity_pool_offset,entities,sizeof entities)){position_log_clear_once(8,"entity pool unreadable",id,count);return false;}
+  for(unsigned i=1;i<waypoint_pool_limit;i++){
    uint32_t owner=0,type=0,code=0;uintptr_t table=0,kind=0,entity=entities[i];
-   if(!entity||entity==potential||!read_at(entity,&table,8)||!read_at(table+8,&kind,8)||kind!=waypoint_type_113)continue;
+   if(!entity||entity==potential||!read_at(entity,&table,8)||!read_at(table+8,&kind,8)||kind!=waypoint_type)continue;
    if(!read_at(entity+0x220,&owner,4)||!read_at(entity+0x1f0,&type,4)||!read_at(entity+0x228,&code,4))return false;
    if(owner==id&&(type||code)){position_log_clear_once(16,"remaining action",id,count);return false;}
   }
   return true;
  }
-#else
- (void)client;
-#endif
- if(!read_at(image+0x7cb540,&head,8))return false;
- if(head&&!read_at(head+24,&wp,8))return false;
- for(unsigned i=0;wp&&i<4096;++i){uint32_t owner=0,type=0,code=0;
-  if(!read_at(wp+0x220,&owner,4)||!read_at(wp+0x1f0,&type,4)||!read_at(wp+0x228,&code,4))return false;
-  if(wp!=potential&&owner==id&&(type||code))return false;
-  if(!read_at(wp+0x1d8,&node,8))return false;
-  if(!node||node==head)return true;
-  if(!read_at(node+24,&wp,8))return false;
- }
- return wp==0;
 }
 static bool position_commit_plan(uintptr_t human,const PositionPlan *plan) {
  uintptr_t live=human+0xd90,points=0,params=0,coarse=0;int count=plan->count;
@@ -287,9 +269,7 @@ static void position_only_post(void) {
  unsigned char ordered[4*84];position_order_breacher_actions(ordered);
  float sync_target[3];memcpy(sync_target,position_request.look+168+8,12);
  int solo_opening_index=-1;
-#ifdef R5K_QOL_UI
  if(door_sync_hold_ready&&!position_buddy.active)memcpy(&solo_opening_index,ordered+168+72,4);
-#endif
  door_sync_track(map,id,position_request.door,(float[2]){sync_target[0],sync_target[2]},position_buddy.active,solo_opening_index);
  ((notify_fn)path_notify_fn)((void*)human,(void*)(human+0xd90),0,position_request.count,4,ordered,false);
  if(buddy&&position_buddy.active) {
@@ -300,19 +280,14 @@ static void position_only_post(void) {
  QOL_TRACE("Door 1.4.2: breacher sequence submitted; paired D at arrival pie/staging before Open when buddy available.");position_discard();
 }
 static bool init_position_only(void) {
- bool current=false;
-#ifdef R5K_QOL_UI
- current=basic_113;
-#endif
- #ifdef R5K_QOL_UI
- if(hotkeys_114){
+ {
   position_query_fn=(uintptr_t)api->ResolveSymbol("ActionWP_Client::GetClosestInteractibleTarget");
   position_resize_fn=(uintptr_t)api->ResolveSymbol("Waypoints::Resize");
   position_bounds_fn=(uintptr_t)api->ResolveSymbol("Path::UpdateWaypointsBounds");
   position_coarse_reserve_fn=(uintptr_t)api->ResolveSymbol("List<Vector2>::Reserve");
-  if(position_query_fn!=image+QOL_PROFILE(0x9d5d0,0x9ffe0,0xa60f0)||position_resize_fn!=image+QOL_PROFILE(0x282ef0,0x271e40,0x2975b0)||
-     position_bounds_fn!=image+QOL_PROFILE(0x1a72b0,0x19cc70,0x1b49b0)||position_coarse_reserve_fn!=image+QOL_PROFILE(0x257c0,0x284a0,0x27e70)||
-     (uintptr_t)api->ResolveSymbol("ActionWP_Client::GetDefaultAction")!=image+QOL_PROFILE(0x959b0,0x997c0,0x9e4e0))return false;
+  if(position_query_fn!=image+0xa60f0||position_resize_fn!=image+0x2975b0||
+     position_bounds_fn!=image+0x1b49b0||position_coarse_reserve_fn!=image+0x27e70||
+     (uintptr_t)api->ResolveSymbol("ActionWP_Client::GetDefaultAction")!=image+0x9e4e0)return false;
   static const struct {const char *type,*field;int offset;} fields[]={
    {"sActionWP","type",0},{"sActionWP","targetId",4},{"sActionWP","direction",8},
    {"sActionWP","v1",20},{"sActionWP","v2",32},{"sActionWP","inventoryItem",44},
@@ -338,25 +313,14 @@ static bool init_position_only(void) {
      api->GetTypeSize("Vector3")!=12||
      api->GetEnumValue("eActionType","ACTION_DOOR_OPEN",&action)!=DK2ML_OK||action!=21)return false;
   if(image==(uintptr_t)GetModuleHandleW(NULL)){
-   static const unsigned char query_call[]={0xe8,0x10,0x50,0xf6,0xff};
-   static const unsigned char default_call[]={0xe8,0x90,0x7e,0xff,0xff};
-   static const unsigned char query_call_b[]={0xe8,0xba,0xf9,0xf6,0xff};
-   static const unsigned char default_call_b[]={0xe8,0x40,0x97,0xff,0xff};
    static const unsigned char query_call_115[]={0xe8,0x22,0x50,0xf6,0xff};
    static const unsigned char default_call_115[]={0xe8,0xa6,0x7e,0xff,0xff};
    unsigned char bytes[5];
-   if(!read_at(image+QOL_PROFILE(0x1385bb,0x130621,0x1410c9),bytes,sizeof bytes)||memcmp(bytes,QOL_PROFILE(query_call,query_call_b,query_call_115),sizeof bytes)||
-      !read_at(image+QOL_PROFILE(0x9db1b,0xa007b,0xa6635),bytes,sizeof bytes)||memcmp(bytes,QOL_PROFILE(default_call,default_call_b,default_call_115),sizeof bytes))return false;
+   if(!read_at(image+0x1410c9,bytes,sizeof bytes)||memcmp(bytes,query_call_115,sizeof bytes)||
+      !read_at(image+0xa6635,bytes,sizeof bytes)||memcmp(bytes,default_call_115,sizeof bytes))return false;
   }
   return install_door_completion_sync();
  }
-#endif
- position_query_fn=(uintptr_t)api->ResolveSymbol("ActionWP_Client::CheckForSurroundingTargets");
- position_resize_fn=(uintptr_t)api->ResolveSymbol("Waypoints::Resize");
- position_bounds_fn=(uintptr_t)api->ResolveSymbol("Path::UpdateWaypointsBounds");
- position_coarse_reserve_fn=(uintptr_t)api->ResolveSymbol("List<Vector2>::Reserve");
- return position_query_fn==image+(current?0x9f650:0xa0bb0)&&position_resize_fn==image+(current?0x271680:0x2627a0)&&
-  position_bounds_fn==image+(current?0x19c910:0x19b760)&&position_coarse_reserve_fn==image+(current?0x280e0:0x25a10)&&
-  install_door_completion_sync();
+
 }
 #endif

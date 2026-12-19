@@ -2,7 +2,9 @@
 
 The intended behavior is the last confirmed working behavior, not the native default selected by a new game build. Compatibility ports must preserve settings, hotkeys and action semantics unless an intentional change is approved.
 
-## Confirmed DK2 1.14 / Modloader 2.0.2 baseline
+QOL Tweaks 0.4.19-dev targets DK2 1.15. The older compatibility sections below record historical validation and behavior requirements.
+
+## Historical DK2 1.14 / Modloader 2.0.2 baseline
 
 - Core: 0.2.43-dev, commit `18fb83b4a16ae8115a37713669912b85c172491f`, private validation run 46747616656.
 - Automated opening: 0.2.44-dev, commit `76c1105977bbf5f35be2d1fa2bd84019c48ab5d7`, private validation run 46753626794.

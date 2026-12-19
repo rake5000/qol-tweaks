@@ -2,7 +2,12 @@
 #include <stdio.h>
 #include "cursor_hotkeys.c"
 
-static unsigned char game[0xff0eb0],client[0x105820],gui[16];
+unsigned qol_resolve_key(unsigned key,unsigned mods){(void)mods;return key;}
+unsigned qol_current_modifiers(void){return 0;}
+int qol_capture_key(unsigned message,unsigned key){(void)message;(void)key;return 0;}
+int qol_editor_active(void){return 0;}
+
+static unsigned char client[0x105840],gui[16];
 static unsigned char wheels[2][864],buttons[2][288],switches[2][152];
 static unsigned char outer_ring;
 static unsigned char waypoint[0x228],human[1200],vtable[16],actions[2][72],item[48];
@@ -64,12 +69,15 @@ static void begin_case(int start,int first,int second,int stale) {
 int main(void) {
     static const DK2ML_API loader={.GuiChildren=mock_children,.GuiFind=mock_find,.GuiIsShown=mock_shown,
         .GuiClick=mock_click,.GuiShow=mock_show,.Log=mock_log};
-    api=&loader;image=(uintptr_t)game;actionwp_get_type=1;
-    put_pointer(game,0xfe71a8,gui);
-    put_pointer(game,0xff0ea8,client);
+    api=&loader;waypoint_type=1;
+    uintptr_t gui_ptr=(uintptr_t)gui,client_ptr=(uintptr_t)client;
+    global_gui=(uintptr_t)&gui_ptr;
+    global_client=(uintptr_t)&client_ptr;
+    entity_pool_offset=744;owner_offset=544;wheel_id_offset=856;
+    wheel_clicked_event=81;
     put_pointer(client,0x2e8+8,waypoint);put_pointer(client,0x2e8+16,human);
     put_pointer(waypoint,0,vtable);
-    put_pointer(vtable,8,(void*)actionwp_get_type);
+    put_pointer(vtable,8,(void*)waypoint_type);
     put_number(waypoint,0x220,2);
     put_number(human,0x10,2);put_number(human,0x32c,1);human[0x333]=1;
     put_pointer(human,1072+88,item);put_number(human,1072+88+12,1);
@@ -78,7 +86,7 @@ int main(void) {
         switches[i][144]=1;
         action_lists[i][0]=actions[i];
         put_pointer(buttons[i],272,action_lists[i]);put_number(buttons[i],280,1);
-        put_number(actions[i],8,6);put_number(actions[i],40,73);
+        put_number(actions[i],8,6);put_number(actions[i],40,81);
         put_number(actions[i],64,23);put_number(actions[i],68,1);
     }
     begin_case(0,1,1,0);dispatch_grenade(BIND_FLASH);

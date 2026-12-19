@@ -7,13 +7,11 @@
 #include "../enemy_autopause/sdk/include/dk2ml.h"
 #include "../enemy_autopause/sdk/include/rake_settings_api.h"
 #include "replay_settings_button.h"
-#ifdef R5K_QOL_UI
 #include "../qol_base/qol_ui.h"
 #include "../enemy_autopause/sdk/include/rake_hotkey_capture.h"
 #include "../enemy_autopause/sdk/include/rake_settings_heading.h"
-#endif
 
-DK2ML_PLUGIN_MANIFEST(3,"Rake5000 Module Settings","0.1.12","Rake5000","",112);
+DK2ML_PLUGIN_MANIFEST(3,"Rake5000 Module Settings","0.1.12","Rake5000","",115);
 
 static const DK2ML_API *api;
 static bool window_open;
@@ -25,25 +23,12 @@ static bool (*imgui_begin)(const char *,bool *,int);
 static void (*imgui_end)(void);
 static void (*imgui_text)(const char *,...);
 static void (*imgui_same_line)(float,float);
-#ifndef R5K_QOL_UI
-static int selected_category;
-#endif
 static int default_slow_percent=50,integer_type;
 static wchar_t speed_config[MAX_PATH];
 static bool (*imgui_slider)(const char*,int,void*,const void*,const void*,const char*,int);
-#ifdef R5K_QOL_NATIVE
 extern void R5K_SetDefaultSlowSpeed(int);
-extern void qol_speed_draw_enabled(void);
-#endif
 static void apply_speed_default(void){
-#ifdef R5K_QOL_NATIVE
     R5K_SetDefaultSlowSpeed(default_slow_percent);
-#else
-    HMODULE addon=GetModuleHandleW(L"DK2SpeedChanger.addon64");
-    if(!addon)return;
-    void (*set_default)(int)=(void (*)(int))GetProcAddress(addon,"R5K_SetDefaultSlowSpeed");
-    if(set_default)set_default(default_slow_percent);
-#endif
 }
 static void save_speed_default(const DK2ML_Option *option,void *user){
     (void)option;(void)user;
@@ -53,25 +38,10 @@ static void save_speed_default(const DK2ML_Option *option,void *user){
     WritePrivateProfileStringW(L"Speed",L"DefaultSlowPercent",value,speed_config);
     apply_speed_default();
 }
-#ifndef R5K_QOL_UI
-static void draw_speed_settings(bool *found){
-#ifdef R5K_QOL_NATIVE
-    qol_speed_draw_enabled();
-#else
-    HMODULE addon=GetModuleHandleW(L"DK2SpeedChanger.addon64");
-    if(!addon||!GetProcAddress(addon,"R5K_SetDefaultSlowSpeed"))return;
-#endif
-    imgui_text("Simulation speed");int low=10,high=90;
-    if(imgui_slider("Default slow-motion speed",integer_type,&default_slow_percent,&low,&high,"%d%%",0))save_speed_default(NULL,NULL);
-    imgui_text("* toggles 100%% and the last custom speed; this sets its starting value.");
-    *found=true;
-}
-#endif
 typedef struct {float x,y;} ImVec2;
-static bool (*imgui_button_ex)(const char *,const ImVec2 *,int);
 static bool (*imgui_button_plain)(const char *,const ImVec2 *);
 static bool settings_button(const char *label,const ImVec2 *size){
-    return imgui_button_plain?imgui_button_plain(label,size):(imgui_button_ex&&imgui_button_ex(label,size,0));
+    return imgui_button_plain(label,size);
 }
 static void **imgui_context;
 static int off_imgui_io,off_want_capture_mouse,off_want_capture_keyboard;
@@ -130,26 +100,14 @@ static void draw_provider(const char *interface_name,bool *found) {
     *found=true;
 }
 
-#ifdef R5K_QOL_UI
 static bool (*begin_tab_bar)(const char *,int);
 static void (*end_tab_bar)(void);
 static bool (*begin_tab_item)(const char *,bool *,int);
-static void (*separator_ex)(int,float);
 static void (*separator_plain)(void);
 static void (*spacing)(void);
 static void (*dummy)(const ImVec2 *);
-static int tab_no_push_id, separator_horizontal, tab_scroll;
+static int tab_no_push_id, tab_scroll;
 static int visible_qol_page=-1;
-static void (*push_item_width)(float);
-static void (*pop_item_width)(void);
-
-static void draw_gameplay_provider(const char *key,bool *found) {
-    bool scoped=push_item_width&&pop_item_width;
-    if(scoped)push_item_width(250.0f);
-    draw_provider(key,found);
-    if(scoped)pop_item_width();
-}
-
 static void menu_heading(const char *label) {
     r5k_settings_heading(api,imgui_text,label,true);
     spacing();
@@ -212,7 +170,7 @@ static void draw_shared_menu(void) {
                     const char *const *providers=gameplay_pages[i].providers;
                     if(!any_provider(providers)||!menu_tab(gameplay_pages[i].label))continue;
                     reset_modules=providers;
-                    for(const char *const *key=providers;*key;key++)draw_gameplay_provider(*key,&found);
+                    for(const char *const *key=providers;*key;key++)draw_provider(*key,&found);
                 }
                 end_tab_bar();
             }
@@ -245,8 +203,7 @@ static void draw_shared_menu(void) {
     if(qol_page<0)qol_cancel_capture();
     visible_qol_page=qol_page;
     spacing();
-    if(separator_plain)separator_plain();
-    else separator_ex(separator_horizontal,1.0f);
+    separator_plain();
     spacing();
     if(qol_page>=0){
         qol_draw_reset(qol_page);
@@ -259,7 +216,6 @@ static void draw_shared_menu(void) {
     }
     if(settings_button("Close",&automatic_size))window_open=false;
 }
-#endif
 
 static void frame(const DK2ML_Event *event,void *user) {
     (void)event;(void)user;
@@ -280,97 +236,42 @@ static void frame(const DK2ML_Event *event,void *user) {
           api->IsGameMenuOpen()!=0,replaying))window_open=false;
     if(!window_open)window_from_replay=false;
     if(!window_open){
-#ifdef R5K_QOL_UI
         qol_cancel_capture();qol_external_cancel_capture();
-#endif
         set_input_capture(false);return;
     }
-#ifdef R5K_QOL_UI
     set_input_capture(imgui_wants_game_input()||qol_is_capturing()||qol_external_capture_active());
-#else
-    set_input_capture(imgui_wants_game_input());
-#endif
     if(imgui_begin(SETTINGS_LABEL "##shared_settings",&window_open,window_flags)) {
-#ifdef R5K_QOL_UI
         draw_shared_menu();
-#else
-        bool found=false;
-        const char *categories[]={"Controls","Movement & Combat","Squad","Display"};
-        const ImVec2 automatic_size={0.0f,0.0f};
-        for(unsigned i=0;i<sizeof categories/sizeof categories[0];i++){
-            if(i)imgui_same_line(0.0f,-1.0f);
-            char label[64];
-            snprintf(label,sizeof label,selected_category==(int)i?"[%s]##category%u":"%s##category%u",categories[i],i);
-            if(settings_button(label,&automatic_size))selected_category=(int)i;
-        }
-        switch(selected_category){
-        case 0:
-            draw_speed_settings(&found);
-            draw_provider("Rake5000.Settings.CursorHotkeys",&found);
-            draw_provider("Rake5000.Settings.ControlHVTs",&found);
-            break;
-        case 1:
-            draw_provider("Rake5000.Settings.SolidCharacters",&found);
-            draw_provider("Rake5000.Settings.FriendlyFiringLanes",&found);
-            draw_provider("Rake5000.Settings.ReloadWhileMoving",&found);
-            draw_provider("Rake5000.Settings.MovingSuppression",&found);
-            break;
-        case 2:
-            draw_provider("Rake5000.Settings.TrooperFollow",&found);
-            draw_provider("Rake5000.Settings.PauseOnContact",&found);
-            break;
-        case 3:
-            draw_provider("Rake5000.Settings.RTSCamera",&found);
-            draw_provider("Rake5000.Settings.ReinforcementOverlay",&found);
-            draw_provider("Rake5000.Settings.SelectedTrooperName",&found);
-            draw_provider("Rake5000.Settings.NormalSpeedReplays",&found);
-            break;
-        }
-        if(!found)imgui_text("No settings modules in this category are currently loaded.");
-        if(settings_button("Close",&automatic_size))window_open=false;
-#endif
     }
     imgui_end();
     if(!window_open){
-#ifdef R5K_QOL_UI
         qol_cancel_capture();qol_external_cancel_capture();
-#endif
         set_input_capture(false);
     }
 }
 
 DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader,const DK2ML_PluginInfo *info) {
-    api=loader;
+    (void)info;api=loader;
     if(!api||api->apiVersion<3)return 1;
     imgui_begin=(bool (*)(const char *,bool *,int))api->ResolveSymbol("ImGui::Begin");
     imgui_end=(void (*)(void))api->ResolveSymbol("ImGui::End");
     imgui_text=(void (*)(const char *,...))api->ResolveSymbol("ImGui::Text");
     imgui_same_line=(void (*)(float,float))api->ResolveSymbol("ImGui::SameLine");
     imgui_button_plain=(bool (*)(const char *,const ImVec2 *))api->ResolveSymbol("ImGui::Button");
-    imgui_button_ex=imgui_button_plain?NULL:(bool (*)(const char *,const ImVec2 *,int))api->ResolveSymbol("ImGui::ButtonEx");
     imgui_context=api->ResolveSymbol("GImGui");
     imgui_slider=(void*)api->ResolveSymbol("ImGui::SliderScalar");
-#ifdef R5K_QOL_UI
     begin_tab_bar=(void*)api->ResolveSymbol("ImGui::BeginTabBar");
     end_tab_bar=(void*)api->ResolveSymbol("ImGui::EndTabBar");
     begin_tab_item=(void*)api->ResolveSymbol("ImGui::BeginTabItem");
     separator_plain=(void*)api->ResolveSymbol("ImGui::Separator");
-    separator_ex=separator_plain?NULL:(void*)api->ResolveSymbol("ImGui::SeparatorEx");
     spacing=(void*)api->ResolveSymbol("ImGui::Spacing");
     dummy=(void*)api->ResolveSymbol("ImGui::Dummy");
-    push_item_width=(void*)api->ResolveSymbol("ImGui::PushItemWidth");
-    pop_item_width=(void*)api->ResolveSymbol("ImGui::PopItemWidth");
-    if(!begin_tab_bar||!end_tab_bar||!begin_tab_item||(!separator_ex&&!separator_plain)||!spacing||!dummy)return 2;
+    if(!begin_tab_bar||!end_tab_bar||!begin_tab_item||!separator_plain||!spacing||!dummy)return 2;
     int64_t flag;
     if(api->GetEnumValue("ImGuiTabItemFlags_","ImGuiTabItemFlags_NoPushId",&flag)!=DK2ML_OK)return 2;
     tab_no_push_id=(int)flag;
     if(api->GetEnumValue("ImGuiTabBarFlags_","ImGuiTabBarFlags_FittingPolicyScroll",&flag)!=DK2ML_OK)return 2;
     tab_scroll=(int)flag;
-    if(separator_ex){
-        if(api->GetEnumValue("ImGuiSeparatorFlags_","ImGuiSeparatorFlags_Horizontal",&flag)!=DK2ML_OK)return 2;
-        separator_horizontal=(int)flag;
-    }
-#endif
     int64_t integer_enum=0;
     if(!imgui_slider||api->GetEnumValue("ImGuiDataType_","ImGuiDataType_S32",&integer_enum)!=DK2ML_OK)return 2;
     integer_type=(int)integer_enum;
@@ -387,7 +288,7 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader,const DK2ML_PluginInfo
     off_imgui_io=api->GetFieldOffset("ImGuiContext","IO");
     off_want_capture_mouse=api->GetFieldOffset("ImGuiIO","WantCaptureMouse");
     off_want_capture_keyboard=api->GetFieldOffset("ImGuiIO","WantCaptureKeyboard");
-    if(!imgui_begin||!imgui_end||!imgui_text||(!imgui_button_ex&&!imgui_button_plain)||!imgui_context||
+    if(!imgui_begin||!imgui_end||!imgui_text||!imgui_button_plain||!imgui_context||
        !imgui_same_line||
        off_imgui_io<0||off_want_capture_mouse<0||off_want_capture_keyboard<0)return 2;
     const char *flags[]={"ImGuiWindowFlags_AlwaysAutoResize","ImGuiWindowFlags_NoSavedSettings"};
@@ -410,25 +311,9 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader,const DK2ML_PluginInfo
        api->Subscribe(DK2ML_EVENT_GUI_LOADED,replay_gui_loaded,NULL)==DK2ML_OK){
         replay_button.enabled=true;
         replay_button.click_event=(int)click_event;
-        if(info&&info->pluginDir){
-            const wchar_t suffix[]=L"..\\gui\\r5k_replay_settings.xml";
-            size_t n=wcslen(info->pluginDir);
-            if(n+sizeof suffix/sizeof suffix[0]+1<MAX_PATH){
-                wchar_t path[MAX_PATH];
-                swprintf(path,MAX_PATH,L"%ls%ls%ls",info->pluginDir,
-                    n&&(info->pluginDir[n-1]==L'\\'||info->pluginDir[n-1]==L'/')?L"":L"\\",suffix);
-                DWORD attributes=GetFileAttributesW(path);
-                api->Log("Module Settings: replay GUI XML %s (path=%ls, error=%lu).",
-                    attributes!=INVALID_FILE_ATTRIBUTES&&!(attributes&FILE_ATTRIBUTE_DIRECTORY)?"present":"missing",
-                    path,attributes==INVALID_FILE_ATTRIBUTES?(unsigned long)GetLastError():0UL);
-            }
-        }
     }else api->Log("Module Settings: replay HUD button unavailable; Esc menu settings unchanged.");
-#ifdef R5K_QOL_UI
     static const uint32_t dispatcher_version=1;
     if(api->PublishInterface&&api->PublishInterface(R5K_HOTKEY_DISPATCH_INTERFACE,1,&dispatcher_version)!=DK2ML_OK)
         api->Log("Module Settings: shared hotkey input dispatcher unavailable.");
-#endif
-    api->Log("Rake5000 Module Settings v0.1.12 ready; shared hotkey input dispatcher");
     return 0;
 }

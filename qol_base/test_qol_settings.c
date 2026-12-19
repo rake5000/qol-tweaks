@@ -28,14 +28,10 @@ void qol_reset_speed_runtime(void){reset_speed_calls++;}
 static const wchar_t *mock_dir(void){return test_dir;}
 static void mock_log(const char *format,...){(void)format;}
 static bool use_plain_button=true;
-static unsigned plain_calls,ex_calls;
+static unsigned plain_calls;
 static bool mock_button_plain(const char *label,const Vec2 *size){
  assert(strcmp(label,"ABI fixture")==0&&size->x==12&&size->y==34);
  plain_calls++;return true;
-}
-static bool mock_button_ex(const char *label,const Vec2 *size,int flags){
- assert(strcmp(label,"ABI fixture")==0&&size->x==12&&size->y==34&&flags==0);
- ex_calls++;return true;
 }
 static float mock_item_width(void){return 426.0f;}
 static uintptr_t mock_editor;
@@ -43,11 +39,10 @@ static void *mock_resolve(const char *name){
  if(strcmp(name,"g_pEditor")==0)return &mock_editor;
  if(strcmp(name,"ImGui::CalcItemWidth")==0)return (void*)mock_item_width;
  if(strcmp(name,"ImGui::Button")==0)return use_plain_button?(void*)mock_button_plain:NULL;
- if(strcmp(name,"ImGui::ButtonEx")==0)return use_plain_button?NULL:(void*)mock_button_ex;
  return (void*)(uintptr_t)1;
 }
 static DK2ML_Status mock_enum(const char *type,const char *name,int64_t *value){(void)type;(void)name;*value=1;return DK2ML_OK;}
-static uint32_t mock_version_113(void){return 113;}
+static uint32_t mock_version_115(void){return 115;}
 static DK2ML_Status mock_add(const DK2ML_Option *option){
  assert(option->structSize==sizeof *option);registered++;
  if(option->type==DK2ML_OPTION_HEADER){headers++;assert(strcmp(option->label,"Normal Speed Replays")!=0);for(int i=0;i<5;i++)if(strcmp(option->label,sections[i])==0)section_seen[i]++;}
@@ -114,13 +109,12 @@ int main(void){
  assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('F',QOL_CTRL|QOL_SHIFT)==BIND_SMOKE);
  assert(binding_control_width()==426.0f);
  const Vec2 test_size={12,34};
- assert(draw_button("ABI fixture",&test_size)&&plain_calls==1&&ex_calls==0);
+ assert(draw_button("ABI fixture",&test_size)&&plain_calls==1);
  use_plain_button=false;
- assert(qol_ui_prepare(&loader)==0);
- assert(draw_button("ABI fixture",&test_size)&&plain_calls==1&&ex_calls==1);
+ assert(qol_ui_prepare(&loader)!=0);
  use_plain_button=true;
  assert(qol_ui_prepare(&loader)==0);
- puts("PASS: ImGui Button and ButtonEx use the correct two- and three-argument ABIs.");
+ puts("PASS: ImGui Button uses the 1.15 ABI and is required.");
  for(size_t i=0;i<COUNT(bindings);i++){assert(!qol_conflicts(bindings,COUNT(bindings),i));assert(qol_resolve_key(bindings[i].key,bindings[i].mods)==(unsigned)bindings[i].action);}
  assert(qol_resolve_key('F',0)=='F');assert(qol_resolve_key('F',QOL_CTRL)==256);assert(qol_resolve_key('F',QOL_CTRL|QOL_SHIFT)==BIND_SMOKE);assert(qol_resolve_key('F',QOL_SHIFT)==0);assert(qol_resolve_key('F',QOL_ALT)==0);
  assert(qol_resolve_key('1',QOL_SHIFT)=='1');assert(qol_resolve_key('1',QOL_CTRL)==QOL_AUTO_A);
@@ -172,9 +166,9 @@ int main(void){
  reset_settings(0);
  assert(conflict_notice&&bindings[0].key=='K'&&bindings[19].key=='G');
 
- // The 1.13 port exposes all five sections and retains saved key preferences.
+ // The 1.15 build exposes all five sections and retains saved key preferences.
  bindings[19].key='M';binding_changed(NULL,(void*)(uintptr_t)19);
- loader.GetGameVersion=mock_version_113;
+ loader.GetGameVersion=mock_version_115;
  assert(qol_ui_prepare(&loader)==0);
  option_count=0;registered=0;headers=0;memset(section_seen,0,sizeof section_seen);
  collect("Enable additional hotkeys",DK2ML_OPTION_BOOL,&order_enabled);
@@ -182,7 +176,7 @@ int main(void){
  assert(headers==5&&registered==5+(int)option_count+2*(int)COUNT(bindings)+1&&section_seen[0]==1&&section_seen[1]==1&&section_seen[2]==1&&section_seen[3]==1&&section_seen[4]==1);
  reset_settings(0);
  assert(bindings[0].key=='G'&&bindings[19].key=='M');
- puts("PASS: 1.13 exposes all sections and retains saved bindings.");
+ puts("PASS: 1.15 exposes all sections and retains saved bindings.");
  assert(DeleteFileW(binding_path));assert(RemoveDirectoryW(unique));
  puts("PASS: all configurable bindings, exact modifiers, cross-section conflict rejection, rebind persistence, capture/cancel/unbind, five groups and fixed reset defaults with callbacks after value restoration.");
  return 0;

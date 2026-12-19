@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
-#include "../native/build_114.h"
+#include "../native/build_115.h"
 
 // Verified DK2 115 contracts: dk2-symbol-checks d2c2c9b,
 // handover/115/workshop-description.md. All RVAs are EXE-relative.
@@ -179,14 +179,13 @@ static void workshop_frame(const DK2ML_Event *event,void *user){
  workshop_attempted=true;
  // First frame, before the Mods dialog can be opened. Symtest may have a
  // synthetic image; never patch it or an unverified live executable.
- if(!qol114_mapped_identity(workshop_base,&qol115)||!workshop_install(workshop_base))
+ if(!qol115_mapped_identity(workshop_base,&qol115)||!workshop_install(workshop_base))
   workshop_api->Log("Workshop description extension: unavailable (native guard or allocation failed).");
- else workshop_api->Log("Workshop description extension: ready (8000 UTF-8 bytes).");
 }
 int qol_workshop_description_init(const DK2ML_API *loader){
  if(loader->GetGameVersion()!=115)return 0;
  uintptr_t base=0;
- if(!qol_select_114(loader,&base)||!qol_build_115)return 0;
+ if(!qol_select_115(loader,&base))return 0;
  workshop_api=loader;workshop_base=base;
  return loader->Subscribe(DK2ML_EVENT_FRAME,workshop_frame,NULL)!=DK2ML_OK;
 }
