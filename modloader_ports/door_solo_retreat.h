@@ -96,13 +96,13 @@ static bool door_queue_retreat(uintptr_t human) {
  memcpy((char*)position_request.arrays[1]+(opening+1)*12,(char*)retreat.arrays[1]+12,(size_t)legs*12);
  position_request.count+=legs;
  position_free(&retreat);
- // The native handoff recognizes Open followed by an ungated pie at the same index.
+ // Use the verified 1.15 sequence: approach aim, arrival aim, Open, then
+ // retreat aim. All three arrival actions share the exact opening anchor.
+ position_seed_door_look(&position_request,g,points,position_request.owner);
  unsigned char *pie=position_request.look+168;
- uint32_t type=6;
- float target[3]={g->center[0],0,g->center[1]};
- memcpy(pie,position_request.look+84,84);
- memset(pie,0,48);
- memcpy(pie,&type,4);memcpy(pie+8,target,12);
+ memcpy(pie,position_request.look,84);
+ memcpy(pie+60,position_request.look+84+60,12);
+ memcpy(pie+72,&opening,4);
  return true;
 }
 

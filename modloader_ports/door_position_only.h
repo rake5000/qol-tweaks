@@ -27,6 +27,12 @@ static void position_cancel_user_clear(uint32_t owner,bool all) {
  for(unsigned i=0;i<sizeof door_retreats/sizeof door_retreats[0];++i)
   if(all||door_retreats[i].owner==owner)door_retreats[i].owner=0;
 }
+static void position_seed_door_look(PositionPlan *plan,const DoorGeometry *g,const float body[3],uint32_t owner) {
+ unsigned char *look=plan->look;uint32_t type=6;
+ memset(look,0,84);memcpy(look,&type,4);float target[3]={g->center[0],0,g->center[1]};
+ memcpy(look+8,target,12);memcpy(look+48,&owner,4);memcpy(look+60,body,12);
+ int16_t wait=500;memcpy(look+80,&wait,2);
+}
 static bool position_build_plan(PositionPlan *plan,uintptr_t human,const DoorGeometry *g,const float body[3],uint32_t owner) {
  unsigned char *path=plan->path;void **arrays=plan->arrays;
  if(!clone_door_path(human+0xd90,path,arrays)){O_DIAG("05 build: clone failed owner=%u",owner);return false;}
@@ -41,10 +47,7 @@ static bool position_build_plan(PositionPlan *plan,uintptr_t human,const DoorGeo
  O_DIAG("05 build: owner=%u points_present=%d count=%d modified=%d added=%d generated=%d",owner,points!=0,count,modified,added,generated);
  if(!points||count<2||count>8192||generated){O_DIAG("06 build: native output rejected");return false;}
  if(!door_route(g,(float*)points,(unsigned)count,start)){O_DIAG("06 build: route validation rejected");return false;}
- unsigned char *look=plan->look;uint32_t type=6;
- memset(look,0,84);memcpy(look,&type,4);float target[3]={g->center[0],0,g->center[1]};
- memcpy(look+8,target,12);memcpy(look+48,&owner,4);memcpy(look+60,body,12);
- int16_t wait=500;memcpy(look+80,&wait,2);plan->count=count;return true;
+ position_seed_door_look(plan,g,body,owner);plan->count=count;return true;
 }
 static bool position_build(uintptr_t human,const DoorGeometry *g,const float body[3],uint32_t owner) {
  return position_build_plan(&position_request,human,g,body,owner);
@@ -294,8 +297,14 @@ static void position_only_post(void) {
  typedef void(*notify_fn)(void*,void*,int,int,int,void*,bool);
  if(position_request.solo_open) {
   door_sync_track(map,id,position_request.door,position_request.geometry.center,false,queued_retreat?opening_index:-1);
-  if(!queued_retreat)door_arm_retreat(client,map,human,id);
-  ((notify_fn)path_notify_fn)((void*)human,(void*)(human+0xd90),0,position_request.count,queued_retreat?2:1,position_request.look+84,false);
+  if(queued_retreat) {
+   unsigned char ordered[4*84];
+   position_order_breacher_actions(ordered);
+   ((notify_fn)path_notify_fn)((void*)human,(void*)(human+0xd90),0,position_request.count,4,ordered,false);
+  }else{
+   door_arm_retreat(client,map,human,id);
+   ((notify_fn)path_notify_fn)((void*)human,(void*)(human+0xd90),0,position_request.count,1,position_request.look+84,false);
+  }
   api->Log("Door solo: submitted Open for trooper %u (%s).",id,queued_retreat?"retreat queued":"retreat checked after Open");
   position_discard();
   return;
