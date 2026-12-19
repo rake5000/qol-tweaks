@@ -288,13 +288,15 @@ static void position_only_post(void) {
   api->Log("Door hotkey: buddy local path commit failed; solo opening retained.");position_free(&position_buddy);buddy=0;
  }
  if(!position_request.solo_open)position_prepare_sync();
+ int opening_index=position_request.count-1;
+ bool queued_retreat=position_request.solo_open&&door_queue_retreat(human);
  if(!position_commit_local(human)){O_DIAG("END attempt=%u rejected: local commit",door_diag_attempt);api->Log("Door hotkey: local path commit failed; no notification sent.");position_discard();return;}
  typedef void(*notify_fn)(void*,void*,int,int,int,void*,bool);
  if(position_request.solo_open) {
-  door_sync_track(map,id,position_request.door,(float[2]){0,0},false,-1);
-  door_arm_retreat(client,map,human,id);
-  ((notify_fn)path_notify_fn)((void*)human,(void*)(human+0xd90),0,position_request.count,1,position_request.look+84,false);
-  api->Log("Door solo: submitted Open for trooper %u.",id);
+  door_sync_track(map,id,position_request.door,position_request.geometry.center,false,queued_retreat?opening_index:-1);
+  if(!queued_retreat)door_arm_retreat(client,map,human,id);
+  ((notify_fn)path_notify_fn)((void*)human,(void*)(human+0xd90),0,position_request.count,queued_retreat?2:1,position_request.look+84,false);
+  api->Log("Door solo: submitted Open for trooper %u (%s).",id,queued_retreat?"retreat queued":"retreat checked after Open");
   position_discard();
   return;
  }

@@ -83,9 +83,8 @@ static bool door_find_move_route(void *finder,int width,int height,DoorGround st
 
 // Like Click to Move, feed each route leg to the native drawing code in
 // evenly spaced samples no more than 0.30 m apart.
-static bool position_build_solo(uintptr_t human,const float body[3],DoorGround goal,
+static bool position_build_solo(PositionPlan *plan,uintptr_t human,const float body[3],DoorGround goal,
                                 const DoorRoutePoint route[],int count) {
- PositionPlan *plan=&position_request;
  if(!clone_door_path(human+0xd90,plan->path,plan->arrays))return false;
  unsigned char *path=plan->path;
  DoorGround start={body[0],body[2]};
@@ -199,7 +198,7 @@ static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,u
   int count=0;
   if(!door_find_move_route((void*)finder,width,height,start,goal,route,&count))continue;
   ++routed;
-  if(position_build_solo(human,body,goal,route,count)) {
+  if(position_build_solo(&position_request,human,body,goal,route,count)) {
    ++built;
    const float *end=(const float*)position_request.arrays[0]+3*(position_request.count-1);
    DoorGround actual={end[0],end[2]};

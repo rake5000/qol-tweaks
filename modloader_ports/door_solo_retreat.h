@@ -47,13 +47,13 @@ static bool door_retreat_outside(const DoorGeometry *g,const float *points,int c
  return true;
 }
 
-static bool door_plan_retreat(const DoorRetreat *r,const float body[3]) {
+static bool door_plan_retreat(PositionPlan *plan,uintptr_t client,uintptr_t human,
+                              const DoorGeometry *g,const float body[3]) {
  uintptr_t finder=0;
  int width=0,height=0;
- if(!door_get_path||!read_at(r->client+24,&finder,8)||!finder||
+ if(!door_get_path||!read_at(client+24,&finder,8)||!finder||
     !read_at(finder,&width,4)||!read_at(finder+4,&height,4)||width<=0||height<=0)return false;
 
- const DoorGeometry *g=&r->geometry;
  DoorGround start={body[0],body[2]};
  float distance=door_sidestep_distance;
  if(!isfinite(distance)||distance<.1f||distance>3||!door_point_clear((void*)finder,start,door_move_mask))return false;
@@ -68,22 +68,42 @@ static bool door_plan_retreat(const DoorRetreat *r,const float body[3]) {
    DoorRoutePoint route[DOOR_ROUTE_CAPACITY];
    int count=0;
    if(!door_find_move_route((void*)finder,width,height,start,goal,route,&count))continue;
-   if(position_build_solo(r->human,body,goal,route,count)&&position_request.count>=2) {
-    const float *points=position_request.arrays[0];
-    const float *end=points+(position_request.count-1)*3;
+   if(position_build_solo(plan,human,body,goal,route,count)&&plan->count>=2) {
+    const float *points=plan->arrays[0];
+    const float *end=points+(plan->count-1)*3;
     if(hypotf(end[0]-goal.x,end[2]-goal.z)<.08f&&
        hypotf(end[0]-start.x,end[2]-start.z)>=step*.5f&&
-       door_retreat_outside(g,points,position_request.count)&&position_commit_local(r->human)) {
-     typedef void(*notify_fn)(void*,void*,int,int,int,void*,bool);
-     ((notify_fn)path_notify_fn)((void*)r->human,(void*)(r->human+0xd90),0,position_request.count,0,NULL,false);
-     position_free(&position_request);
+       door_retreat_outside(g,points,plan->count)) {
      return true;
     }
    }
-   position_free(&position_request);
+   position_free(plan);
   }
  }
  return false;
+}
+
+static bool door_queue_retreat(uintptr_t human) {
+ if(!door_sync_hold_ready)return false;
+ int opening=position_request.count-1;
+ float *points=position_request.arrays[0];
+ PositionPlan retreat={0};
+ const DoorGeometry *g=&position_request.geometry;
+ if(!door_plan_retreat(&retreat,position_request.client,human,g,points+opening*3))return false;
+ int legs=retreat.count-1;
+ if(opening+1+legs>8192){position_free(&retreat);return false;}
+ memcpy(points+(opening+1)*3,(float*)retreat.arrays[0]+3,(size_t)legs*12);
+ memcpy((char*)position_request.arrays[1]+(opening+1)*12,(char*)retreat.arrays[1]+12,(size_t)legs*12);
+ position_request.count+=legs;
+ position_free(&retreat);
+ // The native handoff recognizes Open followed by an ungated pie at the same index.
+ unsigned char *pie=position_request.look+168;
+ uint32_t type=6;
+ float target[3]={g->center[0],0,g->center[1]};
+ memcpy(pie,position_request.look+84,84);
+ memset(pie,0,48);
+ memcpy(pie,&type,4);memcpy(pie+8,target,12);
+ return true;
 }
 
 static void door_retreat_post(void) {
@@ -131,7 +151,13 @@ static void door_retreat_post(void) {
      hypotf(body[0]-r->opening[0],body[2]-r->opening[1])>.25f||
      !position_no_actions(client,owner,r->count))continue;
   r->owner=0;
-  bool sent=door_plan_retreat(r,body);
+  PositionPlan plan={0};
+  bool sent=door_plan_retreat(&plan,client,human,&r->geometry,body)&&position_commit_plan(human,&plan);
+  if(sent) {
+   typedef void(*notify_fn)(void*,void*,int,int,int,void*,bool);
+   ((notify_fn)path_notify_fn)((void*)human,(void*)(human+0xd90),0,plan.count,0,NULL,false);
+  }
+  position_free(&plan);
   api->Log("Door solo: retreat %s for trooper %u.",sent?"submitted":"unavailable",owner);
  }
 }
