@@ -536,7 +536,7 @@ int main(void){
                 number(npc_actor,0x10,2);number(npc_actor,0x138,category);
                 memcpy(npc_actor+0x28,&hp,4);npc_actor[0x1520]=1;
                 unsigned key=k?BIND_CLEAR_PATH:'C';uint32_t id=0;
-                assert(plan_edit_human((uintptr_t)human,(uintptr_t)client,&id,true));
+                assert(plan_edit_human((uintptr_t)human,(uintptr_t)client,&id));
                 dispatch_xml_free_wheel(key);
                 assert(events==1&&hides==1);
                 assert(event_seen==(k?82u:83u));
@@ -548,8 +548,8 @@ int main(void){
                 if(owner_count)assert(owner_ids[0]==2);
                 wheel[128]=0;events=hides=0;
                 dispatch_xml_free_wheel(BIND_CROUCH);
-                assert(events==(category!=0)&&hides==(category!=0));
-                if(category)assert(event_seen==81&&param_seen==9);
+                assert(events==1&&hides==1);
+                assert(event_seen==81&&param_seen==9);
                 // Rejected contexts must not dispatch the destructive event.
                 wheel[128]=0;events=hides=0;ptr(client,0xfe318,base_panel);
                 dispatch_xml_free_wheel(key);assert(!events&&!hides);ptr(client,0xfe318,NULL);
