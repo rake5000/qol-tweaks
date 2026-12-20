@@ -343,8 +343,9 @@ static void test_door_approach_look(void) {
     door_line_blocked=sight_test_blocked;
     const DoorGeometry doorway={.normal={0,1}};
     const float points[]={0,0,1, 1,0,1, 2,0,1, 3,0,1, 4,0,1};
-    assert(door_first_sight_waypoint(NULL,&doorway,points,2)==-1);
-    assert(door_first_sight_waypoint(NULL,&doorway,points,4)==3);
+    assert(door_first_sight_waypoint(NULL,&doorway,points,0)==-1);
+    assert(door_first_sight_waypoint(NULL,&doorway,points,2)==1);
+    assert(door_first_sight_waypoint(NULL,&doorway,points,4)==1);
     door_line_blocked=original;
     PositionPlan plan={.native_action_count=2,.has_approach_look=true};
     number(plan.native_actions,0,20);

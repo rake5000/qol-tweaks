@@ -163,11 +163,8 @@ static bool door_waypoint_sees_center(void *finder,const DoorGeometry *g,const f
 }
 
 static int door_first_sight_waypoint(void *finder,const DoorGeometry *g,const float *points,int setup) {
- bool previous=false;
  for(int i=0;i<=setup;++i) {
-  bool visible=door_waypoint_sees_center(finder,g,points+3*i);
-  if(visible&&previous)return i-1;
-  previous=visible;
+  if(door_waypoint_sees_center(finder,g,points+3*i))return i;
  }
  return -1;
 }
@@ -178,7 +175,10 @@ static void position_plan_approach_look(PositionPlan *plan,uintptr_t client,cons
     !read_at(client+24,&finder,8)||!finder)return;
  const float *points=plan->arrays[0];
  int index=door_first_sight_waypoint((void*)finder,g,points,plan->staging_index);
- if(index<0)return;
+ if(index<0) {
+  api->Log("Door sequence: trooper=%u no clear sight through setup waypoint %d.",plan->owner,plan->staging_index);
+  return;
+ }
  const float *point=points+3*index;
  unsigned char *look=plan->approach_look;
  uint32_t type=6;int16_t wait=500;
