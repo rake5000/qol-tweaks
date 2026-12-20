@@ -519,7 +519,7 @@ int main(void){
         }
         // Only exact-build local, living, controlled NPCs get shared-owner deletion.
         // Other commands keep the original exclusive-owner policy.
-        for(unsigned category=1;category<=3;++category){
+        for(unsigned category=0;category<=3;++category){
             for(unsigned k=0;k<2;++k){
                 reset();number(human,0x32c,9);
                 npc_server_ptr=(uintptr_t)npc_server;
@@ -527,7 +527,7 @@ int main(void){
                 human_type=2;
                 ptr(human,0,npc_client_table);ptr(npc_client_table,8,(void*)2);
                 ptr(human,0x20,npc_template);number(npc_template,0x100,category);
-                npc_template[0x37d]=1;human[0x332]=1;
+                npc_template[0x37d]=1;human[0x332]=category==1;
                 float hp=100;memcpy(human+0x28,&hp,4);
                 ptr(client,0x28,base_panel);ptr(npc_server,0x28,base_panel);
                 number(client,0x7e208,8);ptr(client,0xfe318,NULL);
@@ -536,7 +536,7 @@ int main(void){
                 number(npc_actor,0x10,2);number(npc_actor,0x138,category);
                 memcpy(npc_actor+0x28,&hp,4);npc_actor[0x1520]=1;
                 unsigned key=k?BIND_CLEAR_PATH:'C';uint32_t id=0;
-                assert(plan_edit_human((uintptr_t)human,(uintptr_t)client,&id));
+                assert(plan_edit_human((uintptr_t)human,(uintptr_t)client,&id,true));
                 dispatch_xml_free_wheel(key);
                 assert(events==1&&hides==1);
                 assert(event_seen==(k?82u:83u));
@@ -548,13 +548,15 @@ int main(void){
                 if(owner_count)assert(owner_ids[0]==2);
                 wheel[128]=0;events=hides=0;
                 dispatch_xml_free_wheel(BIND_CROUCH);
-                assert(events==1&&hides==1);
-                assert(event_seen==81&&param_seen==9);
+                assert(events==(category!=0)&&hides==(category!=0));
+                if(category)assert(event_seen==81&&param_seen==9);
                 // Rejected contexts must not dispatch the destructive event.
                 wheel[128]=0;events=hides=0;ptr(client,0xfe318,base_panel);
                 dispatch_xml_free_wheel(key);assert(!events&&!hides);ptr(client,0xfe318,NULL);
-                number(npc_template,0x100,0);
-                dispatch_xml_free_wheel(key);assert(!events&&!hides);number(npc_template,0x100,category);
+                number(npc_template,0x100,0);npc_template[0x37d]=0;number(npc_actor,0x138,0);
+                dispatch_xml_free_wheel(key);assert(!events&&!hides);
+                assert(collect_plan_owners((uintptr_t)client,owner_ids,4,&owner_count)&&owner_count==0);
+                number(npc_template,0x100,category);npc_template[0x37d]=1;
                 number(npc_actor,0x138,4);
                 dispatch_xml_free_wheel(key);assert(!events&&!hides);number(npc_actor,0x138,category);
                 npc_actor[0x1520]=0;

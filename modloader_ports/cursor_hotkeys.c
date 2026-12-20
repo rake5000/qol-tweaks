@@ -198,13 +198,14 @@ static bool friendly_human(uintptr_t human,uintptr_t client,uint32_t *id) {
     return owned_human(human,client,id,false);
 }
 // Keep the exclusive-owner policy for ordinary actors. NPC Control can OR the
-// local bit into an existing NPC owner mask; allow this only in a local
+// local bit into an existing NPC owner mask. Native VIPs can also share owners.
+// Allow shared ownership only in a local
 // mission and only while the matching authoritative NPC is still controllable.
-static bool plan_edit_human(uintptr_t human,uintptr_t client,uint32_t *id) {
+static bool plan_edit_human(uintptr_t human,uintptr_t client,uint32_t *id,bool allow_vip) {
     if(friendly_human(human,client,id))return true;
     uintptr_t server=0,remote=0,client_map=0,server_map=0,table=0,fn=0,templ=0,actor=0;
     uint32_t mode=0,type=0,server_id=0,server_category=0;
-    unsigned char hvt=0,surrendered=0,controlled=0;
+    unsigned char vip=0,surrendered=0,controlled=0;
     float hp=0,server_hp=0;
     if(!npc_plan_server_slot||!npc_plan_server_type||
         !api->IsReplaying||api->IsReplaying()||
@@ -217,9 +218,9 @@ static bool plan_edit_human(uintptr_t human,uintptr_t client,uint32_t *id) {
         !read_at(human,&table,8)||!table||!read_at(table+8,&fn,8)||fn!=human_type||
         !read_at(human+0x28,&hp,4)||!(hp>0)||
         !read_at(human+0x20,&templ,8)||!templ||
-        !read_at(templ+0x100,&type,4)||type<1||type>3)return false;
-    if(type==1&&(!read_at(templ+0x37d,&hvt,1)||!hvt||
-        !read_at(human+0x332,&surrendered,1)||!surrendered))return false;
+        !read_at(templ+0x100,&type,4)||type>3||(!type&&!allow_vip))return false;
+    if(type<=1&&(!read_at(templ+0x37d,&vip,1)||!vip))return false;
+    if(type==1&&(!read_at(human+0x332,&surrendered,1)||!surrendered))return false;
     return read_at(server+0x2e8+8*(uintptr_t)*id,&actor,8)&&actor&&
         read_at(actor,&table,8)&&table&&read_at(table+8,&fn,8)&&fn==npc_plan_server_type&&
         read_at(actor+0x10,&server_id,4)&&server_id==*id&&
@@ -254,7 +255,7 @@ static uint32_t body_under_cursor(void) {
     // owner. A pie marker may cover the body, so raw entity identity is NOT a
     // body test. The independent camera ray still rejects path-only hover.
     uintptr_t human=((hover_fn)hovered_human_fn)();
-    if(!plan_edit_human(human,client,&id)||!cursor_hits_body(client,human))return 0;
+    if(!plan_edit_human(human,client,&id,true)||!cursor_hits_body(client,human))return 0;
     QOL_TRACE("Cursor Hotkeys 1.4.4: C body target owner=%u raw-hover=%u.",id,slot);
     return id;
 }
@@ -274,7 +275,7 @@ static bool clear_hovered_plan(uint32_t id,uintptr_t client) {
     uintptr_t human=0;uint32_t checked_id=0;
     const unsigned limit=waypoint_pool_limit,pool_offset=entity_pool_offset;
     if(!id||id>=limit||!read_at(client+pool_offset+id*8,&human,8)||
-        !plan_edit_human(human,client,&checked_id)||checked_id!=id)return false;
+        !plan_edit_human(human,client,&checked_id,true)||checked_id!=id)return false;
     // Gather first: removing visuals can change the intrusive action list.
     uintptr_t waypoints[4096];unsigned count=0;
     bool snapshot_ok;
@@ -321,7 +322,7 @@ static bool collect_plan_owners(uintptr_t client,uint32_t *ids,unsigned capacity
     for(unsigned i=1;i<waypoint_pool_limit;i++){
         uintptr_t table=0,type=0;uint32_t id=0;
         if(!entities[i]||!read_at(entities[i],&table,8)||!read_at(table+8,&type,8)||
-           type!=human_type||!plan_edit_human(entities[i],client,&id)||id!=i)continue;
+           type!=human_type||!plan_edit_human(entities[i],client,&id,true)||id!=i)continue;
         if(*count>=capacity)return false;
         ids[(*count)++]=id;
     }
@@ -583,7 +584,7 @@ static bool simple_action_available(ActionWheelContext *context,NativeWheelComma
     if(!read_action_wheel_owned(&next,allow_shared,require_matching_owner)||
        next.client!=context->client||next.waypoint_id!=context->waypoint_id||
        next.waypoint!=context->waypoint||next.human!=context->human||next.human_id!=context->human_id||
-       (npc_edit&&!plan_edit_human(next.human,next.client,&next.human_id)))return false;
+       (npc_edit&&!plan_edit_human(next.human,next.client,&next.human_id,false)))return false;
     *context=next;visited=0;
     if(has_native_action_button((void*)context->wheel,0,&visited,command))return true;
     // Don't leave a manually opened wheel on another page on a failed hotkey.
@@ -599,7 +600,7 @@ static void dispatch_xml_free_wheel(unsigned binding){
     bool npc_edit=binding=='C'||binding==BIND_CLEAR_PATH||binding==BIND_CROUCH;
     bool allow_shared=npc_edit||binding=='G'||waypoint_order_code(binding)!=0;
     if(!command.event||!read_action_wheel_owned(&context,allow_shared,allow_shared)||
-       (npc_edit&&!plan_edit_human(context.human,context.client,&context.human_id))||
+       (npc_edit&&!plan_edit_human(context.human,context.client,&context.human_id,binding!=BIND_CROUCH))||
        !read_at(global_gui,&gui,sizeof gui)||!gui)return;
     // Matching existing orders remain removable, including retained go-codes.
     if(!try_toggle_order(binding)){
