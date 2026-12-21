@@ -1,4 +1,4 @@
-<Mod title="QOL Tweaks" gameVersion="115" author="Rake5000" description="[h1]Less clicking. More playing.[/h1]
+<Mod title="QOL Tweaks" gameVersion="116" author="Rake5000" description="[h1]Less clicking. More playing.[/h1]
 After spending thousands of hours playing Door Kickers 2, there are a few things I wish were a little less tedious.
 
 This is my personal collection of quality-of-life improvements designed to remove unnecessary clicks, make complex plans easier to manage and give you more control over how you play.
@@ -74,4 +74,4 @@ https://github.com/rake5000/qol-tweaks/
 [h1]Credits[/h1]
 Special thanks to gabrweu for creating Door Kickers 2 Modloader.
 
-[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="QOL Tweaks 0.4.44&#10;&#10;- Open &amp; Center-Check now uses native pathfinding for solo door approaches and retreat. It favors the side of the door you select and keeps existing approach orders.&#10;- With two troopers, Open &amp; Center-Check now routes the second trooper into position and coordinates when both troopers aim and wait.&#10;- Controlled friendly VIPs now support the clear-path shortcuts and Shift+G to crouch." languageMod="" tags="UI,Other" ugcId="3846437095"/>
+[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="QOL Tweaks 0.4.45&#10;- Updated for Door Kickers 2 1.16." languageMod="" tags="UI,Other" ugcId="3846437095"/>
