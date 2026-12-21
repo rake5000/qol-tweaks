@@ -1,7 +1,7 @@
 #ifndef R5K_DOOR_SOLO_ROUTE_H
 #define R5K_DOOR_SOLO_ROUTE_H
 
-// DK2 1.15 client navigation, using the same grid and movement mask as Click to Move.
+// DK2 1.16 client navigation, using the same grid and movement mask as Click to Move.
 typedef struct { int x,z; } DoorCell;
 typedef struct { float x,z; } DoorGround;
 typedef struct { float x,y,z; } DoorRoutePoint;
@@ -27,7 +27,7 @@ static bool init_door_solo_route(void) {
  uintptr_t route=(uintptr_t)api->ResolveSymbol("Pathfinder::GetPath");
  uintptr_t clear=(uintptr_t)api->ResolveSymbol("Pathfinder::IsPointClear");
  uintptr_t line=(uintptr_t)api->ResolveSymbol("Pathfinder::LineHitsAny");
- if(route!=image+0x283310||clear!=image+2631024||line!=image+2628576||
+ if(route!=image+0x284c20||clear!=image+0x283e80||line!=image+0x2834f0||
     api->GetFieldOffset("GameCommon","m_pPathfinder")!=24||
     api->GetFieldOffset("Pathfinder","m_width")!=0||api->GetFieldOffset("Pathfinder","m_height")!=4||
     api->GetTypeSize("Vector2i")!=sizeof(DoorCell)||api->GetTypeSize("Vector2")!=sizeof(DoorGround)||
@@ -50,7 +50,7 @@ static bool door_local_candidate(const DoorGeometry *g,DoorGround point,DoorGrou
  float dx=point.x-g->center[0],dz=point.z-g->center[1];
  float along=dx*g->along[0]+dz*g->along[1];
  float lateral=fabsf(along),front=(dx*g->normal[0]+dz*g->normal[1])*g->face;
- if(!isfinite(lateral)||!isfinite(front)||front<.15f||front>1.15f||lateral>g->half+1.25f)return false;
+ if(!isfinite(lateral)||!isfinite(front)||front<.15f||front>1.16f||lateral>g->half+1.25f)return false;
  unsigned tier=lateral<g->half?1u:0u;
  if(along*g->side<-.001f)return false;
  *out=(DoorCandidate){point,lateral,hypotf(point.x-start.x,point.z-start.z),tier};
@@ -189,7 +189,7 @@ static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,u
  if(hypotf(cursor.x-start.x,cursor.z-start.z)>=.005f&&door_local_candidate(g,cursor,start,&candidates[n]))++n;
  DoorGround grid_center={(center.x-width/2+.5f)*.25f,(center.z-height/2+.5f)*.25f};
  // Check half-cell offsets for interaction reach. GetPath still uses whole cells.
- int radius=(int)ceilf(8*hypotf(extent,1.15f));
+ int radius=(int)ceilf(8*hypotf(extent,1.16f));
  for(int z=-radius;z<=radius;++z) {
   for(int x=-radius;x<=radius;++x) {
    DoorGround point={grid_center.x+x*.125f,grid_center.z+z*.125f};

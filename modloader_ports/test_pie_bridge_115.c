@@ -59,6 +59,6 @@ int main(void){
     assert(run(4,1,0,1,0,0,0)==101&&!pie_capture_active);
     assert(run(4,2,1,1,0,0,0)==100&&!pie_capture_active);
     assert(invoke(4,0,1)==5); // consumed permission cannot latch
-    puts("PASS: 1.15 native drag bridge: vanilla strafe/pie/cycle/look, overrides, same-action toggle, click bit and one-use gate.");
+    puts("PASS: 1.16 native drag bridge: vanilla strafe/pie/cycle/look, overrides, same-action toggle, click bit and one-use gate.");
     return 0;
 }

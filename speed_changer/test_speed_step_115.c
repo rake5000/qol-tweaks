@@ -18,7 +18,7 @@ int main(void){
     float *native=(void*)((char*)server+0x7e210);
     speed_resume=(uintptr_t)test_step_return;
     *native=.42f;
-    // 115: real R13/R15D/XMM0 bridge, live replay slot and bounded ownership.
+    // 116: real R13/R15D/XMM0 bridge, live replay slot and bounded ownership.
     uintptr_t replay_stream=0;
     speed_replay_slot=(uintptr_t)&replay_stream;speed_replaying=0;
     speed_feature_enabled=1;speed_server_owner=(uintptr_t)server;*phase=1;*flags=0;
@@ -48,7 +48,7 @@ int main(void){
     speed_update_armed=-1;
     assert(fabsf(test_step_115(server,2,100.f)-70.f)<.0001f&&speed_update_armed==2);
     assert(fabsf(test_step_115(server,2,100.f)-42.f)<.0001f&&!speed_update_armed);
-    puts("PASS: actual 115 R13 timestep bridge, 10,000 bounded-loop cycles, native speed, replay, slowmo, owner, state and counter guards.");
+    puts("PASS: actual 116 R13 timestep bridge, 10,000 bounded-loop cycles, native speed, replay, slowmo, owner, state and counter guards.");
     free(server);
     return 0;
 }

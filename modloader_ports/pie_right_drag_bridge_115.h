@@ -1,6 +1,6 @@
 #ifndef R5K_PIE_RIGHT_DRAG_BRIDGE_115_H
 #define R5K_PIE_RIGHT_DRAG_BRIDGE_115_H
-// 1.15 keeps the previous action in ESI and the native click bit in R11B.
+// 1.16 keeps the previous action in ESI and the native click bit in R11B.
 __attribute__((naked,used)) static void pie_capture_bridge_115(void) {
     __asm__ volatile(
         "cmpb $0, pie_capture_active(%rip)\n"

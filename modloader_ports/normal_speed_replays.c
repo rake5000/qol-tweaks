@@ -11,7 +11,7 @@ __declspec(dllexport) const char *DESCRIPTION = "Replay-only normalization of re
 static uintptr_t image;
 #include "port_common.h"
 #include "../native/build_115.h"
-DK2ML_PLUGIN_MANIFEST(3, "Normal Speed Replays", "1.0.1", "Rake5000", "",115);
+DK2ML_PLUGIN_MANIFEST(3, "Normal Speed Replays", "1.0.1", "Rake5000", "",116);
 static unsigned normalized;
 static bool previously_replaying;
 static const uint32_t mission_ending_state = 2;
@@ -98,7 +98,7 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
         loader->GetFieldOffset("GameClient","m_interpGameTimeSource")!=0x107288||
         loader->GetFieldOffset("GameClient","m_interpGameTimeTarget")!=0x10728c)return 1;
     if (configure(loader, "Play replays at normal speed", "Plays recorded action at 100% speed and keeps the mission-ending slowdown.") ||
-        !hook_named("GameClient::AdvanceSnapshot", 0x199a80, advance_pre, advance_post) ||
+        !hook_named("GameClient::AdvanceSnapshot", 0x199c10, advance_pre, advance_post) ||
         api->Subscribe(DK2ML_EVENT_FRAME, frame, NULL) != DK2ML_OK) return 1;
     return 0;
 }

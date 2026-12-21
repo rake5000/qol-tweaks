@@ -7,8 +7,8 @@
 #include <wchar.h>
 #include "../native/build_115.h"
 
-// Verified DK2 115 contracts: dk2-symbol-checks 260c038,
-// handover/115/workshop-mission-filter.md.
+// Verified DK2 116 contracts: dk2-symbol-checks 260c038,
+// handover/116/workshop-mission-filter.md.
 static const DK2ML_API *mf_api;
 static uintptr_t mf_base;
 static bool mf_attempted, mf_enabled=true, mf_active;
@@ -146,11 +146,11 @@ static bool mf_guard(uintptr_t base){
  static const unsigned char clone[]={0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20};
  static const unsigned char state[]={0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18};
  static const unsigned char click[]={0x40,0x53,0x48,0x83,0xec,0x30,0x80,0xb9,0x90,0,0,0,0,0x48,0x8b,0xd9};
- return mf_matches(base+0x104d3a,mf_predicate_bytes,sizeof mf_predicate_bytes)&&
-  mf_matches(base+0x106460,mf_open_bytes,sizeof mf_open_bytes)&&
-  mf_matches(base+0xf03a0,get_filters,sizeof get_filters)&&mf_matches(base+0x1047e0,filter,sizeof filter)&&
-  mf_matches(base+0x104f80,create,sizeof create)&&mf_matches(base+0x1a47a0,result,sizeof result)&&
-  mf_matches(base+0xe6170,clone,sizeof clone)&&mf_matches(base+0xd9fc0,state,sizeof state)&&mf_matches(base+0xd9ed0,click,sizeof click);
+ return mf_matches(base+0x104daa,mf_predicate_bytes,sizeof mf_predicate_bytes)&&
+  mf_matches(base+0x1064d0,mf_open_bytes,sizeof mf_open_bytes)&&
+  mf_matches(base+0xf03c0,get_filters,sizeof get_filters)&&mf_matches(base+0x104850,filter,sizeof filter)&&
+  mf_matches(base+0x104ff0,create,sizeof create)&&mf_matches(base+0x1a4950,result,sizeof result)&&
+  mf_matches(base+0xe6190,clone,sizeof clone)&&mf_matches(base+0xd9fd0,state,sizeof state)&&mf_matches(base+0xd9ee0,click,sizeof click);
 }
 static bool mf_encode_jump(uintptr_t site,uintptr_t target,unsigned char *out,size_t size){
  int64_t delta=(int64_t)target-(int64_t)(site+5);
@@ -161,7 +161,7 @@ static unsigned char *mf_allocate(uintptr_t base){
  SYSTEM_INFO si;GetSystemInfo(&si);
  uintptr_t gran=si.dwAllocationGranularity;
  uintptr_t candidate=(base+qol115.image_size+gran-1)&~(gran-1);
- uintptr_t limit=base+0x104d3a+INT32_MAX;
+ uintptr_t limit=base+0x104daa+INT32_MAX;
  while(candidate<=limit&&si.dwPageSize<=limit-candidate){
   MEMORY_BASIC_INFORMATION mbi;
   if(!VirtualQuery((void*)candidate,&mbi,sizeof mbi))break;
@@ -183,20 +183,20 @@ static bool mf_install(uintptr_t base){
  if(!mf_guard(base))return false;
  unsigned char *relay=mf_allocate(base);
  if(!relay)return false;
- uintptr_t predicate=base+0x104d3a,opening=base+0x106460;
+ uintptr_t predicate=base+0x104daa,opening=base+0x1064d0;
  unsigned char p[6],o[7];DWORD old,pp,op,ignored;
  mf_relay(relay,(void*)mf_predicate_bridge);mf_relay(relay+16,(void*)mf_open_bridge);
  if(!mf_encode_jump(predicate,(uintptr_t)relay,p,sizeof p)||
     !mf_encode_jump(opening,(uintptr_t)relay+16,o,sizeof o)||
     !VirtualProtect(relay,32,PAGE_EXECUTE_READ,&old)||!FlushInstructionCache(GetCurrentProcess(),relay,32))goto fail;
- mf_client_slot=(void**)(base+0x10ec2b0);
- mf_get_result=(void*)(base+0x1a47a0);mf_clone=(void*)(base+0xe6170);mf_set_state=(void*)(base+0xd9fc0);
- mf_get_filters=(void*)(base+0xf03a0);mf_filter=(void*)(base+0x1047e0);
- mf_predicate_resume=(void*)(base+0x104d40);mf_predicate_reject=(void*)(base+0x104ceb);
- mf_open_resume=(void*)(base+0x106467);mf_open_force=(void*)(base+0x106477);
+ mf_client_slot=(void**)(base+0x10f1df0);
+ mf_get_result=(void*)(base+0x1a4950);mf_clone=(void*)(base+0xe6190);mf_set_state=(void*)(base+0xd9fd0);
+ mf_get_filters=(void*)(base+0xf03c0);mf_filter=(void*)(base+0x104850);
+ mf_predicate_resume=(void*)(base+0x104db0);mf_predicate_reject=(void*)(base+0x104d5b);
+ mf_open_resume=(void*)(base+0x1064d7);mf_open_force=(void*)(base+0x1064e7);
  // Scope the interior predicate to each native filter invocation. Install
  // entry callbacks before making either interior branch reachable.
- void *filter_target=(void*)(base+0x1047e0),*click_target=(void*)(base+0xd9ed0);
+ void *filter_target=(void*)(base+0x104850),*click_target=(void*)(base+0xd9ee0);
  if(mf_api->CreateSafeHook(filter_target,mf_filter_pre,mf_filter_post,NULL)!=DK2ML_OK||
     mf_api->CreateSafeHook(click_target,mf_click_pre,mf_click_post,NULL)!=DK2ML_OK||
     mf_api->EnableHook(filter_target)!=DK2ML_OK||mf_api->EnableHook(click_target)!=DK2ML_OK)goto fail_hooks;
@@ -217,7 +217,7 @@ static bool mf_install(uintptr_t base){
  VirtualProtect((void*)predicate,sizeof p,pp,&ignored);
  if(ok)return true;
 fail_hooks:
- mf_api->DisableHook((void*)(base+0x1047e0));mf_api->DisableHook((void*)(base+0xd9ed0));
+ mf_api->DisableHook((void*)(base+0x104850));mf_api->DisableHook((void*)(base+0xd9ee0));
 fail:
  VirtualFree(relay,0,MEM_RELEASE);return false;
 }
@@ -229,7 +229,7 @@ static void mf_frame(const DK2ML_Event *event,void *user){
   mf_api->Log("Workshop mission filter: unavailable (native guard or hook installation failed).");
 }
 int qol_workshop_mission_filter_init(const DK2ML_API *loader){
- if(loader->GetGameVersion()!=115)return 0;
+ if(loader->GetGameVersion()!=116)return 0;
  if(!qol_select_115(loader,&mf_base))return 0;
  mf_api=loader;
  if(!loader->GuiFind||!loader->GuiParent||!loader->GuiChildren||!loader->GuiIsShown||!loader->GuiShow||

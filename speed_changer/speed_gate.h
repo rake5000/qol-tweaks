@@ -1,7 +1,7 @@
 #ifndef RAKE5000_SPEED_GATE_H
 #define RAKE5000_SPEED_GATE_H
 volatile LONG speed_update_armed;
-// In 1.15 polling is inlined into the bounded (max three normal steps)
+// In 1.16 polling is inlined into the bounded (max three normal steps)
 // server loop. A managed Update callback grants a bounded permission.
 // The bridge consumes it and can only rearm the next descending counter.
 uintptr_t speed_server_owner;

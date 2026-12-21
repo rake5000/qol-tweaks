@@ -11,7 +11,7 @@
 #include "../enemy_autopause/sdk/include/rake_hotkey_capture.h"
 #include "../enemy_autopause/sdk/include/rake_settings_heading.h"
 
-DK2ML_PLUGIN_MANIFEST(3,"Rake5000 Module Settings","0.1.12","Rake5000","",115);
+DK2ML_PLUGIN_MANIFEST(3,"Rake5000 Module Settings","0.1.12","Rake5000","",116);
 
 static const DK2ML_API *api;
 static bool window_open;

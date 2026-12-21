@@ -1,4 +1,4 @@
-// Exercise the real 1.15 state reader and dispatch function without a game.
+// Exercise the real 1.16 state reader and dispatch function without a game.
 #define R5K_QOL_UI
 #include <assert.h>
 #include <stdio.h>
@@ -142,13 +142,13 @@ static void test_door_sync_handoff_window(void){
     assert(door_sync_hold_window(&plan,2088,false));
     assert(!door_sync_hold_window(&plan,2089,true));
     assert(!door_sync_hold_window(&plan,2090,true));
-    const uintptr_t returns[]={0x2d6229,0x2d6278,0x2d62a0,0x2d6386,0x2eccbf,0x2d4136,0x2eaa1d};
+    const uintptr_t returns[]={0x2d9509,0x2d9558,0x2d9580,0x2d9666,0x2eff9f,0x2d7416,0x2edcfd};
     unsigned char calls[][5]={
       {0xe8,0x77,0x6a,0,0},{0xe8,0x28,0x6a,0,0},{0xe8,0,0x6a,0,0},
-      {0xe8,0x1a,0x69,0,0},{0xe8,0xe1,0xff,0xfe,0xff},{0xe8,0xba,0x2e,0,0},{0xe8,0x93,0xfe,0xf2,0xff}};
+      {0xe8,0x1a,0x69,0,0},{0xe8,0xe1,0xff,0xfe,0xff},{0xe8,0xba,0x2e,0,0},{0xe8,0x13,0xd5,0xf2,0xff}};
     uintptr_t saved_image=image;
     for(unsigned i=0;i<7;i++){
-        uintptr_t target=i<5?0x2dcca0:i==5?0x2d6ff0:0x21a8b0;
+        uintptr_t target=i<5?0x2dff80:i==5?0x2da2d0:0x21b210;
         image=(uintptr_t)calls[i]+5-returns[i];
         assert(door_sync_hold_caller(returns[i])==(i<5));
         assert(!door_sync_hold_caller(returns[i]+1));
@@ -161,7 +161,7 @@ static void test_door_sync_handoff_window(void){
     assert(!door_sync_hold_caller(0x2a82f5));
     assert(!door_sync_hold_caller(0x2be758));
     image=saved_image;
-    puts("PASS: 115 door standing callers and direct call targets, including wrong profile and changed bytes.");
+    puts("PASS: 116 door standing callers and direct call targets, including wrong profile and changed bytes.");
     puts("PASS: native handoff hold is bounded and limited to verified movement/collision callers.");
 }
 static void test_door_sync_solo_pie(void){
@@ -289,33 +289,33 @@ static void test_default_interaction(void){
     puts("PASS: native idle interaction submits the untouched preview, validates main-path/body anchors and toggles only exact committed defaults with go-code retention.");
 }
 
-static unsigned mock_version_115(void){return 115;}
+static unsigned mock_version_115(void){return 116;}
 static void test_pie_capture_115(void){
     static const DK2ML_API loader={.GetGameVersion=mock_version_115};
-    static const unsigned char initial[]={0xb9,3,0,0,0,0xe8,0xd1,0xca,0x10,0};
+    static const unsigned char initial[]={0xb9,3,0,0,0,0xe8,0x01,0xd2,0x10,0};
     static const unsigned char compare[]={0x3b,0xd6,0x74,0x0e};
-    static const unsigned char capture[]={0xba,5,0,0,0,0xeb,0x50,0xb9,3,0,0,0,0xe8,0xe8,0xba,0x10,0,0x84,0xc0,0x74,7,0xba,6,0,0,0,0xeb,0x3b,0x41,0xf6,0xc3,1,0x74,0x47};
+    static const unsigned char capture[]={0xba,5,0,0,0,0xeb,0x50,0xb9,3,0,0,0,0xe8,0x18,0xc2,0x10,0,0x84,0xc0,0x74,7,0xba,6,0,0,0,0xeb,0x3b,0x41,0xf6,0xc3,1,0x74,0x47};
     unsigned char *mem=VirtualAlloc(NULL,0x145000,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);
     assert(mem);
     uintptr_t old_image=image;
     const DK2ML_API *old_api=api;
     image=(uintptr_t)mem;api=&loader;
-    memcpy(mem+0x143485,initial,sizeof initial);
-    memcpy(mem+0x14452e,compare,sizeof compare);
-    memcpy(mem+0x1444d7,capture,sizeof capture);
+    memcpy(mem+0x1436e5,initial,sizeof initial);
+    memcpy(mem+0x14478e,compare,sizeof compare);
+    memcpy(mem+0x144737,capture,sizeof capture);
     assert(pie_capture_matches());
-    mem[0x14452e]^=1;assert(!pie_capture_matches());mem[0x14452e]^=1;
-    mem[0x143485]^=1;assert(!pie_capture_matches());mem[0x143485]^=1;
-    mem[0x1444d7]^=1;assert(!pie_capture_matches());mem[0x1444d7]^=1;
+    mem[0x14478e]^=1;assert(!pie_capture_matches());mem[0x14478e]^=1;
+    mem[0x1436e5]^=1;assert(!pie_capture_matches());mem[0x1436e5]^=1;
+    mem[0x144737]^=1;assert(!pie_capture_matches());mem[0x144737]^=1;
     assert(pie_capture_matches());
     pie_install_frame(NULL,NULL);
     assert(pie_patch_ready);
-    assert(pie_capture_change==image+0x14452e&&pie_capture_cycle==image+0x1444f9&&pie_capture_look_update==image+0x144540);
-    assert(mem[0x1444d7]==0xff&&mem[0x1444d8]==0x25&&mem[0x1444de]==0xff&&mem[0x1444df]==0x25);
+    assert(pie_capture_change==image+0x14478e&&pie_capture_cycle==image+0x144759&&pie_capture_look_update==image+0x1447a0);
+    assert(mem[0x144737]==0xff&&mem[0x144738]==0x25&&mem[0x14473e]==0xff&&mem[0x14473f]==0x25);
     pie_patch_ready=false;
     image=old_image;api=old_api;
     assert(VirtualFree(mem,0,MEM_RELEASE));
-    puts("PASS: 115 pie capture native instruction guards and bridge destinations.");
+    puts("PASS: 116 pie capture native instruction guards and bridge destinations.");
 }
 
 static void test_door_selected_side_fallback(void) {
@@ -625,7 +625,7 @@ int main(void){
     }
     test_default_interaction();
     test_pie_capture_115();
-    puts("PASS: 115 XML-free native wheel dispatch and shared NPC ownership with unchanged rejection cases.");
-    puts("PASS: XML-free native wheel dispatch, all ten migrated events, toggle retention, shared NPC ownership, exclusive plan-edit guards and capture-independent scope on DK2 1.15.");
+    puts("PASS: 116 XML-free native wheel dispatch and shared NPC ownership with unchanged rejection cases.");
+    puts("PASS: XML-free native wheel dispatch, all ten migrated events, toggle retention, shared NPC ownership, exclusive plan-edit guards and capture-independent scope on DK2 1.16.");
     return 0;
 }

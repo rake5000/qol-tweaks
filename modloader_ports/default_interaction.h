@@ -20,12 +20,12 @@ static bool init_default_interaction(void) {
     uintptr_t remove=(uintptr_t)api->ResolveSymbol("ActionWP_Client::OnDelete");
     uintptr_t resolve=(uintptr_t)api->ResolveSymbol("ActionWP_Client::GetDefaultAction");
     uintptr_t control=(uintptr_t)api->ResolveSymbol("ActionWP_Client::Net_CanLocalClientControl");
-    if(input!=image+0x10c1d40||global_client!=image+0x10ec2b0||
-       preview!=image+0x10bf590||build!=image+0x140e70||create!=image+0xa1340||
-       remove!=image+0xa0420||resolve!=image+0x9e4e0||control!=image+0xa6080||
-       (uintptr_t)change_waypoint_action!=image+0xa0740||
-       human_type!=image+0xb2c90||waypoint_type!=image+0x9bfe0||
-       hovered_human_fn!=image+0x148080||api->GetTypeSize("sActionWP")!=84||
+    if(input!=image+0x10c7880||global_client!=image+0x10f1df0||
+       preview!=image+0x10c50d0||build!=image+0x1410d0||create!=image+0xa1350||
+       remove!=image+0xa0430||resolve!=image+0x9e4f0||control!=image+0xa6090||
+       (uintptr_t)change_waypoint_action!=image+0xa0750||
+       human_type!=image+0xb2ca0||waypoint_type!=image+0x9bff0||
+       hovered_human_fn!=image+0x1482e0||api->GetTypeSize("sActionWP")!=84||
        api->GetFieldOffset("ActionWP_Client","m_action")!=0x1f0||
        api->GetFieldOffset("sActionWP","ownerId")!=48||
        api->GetFieldOffset("sActionWP","gocode")!=56||
@@ -37,16 +37,16 @@ static bool init_default_interaction(void) {
         if(!read_at(control,actual,12)||memcmp(actual,control_bytes,12))return false;
         {
             static const unsigned char create_115[]={0x48,0x8b,0xc4,0x55,0x53,0x48,0x8d,0x68,0xa1,0x48,0x81,0xec,0xb8,0,0,0};
-            static const unsigned char hover_leas[]={0x48,0x8d,0x05,0xa1,0x0f,0x32,0x01,0x48,0x89,0x44,0x24,0x28,0x4c,0x8d,0x0d,0xd5,0x7e,0x32,0x01};
-            static const unsigned char hover_reads[]={0xf2,0x0f,0x10,0x05,0x18,0x7e,0x32,0x01,0x48,0x8b,0xd6,0x8b,0x05,0x17,0x7e,0x32,0x01,0x44,0x8b,0x0d,0xc8,0x0e,0x32,0x01};
+            static const unsigned char hover_leas[]={0x48,0x8d,0x05,0x11,0xc6,0x32,0x01,0x48,0x89,0x44,0x24,0x28,0x4c,0x8d,0x0d,0x45,0x37,0x33,0x01};
+            static const unsigned char hover_reads[]={0xf2,0x0f,0x10,0x05,0x88,0x36,0x33,0x01,0x48,0x8b,0xd6,0x8b,0x05,0x87,0x36,0x33,0x01,0x44,0x8b,0x0d,0x38,0xc5,0x32,0x01};
             unsigned char check[sizeof hover_reads];
             if(!read_at(create,check,sizeof create_115)||memcmp(check,create_115,sizeof create_115)||
-               !read_at(image+0x140938,check,sizeof hover_leas)||memcmp(check,hover_leas,sizeof hover_leas)||
-               !read_at(image+0x140a00,check,sizeof hover_reads)||memcmp(check,hover_reads,sizeof hover_reads))return false;
+               !read_at(image+0x140b98,check,sizeof hover_leas)||memcmp(check,hover_leas,sizeof hover_leas)||
+               !read_at(image+0x140c60,check,sizeof hover_reads)||memcmp(check,hover_reads,sizeof hover_reads))return false;
         }
     }
     interaction_input_slot=input;interaction_preview_slot=preview;
-    interaction_hover_origin=image+0x1468820;interaction_hover_index=image+0x14618e0;
+    interaction_hover_origin=image+0x14742f0;interaction_hover_index=image+0x146d1b0;
     interaction_build=(bool (*)(void *,const void *,float *,int))build;
     interaction_create=(void (*)(void *))create;
     interaction_delete=(void (*)(void *))remove;

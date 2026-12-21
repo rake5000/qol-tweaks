@@ -10,7 +10,7 @@
 typedef struct {
     unsigned camera, client, input, renderer, timestamp, image_size;
 } Qol115Profile;
-static const Qol115Profile qol115={0x19ed10,0x10ec2b0,0x10c1d40,0x10ec2a0,0x6b212e63,0x155d000};
+static const Qol115Profile qol115={0x19eea0,0x10f1df0,0x10c7880,0x10f1de0,0x6b297a2e,0x1569000};
 
 static inline bool qol115_symbol_tuple(const Qol115Profile *p,uintptr_t camera,uintptr_t client,uintptr_t input,uintptr_t renderer,uintptr_t *base){
     if(camera<p->camera)return false;
@@ -30,14 +30,14 @@ static inline bool qol115_mapped_identity(uintptr_t image,const Qol115Profile *p
         nt.OptionalHeader.SizeOfImage==p->image_size;
 }
 static inline bool qol_select_115(const DK2ML_API *loader,uintptr_t *base){
-    if(!loader||!base||loader->GetGameVersion()!=115)return false;
+    if(!loader||!base||loader->GetGameVersion()!=116)return false;
     uintptr_t camera=(uintptr_t)loader->ResolveSymbol("GameClient::UpdateCamera");
     uintptr_t client=(uintptr_t)loader->ResolveSymbol("g_pGameClient");
     uintptr_t input=(uintptr_t)loader->ResolveSymbol("g_pGameInput");
     uintptr_t renderer=(uintptr_t)loader->ResolveSymbol("g_pRenderer");
     uintptr_t candidate=0;
     if(!qol115_symbol_tuple(&qol115,camera,client,input,renderer,&candidate)){
-        loader->Log("QOL: native symbol tuple does not match DK2 1.15.");
+        loader->Log("QOL: native symbol tuple does not match DK2 1.16.");
         return false;
     }
     // Do not mistake a different live game image for symtest's synthetic base.

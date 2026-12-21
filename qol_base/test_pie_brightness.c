@@ -22,23 +22,23 @@ static void test_preferences(void){
 int main(void){
  DK2ML_API api={0};api.Log=fake_log;pie_api=&api;
  test_preferences();
- uintptr_t image=(uintptr_t)VirtualAlloc(NULL,0x810000,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
+ uintptr_t image=(uintptr_t)VirtualAlloc(NULL,0x820000,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
  assert(image);
- pie_brightness_site=image+0x1867a7;
- memcpy((void*)(image+0x186661),pie_action_115,sizeof pie_action_115);
- memcpy((void*)(image+0x186025),pie_full_115,sizeof pie_full_115);
- *(float*)(image+0x80de34)=1.0f;
- *(float*)(image+0x80dddc)=0.8f;
- memcpy((void*)(image+0x186793),pie_prefix_115,sizeof pie_prefix_115);
+ pie_brightness_site=image+0x1869d7;
+ memcpy((void*)(image+0x186891),pie_action_115,sizeof pie_action_115);
+ memcpy((void*)(image+0x186255),pie_full_115,sizeof pie_full_115);
+ *(float*)(image+0x8126c4)=1.0f;
+ *(float*)(image+0x81266c)=0.8f;
+ memcpy((void*)(image+0x1869c3),pie_prefix_115,sizeof pie_prefix_115);
  memcpy((void*)pie_brightness_site,pie_brightness_original_115,sizeof pie_brightness_original_115);
- memcpy((void*)(image+0x1867b9),"\xeb\x71",2);
- const unsigned offsets[]={0x186661,0x186025,0x80de34,0x80dddc,0x186793,0x1867a7,0x1867b9};
+ memcpy((void*)(image+0x1869e9),"\xeb\x71",2);
+ const unsigned offsets[]={0x186891,0x186255,0x8126c4,0x81266c,0x1869c3,0x1869d7,0x1869e9};
  for(unsigned i=0;i<sizeof offsets/sizeof *offsets;i++){
   unsigned char *byte=(unsigned char*)(image+offsets[i]);
   *byte^=1;assert(!pie_install_brightness());*byte^=1;
  }
  assert(pie_install_brightness());
- assert(pie_brightness_resume==(void*)(image+0x1867b9));
+ assert(pie_brightness_resume==(void*)(image+0x1869e9));
  void *bridge=NULL;memcpy(&bridge,(void*)(pie_brightness_site+6),sizeof bridge);
  assert(bridge==(void*)pie_brightness_bridge_115);
  assert(!pie_install_brightness());
@@ -48,7 +48,7 @@ int main(void){
  pie_full_brightness=false;
  assert(pie_test_fade_115(4,0.4f)==0.5f);
  assert(pie_test_fade_115(4,-0.4f)==0.0f&&pie_test_fade_115(4,1.6f)==1.0f);
- puts("PASS: 115 FOV fade guards, bridge, flags, native clamping and suppression exception.");
+ puts("PASS: 116 FOV fade guards, bridge, flags, native clamping and suppression exception.");
  assert(VirtualFree((void*)image,0,MEM_RELEASE));
  puts("PASS: pie brightness ON default, preference persistence, standalone QOL ownership, guarded native block and suppression fade.");
  return 0;

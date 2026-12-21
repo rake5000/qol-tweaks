@@ -13,16 +13,16 @@ static bool brightness_installed,brightness_attempted;
 static bool saved_brightness=true;
 static wchar_t brightness_config[MAX_PATH];
 static uintptr_t pie_brightness_site;
-// 115 leaves XMM9 zeroed, XMM4 = distance - 0.8, XMM0 = 0.8 and XMM1 = XMM14 = 1.
+// 116 leaves XMM9 zeroed, XMM4 = distance - 0.8, XMM0 = 0.8 and XMM1 = XMM14 = 1.
 static const unsigned char pie_brightness_original_115[]={
  0xbe,1,0,0,0,0xf3,0x0f,0x5e,0xe0,0xf3,0x0f,0x5d,0xcc,0xf3,0x44,0x0f,0x5f,0xc9
 };
 static const unsigned char pie_prefix_115[]={
- 0xf3,0x0f,0x10,0x05,0x41,0x76,0x68,0,0x41,0x0f,0x28,0xce,
+ 0xf3,0x0f,0x10,0x05,0xa1,0xbc,0x68,0,0x41,0x0f,0x28,0xce,
  0xf3,0x0f,0x5c,0xe0,0x45,0x0f,0x57,0xc9
 };
 static const unsigned char pie_action_115[]={0x44,0x8b,0xb6,0xf0,1,0,0};
-static const unsigned char pie_full_115[]={0xf3,0x44,0x0f,0x10,0x35,6,0x7e,0x68,0};
+static const unsigned char pie_full_115[]={0xf3,0x44,0x0f,0x10,0x35,0x66,0xc4,0x68,0};
 bool pie_full_brightness=true;
 void *pie_brightness_resume;
 extern void pie_brightness_bridge_115(void);
@@ -46,17 +46,17 @@ bool qol_pie_brightness_visible(void){return brightness_installed;}
 static bool pie_guard_115(uintptr_t base){
  unsigned char bytes[sizeof pie_prefix_115];
  uint32_t full=0,threshold=0;
- return pie_read(base+0x186661,bytes,sizeof pie_action_115)&&!memcmp(bytes,pie_action_115,sizeof pie_action_115)&&
-        pie_read(base+0x186025,bytes,sizeof pie_full_115)&&!memcmp(bytes,pie_full_115,sizeof pie_full_115)&&
-        pie_read(base+0x80de34,&full,4)&&full==0x3f800000&&
-        pie_read(base+0x80dddc,&threshold,4)&&threshold==0x3f4ccccd&&
-        pie_read(base+0x186793,bytes,sizeof bytes)&&!memcmp(bytes,pie_prefix_115,sizeof bytes)&&
-        pie_read(base+0x1867b9,bytes,2)&&bytes[0]==0xeb&&bytes[1]==0x71;
+ return pie_read(base+0x186891,bytes,sizeof pie_action_115)&&!memcmp(bytes,pie_action_115,sizeof pie_action_115)&&
+        pie_read(base+0x186255,bytes,sizeof pie_full_115)&&!memcmp(bytes,pie_full_115,sizeof pie_full_115)&&
+        pie_read(base+0x8126c4,&full,4)&&full==0x3f800000&&
+        pie_read(base+0x81266c,&threshold,4)&&threshold==0x3f4ccccd&&
+        pie_read(base+0x1869c3,bytes,sizeof bytes)&&!memcmp(bytes,pie_prefix_115,sizeof bytes)&&
+        pie_read(base+0x1869e9,bytes,2)&&bytes[0]==0xeb&&bytes[1]==0x71;
 }
 static bool pie_install_brightness(void){
  unsigned char original[sizeof pie_brightness_original_115];
  const size_t size=sizeof original;
- if(!pie_guard_115(pie_brightness_site-0x1867a7)||
+ if(!pie_guard_115(pie_brightness_site-0x1869d7)||
     !pie_read(pie_brightness_site,original,size)||memcmp(original,pie_brightness_original_115,size))return false;
  unsigned char jump[sizeof original]={0xff,0x25,0,0,0,0};
  void *bridge=(void*)pie_brightness_bridge_115;
@@ -86,7 +86,7 @@ int qol_pie_brightness_init(const DK2ML_API *loader){
  uintptr_t base=0;
  if(!qol_select_115(loader,&base))return 0;
  uintptr_t preview=(uintptr_t)loader->ResolveSymbol("GameRenderer::RenderPaths_HoverFOVPreview");
- if(preview!=base+0x185f00){
+ if(preview!=base+0x186130){
   loader->Log("Pie preview brightness: unsupported preview symbol.");
   return 0;
  }
