@@ -379,9 +379,17 @@ static void mock_log(const char *format, ...) { if (strncmp(format,"X-DIAG",6)==
 
 int main(void){
     test_door_approach_look();
-    const DoorBuddyCandidate close_setup={.gap=.25f,.ring=0,.rank=4};
-    const DoorBuddyCandidate distant_sight={.gap=.50f,.ring=5,.rank=0};
-    assert(position_buddy_distance_order(&close_setup,&distant_sight)<0);
+    const DoorGeometry staging_door={.center={0,0}};
+    DoorGround shoulder;
+    assert(position_buddy_outer_shoulder(&staging_door,(DoorGround){1,.5f},(DoorGround){0,1},&shoulder));
+    assert(shoulder.x<0&&shoulder.z>0);
+    assert(position_buddy_outer_shoulder(&staging_door,(DoorGround){1,-.5f},(DoorGround){0,-1},&shoulder));
+    assert(shoulder.x<0&&shoulder.z<0);
+    float approach[]={.31f,0,-.4f, .31f,0,.4f};
+    PositionPlan buddy_approach={.count=2,.arrays={approach}};
+    assert(position_buddy_final_approach(&buddy_approach,(DoorGround){0,0},.30f));
+    approach[0]=.27f;
+    assert(!position_buddy_final_approach(&buddy_approach,(DoorGround){0,0},.30f));
     float fallback_end[]={1,0,2};
     position_request.count=1;
     position_request.arrays[0]=fallback_end;

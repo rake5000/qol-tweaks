@@ -52,21 +52,30 @@ static bool position_buddy_has_sight(void *finder,DoorGround start,DoorGround op
         !door_line_blocked(finder,start,target,door_vision_mask);
 }
 
-typedef struct {DoorGround point;float gap;unsigned ring,rank;} DoorBuddyCandidate;
-static int position_buddy_distance_order(const void *left,const void *right) {
- const DoorBuddyCandidate *a=left,*b=right;
- if(a->ring!=b->ring)return a->ring<b->ring?-1:1;
- if(a->rank!=b->rank)return a->rank<b->rank?-1:1;
- return (a->gap>b->gap)-(a->gap<b->gap);
+static float position_buddy_projection(DoorGround direction,DoorGround from,DoorGround to) {
+ return direction.x*(to.x-from.x)+direction.z*(to.z-from.z);
 }
 
-static unsigned position_rank_buddy(void *finder,const PositionPlan *opener,
-                                    DoorGround opening,DoorGround point,float spacing) {
- const DoorGeometry *g=&opener->geometry;
- float back=(point.x-opening.x)*(opening.x-g->center[0])+(point.z-opening.z)*(opening.z-g->center[1]);
- bool off_route=position_buddy_off_route(opener,point,spacing);
- bool sight=position_buddy_has_sight(finder,point,opening,g,spacing);
- return off_route&&sight?(back>=0?0u:1u):off_route?(back>=0?2u:3u):4u;
+static bool position_buddy_outer_shoulder(const DoorGeometry *g,DoorGround opening,
+                                          DoorGround away,DoorGround *shoulder) {
+ float dx=g->center[0]-opening.x,dz=g->center[1]-opening.z;
+ float length=hypotf(dx,dz);
+ if(!isfinite(length)||length<.001f)return false;
+ *shoulder=(DoorGround){-dz/length,dx/length};
+ if(shoulder->x*away.x+shoulder->z*away.z<0)
+  *shoulder=(DoorGround){-shoulder->x,-shoulder->z};
+ return true;
+}
+
+static bool position_buddy_final_approach(const PositionPlan *buddy,DoorGround opening,float spacing) {
+ const float *route=buddy->arrays[0];
+ float approach_length=0;
+ for(int i=buddy->count-1;i>=1&&approach_length<.75f;--i) {
+  DoorGround a={route[3*(i-1)],route[3*(i-1)+2]},b={route[3*i],route[3*i+2]};
+  if(door_distance_to_leg(opening,a,b)<spacing)return false;
+  approach_length+=hypotf(b.x-a.x,b.z-a.z);
+ }
+ return true;
 }
 
 static void position_find_buddy(uintptr_t client,uintptr_t human,const PositionPlan *opener) {
@@ -86,33 +95,24 @@ static void position_find_buddy(uintptr_t client,uintptr_t human,const PositionP
  const DoorGeometry *g=&opener->geometry;
  const float *end=(const float*)opener->arrays[0]+3*opener->staging_index;
  DoorGround start={body[0],body[2]},opening={end[0],end[2]};
- float core=position_buddy_core_spacing(),spacing=core+.05f;
- enum { SPOKES=16, RINGS=32 };
- const float ring_step=.05f, endpoint_tolerance=.40f, tie_gap=.02f;
- DoorBuddyCandidate candidates[SPOKES*RINGS+1];
- unsigned n=0;
- float start_gap=hypotf(start.x-opening.x,start.z-opening.z);
- if(start_gap>=spacing&&start_gap<=spacing+(RINGS-1)*ring_step) {
-  unsigned ring=(unsigned)ceilf((start_gap-spacing)/ring_step);
-  candidates[n++]=(DoorBuddyCandidate){start,start_gap,ring,position_rank_buddy((void*)finder,opener,opening,start,spacing)};
- }
- for(unsigned spoke=0;spoke<SPOKES;++spoke) {
-  float angle=6.28318530718f*spoke/SPOKES;
-  float x=g->normal[0]*g->face*cosf(angle)+g->along[0]*sinf(angle);
-  float z=g->normal[1]*g->face*cosf(angle)+g->along[1]*sinf(angle);
-  for(unsigned ring=0;ring<RINGS;++ring) {
-   float gap=spacing+ring*ring_step;
-   DoorGround point={opening.x+x*gap,opening.z+z*gap};
-   candidates[n++]=(DoorBuddyCandidate){point,gap,ring,position_rank_buddy((void*)finder,opener,opening,point,spacing)};
-  }
- }
- qsort(candidates,n,sizeof candidates[0],position_buddy_distance_order);
- unsigned routed=0,built=0,best_rank=0,best_ring=0;
- float best_gap=INFINITY;
- for(unsigned i=0;i<n;++i) {
-  if(candidates[i].gap>best_gap+endpoint_tolerance+tie_gap||
-     (best_gap<=spacing+tie_gap&&candidates[i].ring>best_ring))break;
-  DoorGround goal=candidates[i].point;
+ DoorGround away={g->normal[0]*g->face,g->normal[1]*g->face},shoulder;
+ if(!position_buddy_outer_shoulder(g,opening,away,&shoulder))return;
+
+ float core=position_buddy_core_spacing(),spacing=core+.10f;
+ float clearance=spacing-.0001f; // Roundoff at the exact minimum gap.
+ static const float angles[]={0,.2617994f,-.2617994f,.5235988f,-.5235988f};
+ enum { RINGS=32, ANGLES=sizeof angles/sizeof angles[0] };
+ unsigned candidates=0,routed=0,built=0;
+ float best_gap=0;
+ for(unsigned i=0;i<RINGS*ANGLES&&!position_buddy.count;++i) {
+  float angle=angles[i%ANGLES],gap=spacing+.05f*(i/ANGLES);
+  DoorGround direction={shoulder.x*cosf(angle)-shoulder.z*sinf(angle),
+                        shoulder.z*cosf(angle)+shoulder.x*sinf(angle)};
+  DoorGround goal={opening.x+direction.x*gap,opening.z+direction.z*gap};
+  if(position_buddy_projection(away,opening,goal)<=0||
+     !position_buddy_off_route(opener,goal,clearance)||
+     !position_buddy_has_sight((void*)finder,goal,opening,g,spacing))continue;
+  ++candidates;
   DoorRoutePoint route[DOOR_ROUTE_CAPACITY];
   int count=0;
   if(!door_find_move_route((void*)finder,width,height,start,goal,route,&count))continue;
@@ -122,15 +122,17 @@ static void position_find_buddy(uintptr_t client,uintptr_t human,const PositionP
    ++built;
    const float *actual=(const float*)probe.arrays[0]+3*(probe.count-1);
    DoorGround stage={actual[0],actual[2]};
-   if(hypotf(stage.x-goal.x,stage.z-goal.z)<=endpoint_tolerance&&position_buddy_gap(opening,stage,spacing-.005f)) {
-    float gap=hypotf(stage.x-opening.x,stage.z-opening.z);
-    unsigned rank=position_rank_buddy((void*)finder,opener,opening,stage,spacing);
-    if(gap+tie_gap<best_gap||(fabsf(gap-best_gap)<=tie_gap&&rank<best_rank)) {
-     position_free(&position_buddy);
-     position_buddy=probe;
-     best_gap=gap;best_rank=rank;best_ring=candidates[i].ring;
-     continue;
-    }
+   float actual_gap=hypotf(stage.x-opening.x,stage.z-opening.z);
+   if(hypotf(stage.x-goal.x,stage.z-goal.z)<=.40f&&
+      position_buddy_projection(away,opening,stage)>0&&
+      position_buddy_projection(shoulder,opening,stage)>=actual_gap*.8660254f-.0001f&&
+      position_buddy_gap(opening,stage,clearance)&&
+      position_buddy_off_route(opener,stage,clearance)&&
+      position_buddy_has_sight((void*)finder,stage,opening,g,spacing)&&
+      position_buddy_final_approach(&probe,opening,clearance)) {
+    position_buddy=probe;
+    best_gap=actual_gap;
+    break;
    }
   }
   position_free(&probe);
@@ -151,7 +153,7 @@ static void position_find_buddy(uintptr_t client,uintptr_t human,const PositionP
   return;
  }
  api->Log("Door buddy: no reachable setup for trooper %u (candidates=%u routed=%u built=%u); using solo opening.",
-          id,n,routed,built);
+          id,candidates,routed,built);
 }
 
 static bool position_append_check_leg(PositionPlan *plan,const PositionPlan *leg) {
