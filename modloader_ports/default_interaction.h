@@ -30,7 +30,11 @@ static bool configure_interaction_diagnostics(void) {
         .value = &interaction_diagnostics_option,
         .onChange = interaction_diagnostics_changed
     };
+#ifdef R5K_QOL_UI
+    return qol_collect_diagnostic_option(&option) == DK2ML_OK;
+#else
     return api->AddOption(&option) == DK2ML_OK;
+#endif
 }
 
 static uintptr_t interaction_input_slot,interaction_preview_slot;

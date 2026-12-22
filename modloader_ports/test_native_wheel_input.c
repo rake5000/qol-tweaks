@@ -6,6 +6,7 @@
 
 unsigned qol_resolve_key(unsigned key,unsigned mods){(void)key;(void)mods;return 0;}
 unsigned qol_current_modifiers(void){return 0;}
+DK2ML_Status qol_collect_diagnostic_option(const DK2ML_Option *option){(void)option;return DK2ML_OK;}
 int qol_capture_key(unsigned message,unsigned key){(void)message;(void)key;return 0;}
 static bool mock_editor_active;
 int qol_editor_active(void){return mock_editor_active;}

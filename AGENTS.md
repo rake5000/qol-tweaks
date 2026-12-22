@@ -6,4 +6,4 @@ Before calling a change ready for routine use, integrate it into dev and verify 
 
 Use the DK2 workspace's local QOL updater with -Module QOLBase -Ref refs/heads/dev. Add -Fetch for the remote dev branch. Review workflow triggers before pushing. Routine builds and deployments run locally. The user restarts and tests the game.
 
-Ship new diagnostic code behind an in-game setting that defaults to off. Resetting settings must also turn diagnostics off. Run diagnostic logging and diagnostic-only work only when the player enables the setting.
+Ship new diagnostic code behind an in-game setting that defaults to off. Resetting settings must also turn diagnostics off. Run diagnostic logging and diagnostic-only work only when the player enables the setting. Register QOL diagnostic checkboxes with the Diagnostics tab.

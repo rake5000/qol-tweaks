@@ -57,7 +57,8 @@ static float binding_control_width(void){
  float width=calc_item_width?calc_item_width():250.0f;
  return width>=100.0f&&width<=16384.0f?width:250.0f;
 }
-static const char *sections[]={"Orders & Shortcuts","Go-Codes","Open & Center-Check (Experimental)","Game Speed & Replays","Trooper Names"};
+enum { QOL_DIAGNOSTICS_PAGE = 5 };
+static const char *sections[]={"Orders & Shortcuts","Go-Codes","Open & Center-Check (Experimental)","Game Speed & Replays","Trooper Names","Diagnostics"};
 static const char *modifier_choices[]={"None","Shift","Ctrl","Ctrl + Shift","Alt","Alt + Shift","Ctrl + Alt","Ctrl + Alt + Shift"};
 extern void qol_reset_speed_runtime(void);
 static bool reserved_key(int key){
@@ -133,7 +134,7 @@ int qol_speed_key_down(int index){
  return 0;
 }
 
-DK2ML_Status qol_collect_option(const DK2ML_Option *option){
+static DK2ML_Status collect_option(const DK2ML_Option *option, bool diagnostic){
  if(option->type==DK2ML_OPTION_HEADER)return DK2ML_OK;
  if(option_count>=COUNT(options))return DK2ML_ERROR;
  QolOption *entry=&options[option_count++];entry->option=*option;const char *label=option->label;
@@ -141,8 +142,9 @@ DK2ML_Status qol_collect_option(const DK2ML_Option *option){
  if(strstr(label,"go-codes"))entry->section=1;
  if(strstr(label,"speed")||strstr(label,"Speed")||strstr(label,"replays"))entry->section=3;
  if(strstr(label,"trooper")||strstr(label,"Name size")||strstr(label,"Gap below"))entry->section=4;
+ if(diagnostic)entry->section=QOL_DIAGNOSTICS_PAGE;
  // Fixed defaults from the user's saved settings snapshot, 2026-11-17.
- if(option->type==DK2ML_OPTION_BOOL){entry->defaults.boolean=true;if(strstr(label,"on trooper or path hover")||strcmp(label,"Pie on right-drag by default")==0||strcmp(label,"Log Default Interaction diagnostics")==0)entry->defaults.boolean=false;}
+ if(option->type==DK2ML_OPTION_BOOL){entry->defaults.boolean=true;if(strstr(label,"on trooper or path hover")||strcmp(label,"Pie on right-drag by default")==0||diagnostic)entry->defaults.boolean=false;}
  if(option->type==DK2ML_OPTION_INT){
   if(strstr(label,"Name size"))entry->defaults.integer=13;
   else if(strstr(label,"Gap below"))entry->defaults.integer=10;
@@ -154,6 +156,13 @@ DK2ML_Status qol_collect_option(const DK2ML_Option *option){
   else return DK2ML_ERROR;
  }
  return DK2ML_OK;
+}
+DK2ML_Status qol_collect_option(const DK2ML_Option *option){
+ return collect_option(option,false);
+}
+DK2ML_Status qol_collect_diagnostic_option(const DK2ML_Option *option){
+ if(option->type!=DK2ML_OPTION_BOOL)return DK2ML_ERROR;
+ return collect_option(option,true);
 }
 extern bool qol_pie_brightness_visible(void);
 static bool option_visible(const DK2ML_Option *o){
@@ -252,7 +261,7 @@ static bool is_default_slow_speed(const DK2ML_Option *option){
 }
 
 int qol_ui_register(void){
- for(int group=0;group<5;group++){
+ for(int group=0;group<(int)COUNT(sections);group++){
   DK2ML_Option header={0};header.structSize=sizeof header;header.type=DK2ML_OPTION_HEADER;header.label=sections[group];
   if(api->AddOption(&header)!=DK2ML_OK)return 1;
   for(size_t i=0;i<option_count;i++)if(options[i].section==group){

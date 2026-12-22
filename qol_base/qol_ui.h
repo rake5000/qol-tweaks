@@ -5,6 +5,7 @@ enum {QOL_CLEAR_ALL=1000,QOL_AUTO_A=1101,QOL_AUTO_ALL=1105,QOL_SPEED_UP=2001,QOL
 enum {QOL_SHIFT=1,QOL_CTRL=2,QOL_ALT=4};
 int qol_ui_prepare(const DK2ML_API *loader);
 DK2ML_Status qol_collect_option(const DK2ML_Option *option);
+DK2ML_Status qol_collect_diagnostic_option(const DK2ML_Option *option);
 int qol_ui_register(void);
 void qol_draw_settings(int page,void (*heading)(const char *));
 void qol_draw_reset(int page);

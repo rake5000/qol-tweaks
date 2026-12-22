@@ -18,7 +18,7 @@ static SHORT fake_vk_key_scan(WCHAR c){
 static bool test_brightness_visible=true;
 bool qol_pie_brightness_visible(void){return test_brightness_visible;}
 static wchar_t test_dir[MAX_PATH];
-static int reset_speed_calls,registered,headers;static int section_seen[5];
+static int reset_speed_calls,registered,headers;static int section_seen[COUNT(sections)];
 static bool order_enabled=false,replay_enabled=false,name_hover=true,name_always=false,speed_enabled=false;
 static bool pie_default=true,pie_brightness_setting=false;
 static int name_size=23,gap=39;
@@ -45,7 +45,7 @@ static DK2ML_Status mock_enum(const char *type,const char *name,int64_t *value){
 static uint32_t mock_version_115(void){return 116;}
 static DK2ML_Status mock_add(const DK2ML_Option *option){
  assert(option->structSize==sizeof *option);registered++;
- if(option->type==DK2ML_OPTION_HEADER){headers++;assert(strcmp(option->label,"Normal Speed Replays")!=0);for(int i=0;i<5;i++)if(strcmp(option->label,sections[i])==0)section_seen[i]++;}
+ if(option->type==DK2ML_OPTION_HEADER){headers++;assert(strcmp(option->label,"Normal Speed Replays")!=0);for(size_t i=0;i<COUNT(sections);i++)if(strcmp(option->label,sections[i])==0)section_seen[i]++;}
  return DK2ML_OK;
 }
 static void observe_reset(const DK2ML_Option *option,void *user){
@@ -139,7 +139,10 @@ int main(void){
  capture=1;qol_cancel_capture();assert(!qol_is_capturing());assert(!qol_capture_key(WM_KEYDOWN,'X'));
  collect("Enable additional hotkeys",DK2ML_OPTION_BOOL,&order_enabled);
  bool interaction_diagnostics=true;
- collect("Log Default Interaction diagnostics",DK2ML_OPTION_BOOL,&interaction_diagnostics);
+ DK2ML_Option diagnostic={.structSize=sizeof diagnostic,.type=DK2ML_OPTION_BOOL,
+  .label="Log Default Interaction diagnostics",.value=&interaction_diagnostics,.onChange=observe_reset};
+ assert(qol_collect_diagnostic_option(&diagnostic)==DK2ML_OK);
+ assert(options[option_count-1].section==QOL_DIAGNOSTICS_PAGE);
  collect("Pie on right-drag by default",DK2ML_OPTION_BOOL,&pie_default);
  collect("Disable FOV preview fading",DK2ML_OPTION_BOOL,&pie_brightness_setting);
  assert(pie_default); // Registering the option must not overwrite an existing ON preference.
@@ -148,8 +151,8 @@ int main(void){
  collect("Always show trooper names",DK2ML_OPTION_BOOL,&name_always);
  collect("Name size",DK2ML_OPTION_INT,&name_size);collect("Gap below feet",DK2ML_OPTION_INT,&gap);
  collect("Default slow-motion speed",DK2ML_OPTION_INT,&speed_default);collect("Enable Speed Changer",DK2ML_OPTION_BOOL,&speed_enabled);
- assert(qol_ui_register()==0);assert(headers==5);for(int i=0;i<5;i++)assert(section_seen[i]==1);
- assert(registered==5+(int)option_count+2*(int)COUNT(bindings)+1);
+ assert(qol_ui_register()==0);assert(headers==(int)COUNT(sections));for(size_t i=0;i<COUNT(sections);i++)assert(section_seen[i]==1);
+ assert(registered==(int)COUNT(sections)+(int)option_count+2*(int)COUNT(bindings)+1);
  int unrelated_gameplay_setting=123;reset_all(NULL,NULL);assert(unrelated_gameplay_setting==123);
  assert(callbacks==(int)option_count&&reset_speed_calls==1&&pie_brightness_setting&&!interaction_diagnostics);
  for(size_t i=0;i<COUNT(bindings);i++)assert(bindings[i].key==bindings[i].default_key&&bindings[i].mods==bindings[i].default_mods);
@@ -157,29 +160,33 @@ int main(void){
  bindings[0].key='K';binding_changed(NULL,0);
  bindings[19].key='M';binding_changed(NULL,(void*)(uintptr_t)19);
  pie_default=true;
+ interaction_diagnostics=true;
  int before=callbacks;reset_settings(0);
- assert(!pie_default&&pie_brightness_setting&&bindings[0].key=='G'&&bindings[19].key=='M'&&reset_speed_calls==1&&callbacks==before+4);
+ assert(!pie_default&&pie_brightness_setting&&bindings[0].key=='G'&&bindings[19].key=='M'&&reset_speed_calls==1&&callbacks==before+3&&interaction_diagnostics);
+ before=callbacks;reset_settings(QOL_DIAGNOSTICS_PAGE);
+ assert(!interaction_diagnostics&&callbacks==before+1);
  test_brightness_visible=false;pie_brightness_setting=false;
  before=callbacks;reset_settings(0);
- assert(!pie_brightness_setting&&callbacks==before+3);
+ assert(!pie_brightness_setting&&callbacks==before+2);
  test_brightness_visible=true;
  bindings[0].key='K';binding_changed(NULL,0);
  bindings[19].key='G';binding_changed(NULL,(void*)(uintptr_t)19);
  reset_settings(0);
  assert(conflict_notice&&bindings[0].key=='K'&&bindings[19].key=='G');
 
- // The 1.16 build exposes all five sections and retains saved key preferences.
+ // The 1.16 build exposes all six sections and retains saved key preferences.
  bindings[19].key='M';binding_changed(NULL,(void*)(uintptr_t)19);
  loader.GetGameVersion=mock_version_115;
  assert(qol_ui_prepare(&loader)==0);
  option_count=0;registered=0;headers=0;memset(section_seen,0,sizeof section_seen);
  collect("Enable additional hotkeys",DK2ML_OPTION_BOOL,&order_enabled);
  assert(qol_ui_register()==0);
- assert(headers==5&&registered==5+(int)option_count+2*(int)COUNT(bindings)+1&&section_seen[0]==1&&section_seen[1]==1&&section_seen[2]==1&&section_seen[3]==1&&section_seen[4]==1);
+ assert(headers==(int)COUNT(sections)&&registered==(int)COUNT(sections)+(int)option_count+2*(int)COUNT(bindings)+1);
+ for(size_t i=0;i<COUNT(sections);i++)assert(section_seen[i]==1);
  reset_settings(0);
  assert(bindings[0].key=='G'&&bindings[19].key=='M');
  puts("PASS: 1.16 exposes all sections and retains saved bindings.");
  assert(DeleteFileW(binding_path));assert(RemoveDirectoryW(unique));
- puts("PASS: all configurable bindings, exact modifiers, cross-section conflict rejection, rebind persistence, capture/cancel/unbind, five groups and fixed reset defaults with callbacks after value restoration.");
+ puts("PASS: all configurable bindings, exact modifiers, cross-section conflict rejection, rebind persistence, capture/cancel/unbind, six groups and fixed reset defaults with callbacks after value restoration.");
  return 0;
 }
