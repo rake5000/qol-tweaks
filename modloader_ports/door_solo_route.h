@@ -102,12 +102,19 @@ static bool position_record_native_actions(PositionPlan *plan,int first,
  return true;
 }
 
-static bool position_native_handles_door(const PositionPlan *plan,uint32_t door) {
+static bool position_native_handles_door(const PositionPlan *plan,uint32_t door,DoorActionChoice choice) {
  for(int i=0;i<plan->native_action_count;++i) {
   const unsigned char *action=plan->native_actions+(size_t)i*DOOR_ACTION_SIZE;
   uint32_t type=0,target=0;
   memcpy(&type,action,4);memcpy(&target,action+4,4);
-  if(target==door&&(type==20||type==21))return true;
+  if(target!=door)continue;
+  if(!choice.native_default) {
+   if(type==20||type==21)return true;
+   continue;
+  }
+  uint32_t inventory=0;
+  memcpy(&inventory,action+44,4);
+  if(type==choice.type&&inventory==choice.inventory)return true;
  }
  return false;
 }
@@ -221,7 +228,7 @@ static bool position_find_solo(uintptr_t client,uintptr_t human,uint32_t owner,u
   ++routed;
   if(position_build_solo(&position_request,human,body,goal,route,count,true)) {
    ++built;
-   bool native_handles_door=position_native_handles_door(&position_request,door);
+   bool native_handles_door=position_native_handles_door(&position_request,door,choice);
    const float *end=(const float*)position_request.arrays[0]+3*(position_request.count-1);
    DoorGround actual={end[0],end[2]};
    DoorCandidate actual_candidate;

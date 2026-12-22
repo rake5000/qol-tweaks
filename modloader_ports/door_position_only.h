@@ -60,16 +60,14 @@ static bool position_prepare_door_action(uint32_t owner,uint32_t door,const floa
 }
 #include "door_solo_route.h"
 
-static void *door_offered_default(uintptr_t human,uint32_t door,uintptr_t wheel,const float anchor[3],DoorActionChoice *choice) {
+static bool door_offered_default(uintptr_t human,uint32_t door,const float anchor[3],DoorActionChoice *choice) {
  DoorQueryResult result={0};
  uint32_t target=door_query_candidate((DoorQueryFn)position_query_fn,(void*)human,false,
                                      anchor[0],.11f,anchor[2],&result);
  DoorActionChoice fallback={.type=result.action,.inventory=result.inventory,.native_default=true};
- if(!door_query_matches_choice(door,target,&result,fallback))return NULL;
- unsigned visited=0;
- void *button=find_door_button((void*)wheel,0,&visited,fallback);
- if(button)*choice=fallback;
- return button;
+ if(!door_query_matches_choice(door,target,&result,fallback))return false;
+ *choice=fallback;
+ return true;
 }
 
 static void position_log_clear_once(unsigned bit,const char *reason,uint32_t id,int count) {

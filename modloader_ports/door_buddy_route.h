@@ -141,7 +141,7 @@ static void position_find_buddy(uintptr_t client,uintptr_t human,const PositionP
   position_buddy.staging_index=position_buddy.count-1;
   position_buddy.staging_native_count=position_buddy.native_action_count;
   position_buddy.active=true;
-  position_buddy.native_door_action=position_native_handles_door(&position_buddy,opener->door);
+  position_buddy.native_door_action=position_native_handles_door(&position_buddy,opener->door,(DoorActionChoice){0});
   position_seed_door_look(&position_buddy,g,body,id);
   float marker[3]={stage[0],.11f,stage[2]};
   memcpy(position_buddy.look+60,marker,12);
@@ -198,7 +198,7 @@ static void position_append_buddy_check(uintptr_t client,const PositionPlan *ope
   PositionPlan leg={0};
   bool built=position_build_solo(&leg,human,stage,goal,route,count,true);
   bool appended=false;
-  if(built&&leg.count>=2&&!position_native_handles_door(&leg,opener->door)) {
+  if(built&&leg.count>=2&&!position_native_handles_door(&leg,opener->door,(DoorActionChoice){0})) {
    const float *points=leg.arrays[0],*last=points+3*(leg.count-1);
    DoorGround finish={last[0],last[2]};
    appended=hypotf(finish.x-goal.x,finish.z-goal.z)<=.40f&&

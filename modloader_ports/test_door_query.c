@@ -47,7 +47,13 @@ int main(void){
     box.result.direction[0]=NAN;
     assert(!door_query_matches_choice(42,42,&box.result,fallback));
     box.result.direction[0]=20;
+    box.result.action=100;
+    fallback.type=100;
+    assert(door_query_matches_choice(42,42,&box.result,fallback));
+    box.result.action=101;
+    assert(!door_query_matches_choice(42,42,&box.result,fallback));
     box.result.action=0;assert(!door_query_open_candidate(42,42,&box.result));
+    fallback.type=0;
     assert(!door_query_matches_choice(42,42,&box.result,fallback));
     box.result.action=20;box.result.vectors[5]=NAN;
     assert(!door_query_open_candidate(42,42,&box.result));

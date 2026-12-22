@@ -42,7 +42,7 @@ static inline bool door_query_open_candidate(uint32_t expected,uint32_t detected
 static inline bool door_query_matches_choice(uint32_t expected,uint32_t detected,
     const DoorQueryResult *result,DoorActionChoice choice){
     if(!choice.native_default)return door_query_open_candidate(expected,detected,result);
-    if(!expected||expected!=detected||!result||!choice.type||choice.type>=50||
+    if(!expected||expected!=detected||!result||!choice.type||
        result->action!=choice.type||result->inventory!=choice.inventory)return false;
     for(unsigned i=0;i<6;++i)if(!isfinite(result->vectors[i]))return false;
     for(unsigned i=0;i<3;++i)if(!isfinite(result->direction[i]))return false;

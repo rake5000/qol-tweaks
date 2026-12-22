@@ -114,7 +114,7 @@ static bool read_door_target(const ActionWheelContext *context,uint32_t *id) {
  }
  return false;
 }
-static void *door_offered_default(uintptr_t human,uint32_t door,uintptr_t wheel,const float anchor[3],DoorActionChoice *choice);
+static bool door_offered_default(uintptr_t human,uint32_t door,const float anchor[3],DoorActionChoice *choice);
 static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,uintptr_t door,uintptr_t wheel,
                                 const float anchor[3],DoorActionChoice choice);
 static void dispatch_door(unsigned binding) {
@@ -161,8 +161,7 @@ static void dispatch_door(unsigned binding) {
  DoorActionChoice choice={.type=21};
  void *button=opened||locked?NULL:find_door_button((void*)wheel,0,&visited,choice);
  if(binding==BIND_DOOR) {
-  if(!button)button=door_offered_default(human,door_id,wheel,door_anchor,&choice);
-  if(button&&!opened) {
+  if(!opened&&(button||door_offered_default(human,door_id,door_anchor,&choice))) {
    start_position_only(human,client,map,door,wheel,door_anchor,choice);return;
   }
  }
