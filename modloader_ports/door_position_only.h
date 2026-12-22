@@ -152,19 +152,31 @@ static bool position_commit_local(uintptr_t human) {return position_commit_plan(
 #include "door_solo_retreat.h"
 #include "door_buddy_route.h"
 
-static bool door_waypoint_sees_center(void *finder,const DoorGeometry *g,const float point[3]) {
+static bool door_waypoint_sees_center(void *finder,const DoorGeometry *g,const float point[3],bool diagnose) {
  DoorGround from={point[0],point[2]};
  float face=(from.x-g->center[0])*g->normal[0]+(from.z-g->center[1])*g->normal[1];
- if(!isfinite(face)||fabsf(face)<g->half_depth)return false;
+ if(!isfinite(face)||fabsf(face)<g->half_depth) {
+  if(diagnose)api->Log("O-DIAG approach waypoint 0 geometry rejected: from=(%.3f,%.3f) center=(%.3f,%.3f) face=%.3f half_depth=%.3f",
+   (double)from.x,(double)from.z,(double)g->center[0],(double)g->center[1],(double)face,(double)g->half_depth);
+  return false;
+ }
  // Trace to the visible surface of the closed door. Aim at its actual center.
  float depth=copysignf(fmaxf(.25f,g->half_depth+.125f),face);
  DoorGround surface={g->center[0]+g->normal[0]*depth,g->center[1]+g->normal[1]*depth};
- return !door_line_blocked(finder,from,surface,door_vision_mask);
+ bool blocked=door_line_blocked(finder,from,surface,door_vision_mask);
+ if(diagnose) {
+  bool start_blocked=door_line_blocked(finder,from,from,door_vision_mask);
+  bool end_blocked=door_line_blocked(finder,surface,surface,door_vision_mask);
+  api->Log("O-DIAG approach waypoint 0: from=(%.3f,%.3f) to=(%.3f,%.3f) center=(%.3f,%.3f) mask=%u blocked=%d start_blocked=%d end_blocked=%d",
+   (double)from.x,(double)from.z,(double)surface.x,(double)surface.z,(double)g->center[0],(double)g->center[1],
+   door_vision_mask,blocked,start_blocked,end_blocked);
+ }
+ return !blocked;
 }
 
 static int door_first_sight_waypoint(void *finder,const DoorGeometry *g,const float *points,int setup) {
  for(int i=0;i<=setup;++i) {
-  if(door_waypoint_sees_center(finder,g,points+3*i))return i;
+  if(door_waypoint_sees_center(finder,g,points+3*i,i==0&&door_approach_diagnostics))return i;
  }
  return -1;
 }

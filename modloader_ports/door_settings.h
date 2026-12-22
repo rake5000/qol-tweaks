@@ -2,6 +2,7 @@
 #define R5K_DOOR_SETTINGS_H
 #include <math.h>
 #include <stdlib.h>
+static bool door_approach_diagnostics;
 static bool autoexecute_go_codes=true;
 static _Atomic bool autoexecute_reapply;
 static void autoexecute_changed(const DK2ML_Option *option,void *user) {
@@ -37,7 +38,12 @@ static void draw_door_settings(void) {
 
 }
 #endif
+static void door_diagnostics_changed(const DK2ML_Option *option,void *user) {
+ (void)option;(void)user;
+ if(settings_path[0])WritePrivateProfileStringW(L"Door",L"ApproachDiagnostics",door_approach_diagnostics?L"1":L"0",settings_path);
+}
 static bool configure_door_settings(void) {
+ if(settings_path[0])door_approach_diagnostics=GetPrivateProfileIntW(L"Door",L"ApproachDiagnostics",0,settings_path)!=0;
  if(settings_path[0])autoexecute_go_codes=GetPrivateProfileIntW(L"GoCodes",L"AutoExecute",1,settings_path)!=0;
  if(settings_path[0]) {
   wchar_t text[64],*end=NULL;
@@ -60,6 +66,14 @@ static bool configure_door_settings(void) {
  o.label="Auto-execute go-codes";o.tooltip="Applies A-D autoexecution to this mission and sets the default for future missions. Individual go-code autoexecution hotkeys remain available.";
  o.value=&autoexecute_go_codes;o.onChange=autoexecute_changed;
  if(api->AddOption(&o)!=DK2ML_OK)return false;
+ o.label="Log door approach diagnostics";
+ o.tooltip="Log the starting waypoint and line-of-sight result when planning Open & center-check.";
+ o.value=&door_approach_diagnostics;o.onChange=door_diagnostics_changed;
+#ifdef R5K_QOL_UI
+ if(qol_collect_diagnostic_option(&o)!=DK2ML_OK)return false;
+#else
+ if(api->AddOption(&o)!=DK2ML_OK)return false;
+#endif
 #ifndef R5K_QOL_UI
  memset(&o,0,sizeof(o));o.structSize=sizeof(o);o.type=DK2ML_OPTION_FLOAT;
  o.label="Breaching distance from door center";o.tooltip="Along-wall distance from closed-door center. Open & center-check positions, opens and retreats while aiming; changes apply to the next sequence.";
