@@ -361,7 +361,8 @@ static void test_door_approach_look(void) {
     assert(door_action_field(actions,2,0)==21);
 }
 
-static void mock_log(const char *format, ...) { (void)format; }
+static unsigned diagnostic_messages;
+static void mock_log(const char *format, ...) { if (strncmp(format,"X-DIAG",6)==0) ++diagnostic_messages; }
 
 int main(void){
     test_door_approach_look();
@@ -626,6 +627,16 @@ int main(void){
         atomic_store(&native_button_request,0);
     }
     test_default_interaction();
+    assert(diagnostic_messages == 0);
+    interaction_diagnostics_option = true;
+    interaction_diagnostics_changed(NULL, NULL);
+    assert(!interaction_rejected("fixture","enabled"));
+    assert(diagnostic_messages > 0);
+    unsigned logged = diagnostic_messages;
+    interaction_diagnostics_option = false;
+    interaction_diagnostics_changed(NULL, NULL);
+    assert(!interaction_rejected("fixture","disabled"));
+    assert(diagnostic_messages == logged);
     test_pie_capture_115();
     puts("PASS: 116 XML-free native wheel dispatch and shared NPC ownership with unchanged rejection cases.");
     puts("PASS: XML-free native wheel dispatch, all ten migrated events, toggle retention, shared NPC ownership, exclusive plan-edit guards and capture-independent scope on DK2 1.16.");

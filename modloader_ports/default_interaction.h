@@ -2,6 +2,37 @@
 #define R5K_DEFAULT_INTERACTION_H
 // Use the native idle hover preview and standalone main-path request.
 // No wheel setup (which clears the offered action), path edits or XML matching.
+static bool interaction_diagnostics_option;
+static _Atomic bool interaction_diagnostics_enabled;
+
+#define X_DIAG(...) do { \
+    if (atomic_load_explicit(&interaction_diagnostics_enabled, memory_order_relaxed)) \
+        api->Log(__VA_ARGS__); \
+} while (0)
+
+static void interaction_diagnostics_changed(const DK2ML_Option *option, void *user) {
+    (void)option;
+    (void)user;
+    atomic_store_explicit(&interaction_diagnostics_enabled, interaction_diagnostics_option, memory_order_relaxed);
+    if (settings_path[0])
+        WritePrivateProfileStringW(L"Diagnostics", L"DefaultInteraction",
+            interaction_diagnostics_option ? L"1" : L"0", settings_path);
+}
+
+static bool configure_interaction_diagnostics(void) {
+    interaction_diagnostics_option = settings_path[0] &&
+        GetPrivateProfileIntW(L"Diagnostics", L"DefaultInteraction", 0, settings_path) != 0;
+    atomic_store_explicit(&interaction_diagnostics_enabled, interaction_diagnostics_option, memory_order_relaxed);
+    const DK2ML_Option option = {
+        .structSize = sizeof(option), .type = DK2ML_OPTION_BOOL,
+        .label = "Log Default Interaction diagnostics",
+        .tooltip = "Record Default Interaction (X) attempts and rejection reasons in dk2ml.log.",
+        .value = &interaction_diagnostics_option,
+        .onChange = interaction_diagnostics_changed
+    };
+    return api->AddOption(&option) == DK2ML_OK;
+}
+
 static uintptr_t interaction_input_slot,interaction_preview_slot;
 static uintptr_t interaction_hover_origin,interaction_hover_index;
 static bool (*interaction_build)(void *,const void *,float *,int);
@@ -103,7 +134,7 @@ static bool interaction_main_index(uintptr_t human,int index,bool body){
 }
 /* Temporary diagnostic build for #39: emit only on X requests, never per frame. */
 static bool interaction_rejected(const char *stage,const char *reason){
-    api->Log("X-DIAG %s: %s",stage,reason);
+    X_DIAG("X-DIAG %s: %s",stage,reason);
     return false;
 }
 static bool interaction_read_hover(InteractionHover *out){
@@ -114,19 +145,19 @@ static bool interaction_read_hover(InteractionHover *out){
     if(!read_at(interaction_input_slot,&c.input,8)||!c.input)
         return interaction_rejected("hover","game input unavailable");
     if(!read_at(c.input+0x130,&capture,4)||capture!=0){
-        api->Log("X-DIAG hover: input capture=%d",capture);return false;
+        X_DIAG("X-DIAG hover: input capture=%d",capture);return false;
     }
     if(!read_at(global_client,&c.client,8)||!c.client||
        !read_at(c.client+0x28,&c.map,8)||!c.map)
         return interaction_rejected("hover","client or map unavailable");
     if(!read_at(c.input+0xc,&c.raw_id,4)||
        !interaction_entity(c.client,c.raw_id,&c.raw)){
-        api->Log("X-DIAG hover: invalid hovered entity id=%u",c.raw_id);return false;
+        X_DIAG("X-DIAG hover: invalid hovered entity id=%u",c.raw_id);return false;
     }
     c.human=((uintptr_t (*)(void))hovered_human_fn)();
     if(!interaction_human(c.human)||!owned_human(c.human,c.client,&c.owner,true)||
        !interaction_entity(c.client,c.owner,&checked)||checked!=c.human){
-        api->Log("X-DIAG hover: no eligible controlled trooper, raw=%u owner=%u",c.raw_id,c.owner);return false;
+        X_DIAG("X-DIAG hover: no eligible controlled trooper, raw=%u owner=%u",c.raw_id,c.owner);return false;
     }
     if(!read_at(c.human+0xd84,&mode,4)||mode==2)
         return interaction_rejected("hover","invalid path mode");
@@ -146,7 +177,7 @@ static bool interaction_matches_default(const InteractionHover *hover,const Inte
     // The automatic-placement flag belongs to Path::AddToPath; X is a
     // standalone explicit order. Match the complete stored native tuple.
     if(action!=rec->action||equipment!=rec->equipment)
-        api->Log("X-DIAG toggle: target=%u existing action=%u equipment=%u default action=%u equipment=%u",
+        X_DIAG("X-DIAG toggle: target=%u existing action=%u equipment=%u default action=%u equipment=%u",
                  rec->target,rec->action,rec->equipment,action,equipment);
     return action==rec->action&&equipment==rec->equipment;
 }
@@ -169,14 +200,14 @@ static void interaction_apply(const InteractionHover *hover,bool body){
         if(!interaction_record(hover->raw,&rec)||rec.owner!=hover->owner||
            !interaction_main_index(hover->human,rec.index,rec.index==0)||
            !interaction_can_control((const void *)hover->raw)){
-            api->Log("X-DIAG apply: existing waypoint rejected, raw=%u expected owner=%u actual owner=%u index=%d",
+            X_DIAG("X-DIAG apply: existing waypoint rejected, raw=%u expected owner=%u actual owner=%u index=%d",
                      hover->raw_id,hover->owner,rec.owner,rec.index);return;
         }
         if(rec.action){
             if(!interaction_matches_default(hover,&rec)){
                 return;
             }
-            api->Log("X-DIAG dispatch: remove action=%u target=%u owner=%u index=%d goCode=%u equipment=%u",
+            X_DIAG("X-DIAG dispatch: remove action=%u target=%u owner=%u index=%d goCode=%u equipment=%u",
                      rec.action,rec.target,rec.owner,rec.index,rec.go_code,rec.equipment);
             if(rec.go_code)change_waypoint_action((void *)hover->raw,0,0,0);
             else interaction_delete((void *)hover->raw);
@@ -197,7 +228,7 @@ static void interaction_apply(const InteractionHover *hover,bool body){
         interaction_rejected("apply","could not read path anchor");return;
     }
     if(!interaction_finite(anchor)||!interaction_main_index(hover->human,index,body)){
-        api->Log("X-DIAG apply: invalid anchor, owner=%u index=%d body=%d",hover->owner,index,body);
+        X_DIAG("X-DIAG apply: invalid anchor, owner=%u index=%d body=%d",hover->owner,index,body);
         return;
     }
     // Prefer the preview just refreshed by the native idle update. Rebuild
@@ -206,7 +237,7 @@ static void interaction_apply(const InteractionHover *hover,bool body){
        !interaction_same_anchor(rec.origin,anchor)){
         float copy[3];memcpy(copy,anchor,sizeof copy);
         const void *entity=(const void *)(body||hover->raw==preview?hover->human:hover->raw);
-        api->Log("X-DIAG preview: rebuild owner=%u raw=%u index=%d body=%d",hover->owner,hover->raw_id,index,body);
+        X_DIAG("X-DIAG preview: rebuild owner=%u raw=%u index=%d body=%d",hover->owner,hover->raw_id,index,body);
         if(!interaction_build((void *)hover->input,entity,copy,index)){
             interaction_rejected("preview","native preview build returned false");return;
         }
@@ -214,7 +245,7 @@ static void interaction_apply(const InteractionHover *hover,bool body){
             interaction_rejected("preview","rebuilt preview missing or mismatched");return;
         }
     }
-    api->Log("X-DIAG preview: owner=%u raw=%u index=%d action=%u target=%u equipment=%u goCode=%u body=%d",
+    X_DIAG("X-DIAG preview: owner=%u raw=%u index=%d action=%u target=%u equipment=%u goCode=%u body=%d",
              rec.owner,hover->raw_id,rec.index,rec.action,rec.target,rec.equipment,rec.go_code,body);
     if(!rec.action){interaction_rejected("apply","no offered action");return;}
     if(!interaction_entity(hover->client,rec.target,&target)){
@@ -226,7 +257,7 @@ static void interaction_apply(const InteractionHover *hover,bool body){
     // The exact singleton's full native 84-byte payload remains untouched.
     // Standalone event 34 sends the main-path branch bit. No path-edit event.
     interaction_create((void *)preview);
-    api->Log("X-DIAG dispatch: native creation request called (action=%u target=%u owner=%u)",rec.action,rec.target,rec.owner);
+    X_DIAG("X-DIAG dispatch: native creation request called (action=%u target=%u owner=%u)",rec.action,rec.target,rec.owner);
     if(play_gui_click)play_gui_click();
 }
 typedef struct {InteractionHover hover;POINT point;} InteractionRequest;
@@ -249,7 +280,7 @@ static bool queue_interaction(HWND window){
     if(accepted)interaction_pending=request;
     ReleaseSRWLockExclusive(&queue_lock);
     if(accepted)
-        api->Log("X-DIAG queue: accepted owner=%u raw=%u",request.hover.owner,request.hover.raw_id);
+        X_DIAG("X-DIAG queue: accepted owner=%u raw=%u",request.hover.owner,request.hover.raw_id);
     else interaction_rejected("queue","another hotkey request is pending");
     return true;
 }
@@ -264,7 +295,7 @@ static void interaction_post(void){
         interaction_rejected("post","disabled or game window changed");return;
     }
     if(!get_state(&s)||!s.playing||s.wheel_open||s.other_panel){
-        api->Log("X-DIAG post: invalid UI state playing=%d wheel=%d panel=%d",s.playing,s.wheel_open,s.other_panel);return;
+        X_DIAG("X-DIAG post: invalid UI state playing=%d wheel=%d panel=%d",s.playing,s.wheel_open,s.other_panel);return;
     }
     if(position_request.active||pending||atomic_load(&native_button_request)){
         interaction_rejected("post","another hotkey request became active");return;
@@ -276,12 +307,12 @@ static void interaction_post(void){
         interaction_rejected("post","cursor unavailable");return;
     }
     if(point.x!=request.point.x||point.y!=request.point.y){
-        api->Log("X-DIAG post: cursor moved (%ld,%ld) -> (%ld,%ld)",
+        X_DIAG("X-DIAG post: cursor moved (%ld,%ld) -> (%ld,%ld)",
                  request.point.x,request.point.y,point.x,point.y);return;
     }
     if(!interaction_read_hover(&live))return;
     if(!interaction_same_hover(&request.hover,&live)){
-        api->Log("X-DIAG post: hover changed owner=%u->%u raw=%u->%u",
+        X_DIAG("X-DIAG post: hover changed owner=%u->%u raw=%u->%u",
                  request.hover.owner,live.owner,request.hover.raw_id,live.raw_id);return;
     }
     bool body=live.raw==live.human&&cursor_hits_body(live.client,live.human);

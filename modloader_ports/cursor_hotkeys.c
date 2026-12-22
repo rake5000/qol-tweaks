@@ -938,18 +938,18 @@ static LRESULT CALLBACK hotkey_proc(HWND window, UINT message, WPARAM wp, LPARAM
         if(action==BIND_DEFAULT_INTERACTION){
             HWND active=NULL;state s={0};
             if(!(lp&((LPARAM)1<<30))){
-                api->Log("X-DIAG key: Default Interaction pressed");
+                X_DIAG("X-DIAG key: Default Interaction pressed");
                 if(!interaction_create)interaction_rejected("key","native binding unavailable");
                 else if(!game_foreground(&active)||active!=window)interaction_rejected("key","game window not active");
                 else if(!get_state(&s)||!s.playing||s.wheel_open||s.other_panel)
-                    api->Log("X-DIAG key: invalid UI state playing=%d wheel=%d panel=%d",s.playing,s.wheel_open,s.other_panel);
+                    X_DIAG("X-DIAG key: invalid UI state playing=%d wheel=%d panel=%d",s.playing,s.wheel_open,s.other_panel);
                 else if(position_request.active)interaction_rejected("key","position request active");
                 else if((GetAsyncKeyState(VK_LBUTTON)|GetAsyncKeyState(VK_RBUTTON))&0x8000)
                     interaction_rejected("key","mouse button held");
                 else if(queue_interaction(window)){
                     swallowed[wp]=true;return 0;
                 }
-                api->Log("X-DIAG key: forwarded to native WndProc");
+                X_DIAG("X-DIAG key: forwarded to native WndProc");
             }
             // Never route X into the generic wheel opener. Outside its idle
             // controlled-hover scope, preserve the original game binding.
@@ -1248,6 +1248,7 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
         // Keep the tested core usable even if an experimental binding fails.
         if(configure(loader,"Enable additional hotkeys","Waypoint-wheel movement, reload, go-code and path shortcuts.")||
             !configure_door_settings()||
+            !configure_interaction_diagnostics()||
             !init_door_sequence()||
 
             api->CreateSafeHook(auto_toggle,observe_go_code,NULL,NULL)!=DK2ML_OK||

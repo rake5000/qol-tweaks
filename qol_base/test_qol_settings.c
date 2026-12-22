@@ -138,6 +138,8 @@ int main(void){
  qol_clear_binding(0);assert(bindings[0].key==0&&bindings[0].mods==0);
  capture=1;qol_cancel_capture();assert(!qol_is_capturing());assert(!qol_capture_key(WM_KEYDOWN,'X'));
  collect("Enable additional hotkeys",DK2ML_OPTION_BOOL,&order_enabled);
+ bool interaction_diagnostics=true;
+ collect("Log Default Interaction diagnostics",DK2ML_OPTION_BOOL,&interaction_diagnostics);
  collect("Pie on right-drag by default",DK2ML_OPTION_BOOL,&pie_default);
  collect("Disable FOV preview fading",DK2ML_OPTION_BOOL,&pie_brightness_setting);
  assert(pie_default); // Registering the option must not overwrite an existing ON preference.
@@ -149,17 +151,17 @@ int main(void){
  assert(qol_ui_register()==0);assert(headers==5);for(int i=0;i<5;i++)assert(section_seen[i]==1);
  assert(registered==5+(int)option_count+2*(int)COUNT(bindings)+1);
  int unrelated_gameplay_setting=123;reset_all(NULL,NULL);assert(unrelated_gameplay_setting==123);
- assert(callbacks==(int)option_count&&reset_speed_calls==1&&pie_brightness_setting);
+ assert(callbacks==(int)option_count&&reset_speed_calls==1&&pie_brightness_setting&&!interaction_diagnostics);
  for(size_t i=0;i<COUNT(bindings);i++)assert(bindings[i].key==bindings[i].default_key&&bindings[i].mods==bindings[i].default_mods);
  assert(GetPrivateProfileIntW(L"Bindings",L"Action71",0,binding_path)=='G');
  bindings[0].key='K';binding_changed(NULL,0);
  bindings[19].key='M';binding_changed(NULL,(void*)(uintptr_t)19);
  pie_default=true;
  int before=callbacks;reset_settings(0);
- assert(!pie_default&&pie_brightness_setting&&bindings[0].key=='G'&&bindings[19].key=='M'&&reset_speed_calls==1&&callbacks==before+3);
+ assert(!pie_default&&pie_brightness_setting&&bindings[0].key=='G'&&bindings[19].key=='M'&&reset_speed_calls==1&&callbacks==before+4);
  test_brightness_visible=false;pie_brightness_setting=false;
  before=callbacks;reset_settings(0);
- assert(!pie_brightness_setting&&callbacks==before+2);
+ assert(!pie_brightness_setting&&callbacks==before+3);
  test_brightness_visible=true;
  bindings[0].key='K';binding_changed(NULL,0);
  bindings[19].key='G';binding_changed(NULL,(void*)(uintptr_t)19);
