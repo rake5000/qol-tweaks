@@ -361,6 +361,8 @@ static void test_door_approach_look(void) {
     assert(door_action_field(actions,2,0)==21);
 }
 
+static void mock_log(const char *format, ...) { (void)format; }
+
 int main(void){
     test_door_approach_look();
     const DoorBuddyCandidate close_setup={.gap=.25f,.ring=0,.rank=4};
@@ -407,7 +409,7 @@ int main(void){
     test_door_without_wait_for_clear();
     test_door_sync_open_anchor();
     static const DK2ML_API loader={.GetGameState=mock_state,.IsReplaying=mock_replay,
-        .IsGameMenuOpen=mock_menu,.GuiShow=mock_show,.GuiIsShown=mock_shown,.GuiChildren=mock_children};
+        .IsGameMenuOpen=mock_menu,.GuiShow=mock_show,.GuiIsShown=mock_shown,.GuiChildren=mock_children,.Log=mock_log};
     api=&loader;running_state=1;
     gui_ptr=(uintptr_t)gui;manager_ptr=(uintptr_t)manager;client_ptr=(uintptr_t)client;
     global_gui=(uintptr_t)&gui_ptr;global_manager=(uintptr_t)&manager_ptr;
