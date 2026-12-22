@@ -6,7 +6,7 @@
 #include "../enemy_autopause/sdk/include/dk2ml.h"
 #include "qol_ui.h"
 
-DK2ML_PLUGIN_MANIFEST(3,"QOL Tweaks","0.4.45","Rake5000","",116);
+DK2ML_PLUGIN_MANIFEST(3,"QOL Tweaks","0.4.46-dev","Rake5000","",116);
 
 // Persistent per-feature API copies preserve the legacy configuration namespace.
 // Do not merge translation units: their private state intentionally stays isolated.
@@ -81,6 +81,6 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader,const DK2ML_PluginInfo
     if(qol_workshop_description_init(loader))return 1;
     if(qol_workshop_mission_filter_init(loader))return 1;
     if(qol_ui_register())return 1;
-    loader->Log("QOL Tweaks 1.16 ready: native suite initialized.");
+    loader->Log("QOL Tweaks 0.4.46-dev / DK2 1.16 ready: native suite initialized; X diagnostics enabled.");
     return 0;
 }

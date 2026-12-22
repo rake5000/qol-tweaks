@@ -937,12 +937,19 @@ static LRESULT CALLBACK hotkey_proc(HWND window, UINT message, WPARAM wp, LPARAM
         unsigned action=binding_for((unsigned)wp);
         if(action==BIND_DEFAULT_INTERACTION){
             HWND active=NULL;state s={0};
-            if(!(lp&((LPARAM)1<<30))&&interaction_create&&
-               game_foreground(&active)&&active==window&&get_state(&s)&&s.playing&&
-               !s.wheel_open&&!s.other_panel&&!position_request.active&&
-               !((GetAsyncKeyState(VK_LBUTTON)|GetAsyncKeyState(VK_RBUTTON))&0x8000)&&
-               queue_interaction(window)){
-                swallowed[wp]=true;return 0;
+            if(!(lp&((LPARAM)1<<30))){
+                api->Log("X-DIAG key: Default Interaction pressed");
+                if(!interaction_create)interaction_rejected("key","native binding unavailable");
+                else if(!game_foreground(&active)||active!=window)interaction_rejected("key","game window not active");
+                else if(!get_state(&s)||!s.playing||s.wheel_open||s.other_panel)
+                    api->Log("X-DIAG key: invalid UI state playing=%d wheel=%d panel=%d",s.playing,s.wheel_open,s.other_panel);
+                else if(position_request.active)interaction_rejected("key","position request active");
+                else if((GetAsyncKeyState(VK_LBUTTON)|GetAsyncKeyState(VK_RBUTTON))&0x8000)
+                    interaction_rejected("key","mouse button held");
+                else if(queue_interaction(window)){
+                    swallowed[wp]=true;return 0;
+                }
+                api->Log("X-DIAG key: forwarded to native WndProc");
             }
             // Never route X into the generic wheel opener. Outside its idle
             // controlled-hover scope, preserve the original game binding.

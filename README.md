@@ -2,6 +2,10 @@
 
 Windows x64 native module for Door Kickers 2 1.15 with DK2 Modloader 2.0.3 (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game-speed controls and shared settings.
 
+## Version 0.4.46-dev
+
+- Temporary X-DIAG logging for Default Interaction (#39) on DK2 1.16. Records physical requests, rejection/cancellation reasons, offered action and native dispatch. No gameplay changes; no per-frame logging. Native request dispatch is not confirmation that the game executed the action.
+
 ## Version 0.4.19
 
 - Retired native support for older DK2 builds and reduced startup logging. Current-build layout checks, settings, and hotkeys are retained.
