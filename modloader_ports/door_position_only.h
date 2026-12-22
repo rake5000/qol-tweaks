@@ -164,14 +164,22 @@ static bool door_waypoint_sees_center(void *finder,const DoorGeometry *g,const f
  float depth=copysignf(fmaxf(.25f,g->half_depth+.125f),face);
  DoorGround surface={g->center[0]+g->normal[0]*depth,g->center[1]+g->normal[1]*depth};
  bool blocked=door_line_blocked(finder,from,surface,door_vision_mask);
+ bool end_blocked=(blocked||diagnose)&&door_line_blocked(finder,surface,surface,door_vision_mask);
  if(diagnose) {
   bool start_blocked=door_line_blocked(finder,from,from,door_vision_mask);
-  bool end_blocked=door_line_blocked(finder,surface,surface,door_vision_mask);
   api->Log("O-DIAG approach waypoint 0: from=(%.3f,%.3f) to=(%.3f,%.3f) center=(%.3f,%.3f) mask=%u blocked=%d start_blocked=%d end_blocked=%d",
    (double)from.x,(double)from.z,(double)surface.x,(double)surface.z,(double)g->center[0],(double)g->center[1],
    door_vision_mask,blocked,start_blocked,end_blocked);
  }
- return !blocked;
+ // The closed door can occupy the sampled cell even on its approach side.
+ // Retry a quarter metre outward (one navigation cell), without passing the trooper.
+ float fallback_depth=depth+copysignf(.25f,depth);
+ if(!blocked||!end_blocked||fabsf(face)<=fabsf(fallback_depth))return !blocked;
+ DoorGround fallback={g->center[0]+g->normal[0]*fallback_depth,g->center[1]+g->normal[1]*fallback_depth};
+ bool fallback_blocked=door_line_blocked(finder,from,fallback,door_vision_mask);
+ if(diagnose)api->Log("O-DIAG approach waypoint 0 fallback: to=(%.3f,%.3f) blocked=%d",
+  (double)fallback.x,(double)fallback.z,fallback_blocked);
+ return !fallback_blocked;
 }
 
 static int door_first_sight_waypoint(void *finder,const DoorGeometry *g,const float *points,int setup) {

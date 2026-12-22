@@ -339,6 +339,13 @@ static bool sight_test_blocked(void *finder,DoorGround from,DoorGround to,unsign
     return from.x==0||from.x==2;
 }
 
+static bool sight_test_door_cell(void *finder,DoorGround from,DoorGround to,unsigned mask) {
+    (void)finder;(void)mask;
+    // The original endpoint cell is blocked. On the second lane there is
+    // also an obstruction along the ray to the fallback endpoint.
+    return to.z==.25f || (from.x==1 && to.z==.5f);
+}
+
 static void test_door_approach_look(void) {
     DoorLineBlockedFn original=door_line_blocked;
     door_line_blocked=sight_test_blocked;
@@ -347,6 +354,11 @@ static void test_door_approach_look(void) {
     assert(door_first_sight_waypoint(NULL,&doorway,points,0)==-1);
     assert(door_first_sight_waypoint(NULL,&doorway,points,2)==1);
     assert(door_first_sight_waypoint(NULL,&doorway,points,4)==1);
+    door_line_blocked=sight_test_door_cell;
+    assert(door_first_sight_waypoint(NULL,&doorway,points,0)==0);
+    assert(door_first_sight_waypoint(NULL,&doorway,points+3,0)==-1);
+    const float close_point[]={0,0,.4f};
+    assert(door_first_sight_waypoint(NULL,&doorway,close_point,0)==-1);
     door_line_blocked=original;
     PositionPlan plan={.native_action_count=2,.has_approach_look=true};
     number(plan.native_actions,0,20);
