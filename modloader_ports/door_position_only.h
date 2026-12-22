@@ -148,10 +148,8 @@ static void position_order_breacher_actions(unsigned char ordered[4*84]) {
 static bool position_commit_local(uintptr_t human) {return position_commit_plan(human,&position_request);}
 #include "door_completion_sync.h"
 #include "door_solo_retreat.h"
-#include "door_buddy_route.h"
-
-static bool door_waypoint_sees_center(void *finder,const DoorGeometry *g,const float point[3],bool diagnose) {
- DoorGround from={point[0],point[2]};
+static bool door_visible_surface(void *finder,const DoorGeometry *g,DoorGround from,bool diagnose,
+                                 DoorGround *visible) {
  float face=(from.x-g->center[0])*g->normal[0]+(from.z-g->center[1])*g->normal[1];
  if(!isfinite(face)||fabsf(face)<g->half_depth) {
   if(diagnose)api->Log("O-DIAG approach waypoint 0 geometry rejected: from=(%.3f,%.3f) center=(%.3f,%.3f) face=%.3f half_depth=%.3f",
@@ -172,17 +170,26 @@ static bool door_waypoint_sees_center(void *finder,const DoorGeometry *g,const f
  // The closed door can occupy the sampled cell even on its approach side.
  // Retry a quarter metre outward (one navigation cell), without passing the trooper.
  float fallback_depth=depth+copysignf(.25f,depth);
- if(!blocked||!end_blocked||fabsf(face)<=fabsf(fallback_depth))return !blocked;
+ if(!blocked) {
+  *visible=surface;
+  return true;
+ }
+ if(!end_blocked||fabsf(face)<=fabsf(fallback_depth))return false;
  DoorGround fallback={g->center[0]+g->normal[0]*fallback_depth,g->center[1]+g->normal[1]*fallback_depth};
  bool fallback_blocked=door_line_blocked(finder,from,fallback,door_vision_mask);
  if(diagnose)api->Log("O-DIAG approach waypoint 0 fallback: to=(%.3f,%.3f) blocked=%d",
   (double)fallback.x,(double)fallback.z,fallback_blocked);
+ if(!fallback_blocked)*visible=fallback;
  return !fallback_blocked;
 }
 
+#include "door_buddy_route.h"
+
 static int door_first_sight_waypoint(void *finder,const DoorGeometry *g,const float *points,int setup) {
  for(int i=0;i<=setup;++i) {
-  if(door_waypoint_sees_center(finder,g,points+3*i,i==0&&door_approach_diagnostics))return i;
+  DoorGround visible;
+  if(door_visible_surface(finder,g,(DoorGround){points[3*i],points[3*i+2]},
+                          i==0&&door_approach_diagnostics,&visible))return i;
  }
  return -1;
 }

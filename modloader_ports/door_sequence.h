@@ -155,6 +155,9 @@ static void dispatch_door(unsigned binding) {
     !read_at(door,&table,8)||!read_at(table+8,&fn,8)||fn!=door_type_fn||
     !read_at(door+496,&opened,1)||!read_at(door+497,&locked,1)) {
   if(binding==BIND_DOOR)O_DIAG("END attempt=%u rejected: door context id=%u type_match=%d opened=%u locked=%u",door_diag_attempt,door_id,fn==door_type_fn,(unsigned)opened,(unsigned)locked);
+  if(binding==BIND_DOOR&&door_approach_diagnostics)
+   api->Log("O-DIAG door context: owner=%u waypoint=%u target=%u map=%d entity=%d door_type=%d",
+            context.human_id,context.waypoint_id,door_id,map!=0,door!=0,fn==door_type_fn);
   api->Log("Door hotkey: no valid door context; existing orders preserved.");
   if(wheel&&api->GuiIsShown((void*)wheel))api->GuiShow((void*)wheel,0);return;
  }

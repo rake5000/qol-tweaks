@@ -44,12 +44,9 @@ static bool position_buddy_off_route(const PositionPlan *opener,DoorGround goal,
 
 static bool position_buddy_has_sight(void *finder,DoorGround start,DoorGround opening,
                                     const DoorGeometry *g,float spacing) {
- // The target door is closed while plotting. Check the unobstructed line
- // toward the near side of the opening, one navigation cell off the wall.
- float depth=.30f*g->face;
- DoorGround target={g->center[0]+g->normal[0]*depth,g->center[1]+g->normal[1]*depth};
- return door_distance_to_leg(opening,start,target)>=spacing*.5f+.025f&&
-        !door_line_blocked(finder,start,target,door_vision_mask);
+ DoorGround target;
+ return door_visible_surface(finder,g,start,false,&target)&&
+        door_distance_to_leg(opening,start,target)>=spacing*.5f+.025f;
 }
 
 static float position_buddy_projection(DoorGround direction,DoorGround from,DoorGround to) {

@@ -357,6 +357,10 @@ static void test_door_approach_look(void) {
     door_line_blocked=sight_test_door_cell;
     assert(door_first_sight_waypoint(NULL,&doorway,points,0)==0);
     assert(door_first_sight_waypoint(NULL,&doorway,points+3,0)==-1);
+    const DoorGeometry closed_door={.normal={0,1},.face=1};
+    assert(position_buddy_has_sight(NULL,(DoorGround){0,1},(DoorGround){.3f,1},&closed_door,.30f));
+    assert(!position_buddy_has_sight(NULL,(DoorGround){1,1},(DoorGround){.3f,1},&closed_door,.30f));
+    assert(!position_buddy_has_sight(NULL,(DoorGround){0,1},(DoorGround){0,.8f},&closed_door,.30f));
     const float close_point[]={0,0,.4f};
     assert(door_first_sight_waypoint(NULL,&doorway,close_point,0)==-1);
     door_line_blocked=original;
