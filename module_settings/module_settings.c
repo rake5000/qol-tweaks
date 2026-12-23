@@ -162,7 +162,7 @@ static void draw_shared_menu(void) {
                 end_tab_bar();
             }
         }
-        if(gameplay_available&&menu_tab("Rake5000 Gameplay Tweaks###Gameplay Tweaks")){
+        if(gameplay_available&&menu_tab("Realistic Gameplay Overhaul###Gameplay Tweaks")){
             const ImVec2 gameplay_width={760.0f,0.0f};
             dummy(&gameplay_width);
             if(begin_tab_bar("##gameplay_pages",tab_scroll)){

@@ -65,7 +65,7 @@ The maintainer confirmed all five smoke hotkey in-game checks on 0.4.5-dev (`7a3
 - Reorganized the shared settings window, with six focused Gameplay Tweaks tabs, yellow headings and aligned controls.
 - Improved hotkey customization: dedicated Clear buttons, Backspace and Delete are bindable, Escape cancels assignment.
 
-**Compatibility:** QOL Tweaks targets DK2 1.15. QOL Tweaks works independently. When using Rake5000 Gameplay Tweaks, keep both modules updated; the FOV preview patch belongs exclusively to QOL Tweaks. Fully restart the game after updating.
+**Compatibility:** QOL Tweaks targets DK2 1.15. QOL Tweaks works independently. When using Realistic Gameplay Overhaul, keep both modules updated; the FOV preview patch belongs exclusively to QOL Tweaks. Fully restart the game after updating.
 
 The maintainer validated development candidate `3768592e572583a0c299af158e451911dc4d2a55` (0.3.39-dev) on 114-B with Modloader 2.0.2: local build, regression suite and in-game smoke test passed. The stable native source differs only in the manifest version. Build and smoke-test the stable artifact locally before publishing.
 
