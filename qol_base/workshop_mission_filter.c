@@ -22,10 +22,7 @@ static void (*mf_get_filters)(const char **,int *);
 static void (*mf_filter)(void *,const char *,int);
 static const char mf_name[]="#Rake5000_OnlyUnplayed";
 static const unsigned char mf_predicate_bytes[]={0x8b,0x83,0x9c,0,0,0,0xa8,0x0d};
-static const unsigned char mf_open_bytes[]={
- 0x48,0x8b,0x90,0xe0,0x03,0,0,0x48,0x85,0xd2,0x74,0x05,0x80,0x3a,0,0x75,0x06,
- 0x33,0xd2,0x85,0xdb,0x74,0x0b,0x44,0x8b,0xc3,0x49,0x8b,0xcd,0xe8,0x5e,0xe3,0xff,0xff
-};
+static const unsigned char mf_open_bytes[]={0x48,0x8b,0x90,0xe0,0x03,0x00,0x00,0x48,0x85,0xd2,0x74,0x05,0x80,0x3a,0x00,0x75,0x06,0x33,0xd2,0x85,0xdb,0x74,0x0b,0x44,0x8b,0xc3,0x49,0x8b,0xcd,0xe8,0xae,0xe2,0xff,0xff};
 void *mf_predicate_resume,*mf_predicate_reject,*mf_open_resume,*mf_open_force;
 extern void mf_predicate_bridge(void);
 extern void mf_open_bridge(void);
@@ -140,17 +137,17 @@ static void mf_click_post(DK2ML_Regs *r,void *user){
 
 static bool mf_guard(uintptr_t base){
  static const unsigned char get_filters[]={0x40,0x53,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41};
- static const unsigned char filter[]={0x44,0x89,0x44,0x24,0x18,0x48,0x89,0x54,0x24,0x10,0x55,0x53,0x56,0x57,0x41,0x56};
- static const unsigned char create[]={0x48,0x8b,0xc4,0x44,0x88,0x40,0x18,0x48,0x89,0x48,0x08,0x55,0x56,0x48,0x8d,0xa8};
+ static const unsigned char filter[]={0x40,0x55,0x53,0x56,0x57,0x41,0x56,0x48,0x8d,0xac,0x24,0xe0,0xff,0xfd,0xff,0xb8};
+ static const unsigned char create[]={0x4c,0x8b,0xdc,0x55,0x56,0x49,0x8d,0xab,0x58,0xfe,0xff,0xff,0x48,0x81,0xec,0x98};
  static const unsigned char result[]={0x48,0x8b,0x11,0x4c,0x8b,0xd1,0x48,0x85,0xd2,0x74,0x2f};
  static const unsigned char clone[]={0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20};
  static const unsigned char state[]={0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18};
  static const unsigned char click[]={0x40,0x53,0x48,0x83,0xec,0x30,0x80,0xb9,0x90,0,0,0,0,0x48,0x8b,0xd9};
- return mf_matches(base+0x104daa,mf_predicate_bytes,sizeof mf_predicate_bytes)&&
-  mf_matches(base+0x1064d0,mf_open_bytes,sizeof mf_open_bytes)&&
-  mf_matches(base+0xf03c0,get_filters,sizeof get_filters)&&mf_matches(base+0x104850,filter,sizeof filter)&&
-  mf_matches(base+0x104ff0,create,sizeof create)&&mf_matches(base+0x1a4950,result,sizeof result)&&
-  mf_matches(base+0xe6190,clone,sizeof clone)&&mf_matches(base+0xd9fd0,state,sizeof state)&&mf_matches(base+0xd9ee0,click,sizeof click);
+ return mf_matches(base+0x107d06,mf_predicate_bytes,sizeof mf_predicate_bytes)&&
+  mf_matches(base+0x1094c0,mf_open_bytes,sizeof mf_open_bytes)&&
+  mf_matches(base+0xf27c0,get_filters,sizeof get_filters)&&mf_matches(base+0x107790,filter,sizeof filter)&&
+  mf_matches(base+0x107f50,create,sizeof create)&&mf_matches(base+0x1ac350,result,sizeof result)&&
+  mf_matches(base+0xe8180,clone,sizeof clone)&&mf_matches(base+0xdb9e0,state,sizeof state)&&mf_matches(base+0xdb8d0,click,sizeof click);
 }
 static bool mf_encode_jump(uintptr_t site,uintptr_t target,unsigned char *out,size_t size){
  int64_t delta=(int64_t)target-(int64_t)(site+5);
@@ -161,7 +158,7 @@ static unsigned char *mf_allocate(uintptr_t base){
  SYSTEM_INFO si;GetSystemInfo(&si);
  uintptr_t gran=si.dwAllocationGranularity;
  uintptr_t candidate=(base+qol115.image_size+gran-1)&~(gran-1);
- uintptr_t limit=base+0x104daa+INT32_MAX;
+ uintptr_t limit=base+0x107d06+INT32_MAX;
  while(candidate<=limit&&si.dwPageSize<=limit-candidate){
   MEMORY_BASIC_INFORMATION mbi;
   if(!VirtualQuery((void*)candidate,&mbi,sizeof mbi))break;
@@ -183,20 +180,20 @@ static bool mf_install(uintptr_t base){
  if(!mf_guard(base))return false;
  unsigned char *relay=mf_allocate(base);
  if(!relay)return false;
- uintptr_t predicate=base+0x104daa,opening=base+0x1064d0;
+ uintptr_t predicate=base+0x107d06,opening=base+0x1094c0;
  unsigned char p[6],o[7];DWORD old,pp,op,ignored;
  mf_relay(relay,(void*)mf_predicate_bridge);mf_relay(relay+16,(void*)mf_open_bridge);
  if(!mf_encode_jump(predicate,(uintptr_t)relay,p,sizeof p)||
     !mf_encode_jump(opening,(uintptr_t)relay+16,o,sizeof o)||
     !VirtualProtect(relay,32,PAGE_EXECUTE_READ,&old)||!FlushInstructionCache(GetCurrentProcess(),relay,32))goto fail;
- mf_client_slot=(void**)(base+0x10f1df0);
- mf_get_result=(void*)(base+0x1a4950);mf_clone=(void*)(base+0xe6190);mf_set_state=(void*)(base+0xd9fd0);
- mf_get_filters=(void*)(base+0xf03c0);mf_filter=(void*)(base+0x104850);
- mf_predicate_resume=(void*)(base+0x104db0);mf_predicate_reject=(void*)(base+0x104d5b);
- mf_open_resume=(void*)(base+0x1064d7);mf_open_force=(void*)(base+0x1064e7);
+ mf_client_slot=(void**)(base+0x110ede0);
+ mf_get_result=(void*)(base+0x1ac350);mf_clone=(void*)(base+0xe8180);mf_set_state=(void*)(base+0xdb9e0);
+ mf_get_filters=(void*)(base+0xf27c0);mf_filter=(void*)(base+0x107790);
+ mf_predicate_resume=(void*)(base+0x107d0c);mf_predicate_reject=(void*)(base+0x107cb7);
+ mf_open_resume=(void*)(base+0x1094c7);mf_open_force=(void*)(base+0x1094d7);
  // Scope the interior predicate to each native filter invocation. Install
  // entry callbacks before making either interior branch reachable.
- void *filter_target=(void*)(base+0x104850),*click_target=(void*)(base+0xd9ee0);
+ void *filter_target=(void*)(base+0x107790),*click_target=(void*)(base+0xdb8d0);
  if(mf_api->CreateSafeHook(filter_target,mf_filter_pre,mf_filter_post,NULL)!=DK2ML_OK||
     mf_api->CreateSafeHook(click_target,mf_click_pre,mf_click_post,NULL)!=DK2ML_OK||
     mf_api->EnableHook(filter_target)!=DK2ML_OK||mf_api->EnableHook(click_target)!=DK2ML_OK)goto fail_hooks;
@@ -217,7 +214,7 @@ static bool mf_install(uintptr_t base){
  VirtualProtect((void*)predicate,sizeof p,pp,&ignored);
  if(ok)return true;
 fail_hooks:
- mf_api->DisableHook((void*)(base+0x104850));mf_api->DisableHook((void*)(base+0xd9ee0));
+ mf_api->DisableHook((void*)(base+0x107790));mf_api->DisableHook((void*)(base+0xdb8d0));
 fail:
  VirtualFree(relay,0,MEM_RELEASE);return false;
 }

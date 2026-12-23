@@ -194,10 +194,10 @@ static bool clone_door_path(uintptr_t source,unsigned char copy[184],void *array
 }
 #include "door_position_only.h"
 static bool init_door_sequence(void) {
- door_client_slot=image+0x10f1df0;
- door_gui_slot=image+0x10c5fb8;
- door_input_slot=image+0x10c7880;
- door_potential_slot=image+0x10c50d0;
+ door_client_slot=image+0x110ede0;
+ door_gui_slot=image+0x10e2fa8;
+ door_input_slot=image+0x10e4870;
+ door_potential_slot=image+0x10e20c0;
  door_entity_limit=12000;
  door_selected_fn=(uintptr_t)api->ResolveSymbol("GameInput::GetSelectedHuman");
  door_potential_fn=(uintptr_t)api->ResolveSymbol("GameInput::UpdatePotentialActionWaypoint");
@@ -207,10 +207,10 @@ static bool init_door_sequence(void) {
  path_end_fn=(uintptr_t)api->ResolveSymbol("Path::AddToPath_End");
  path_notify_fn=(uintptr_t)api->ResolveSymbol("Human_Client::NotifyServerOfPathModification");
  if(((uintptr_t)api->ResolveSymbol("ActionWP_Client::s_potential")!=door_potential_slot||api->GetFieldOffset("Door_Client","m_bOpened")!=496||api->GetFieldOffset("Door_Client","m_bLocked")!=497))return false;
- return door_selected_fn==image+0x148240&&door_potential_fn==image+0x1410d0&&
- door_open_wheel_fn==image+0x10d830&&
- (door_type_fn==image+0xa9d50)&&path_add_fn==image+0x1b1c90&&
- path_end_fn==image+0x1b13a0&&path_notify_fn==image+0xc1930&&
+ return door_selected_fn==image+0x14c380&&door_potential_fn==image+0x145380&&
+ door_open_wheel_fn==image+0x110bf0&&
+ (door_type_fn==image+0xaac60)&&path_add_fn==image+0x1b96d0&&
+ path_end_fn==image+0x1b8db0&&path_notify_fn==image+0xc2f30&&
  api->GetTypeSize("Path")==184&&api->GetTypeSize("sActionWP")==84&&api->GetTypeSize("Waypoints::sPointParams")==12;
 }
 #endif

@@ -246,7 +246,7 @@ static bool cursor_hits_body(uintptr_t client,uintptr_t human) {
 }
 static uint32_t body_under_cursor(void) {
     uintptr_t input=0,client=0;uint32_t slot=0,id=0;
-    const uintptr_t client_slot=global_client,input_slot=image+0x10c7880;
+    const uintptr_t client_slot=global_client,input_slot=image+0x10e4870;
     if(!read_at(input_slot,&input,8)||!input||
         !read_at(client_slot,&client,8)||!client)return 0;
 
@@ -354,7 +354,7 @@ static int preserve_plan_save(DK2ML_Regs *regs,void *user) {
     }
     uintptr_t caller=(uintptr_t)regs->stack[0]-image;
     {
-        if(caller==(0x19c1d4)&&(uintptr_t)DK2ML_Arg(regs,3)==client+0x7e280)return DK2ML_SKIP_ORIGINAL;
+        if(caller==(0x1a3644)&&(uintptr_t)DK2ML_Arg(regs,3)==client+0x7e280)return DK2ML_SKIP_ORIGINAL;
     }
     // Explicit saves to this plan are user intent; unrelated save buffers are untouched.
     if((uintptr_t)DK2ML_Arg(regs,3)==client+0x7e280)protected_plan_client=protected_plan_map=0;
@@ -405,8 +405,8 @@ static bool resolve_go_code_toggle(void) {
     int64_t unchecked=0;
     // These layouts and the unchecked case were checked against the 1.16 handler.
     if(!global_client||!waypoint_type||!waypoint_event||
-        ((uintptr_t)waypoint_event!=image+0xf5830)||
-        (waypoint_type!=image+0x9bff0)||
+        ((uintptr_t)waypoint_event!=image+0xf7dc0)||
+        (waypoint_type!=image+0x9d400)||
         user_data!=848||id!=8||action!=496||go_code!=56||owner!=48||entity_pool_offset!=744||
         api->GetTypeSize("GUI::sEventParams")!=24||
         api->GetEnumValue("GUI::Events::eEventType","GUI_GAME_WAYPOINT_GOCODE_UNCHECKED",&unchecked)!=DK2ML_OK||
@@ -423,7 +423,7 @@ static bool resolve_action_toggle(void) {
     int64_t remove=0,ignore=-1,none=-1;
     change_waypoint_action=(void*)api->ResolveSymbol("ActionWP_Client::OnChangeAction");
     if(!change_waypoint_action||
-        ((uintptr_t)change_waypoint_action!=image+0xa0750)||
+        ((uintptr_t)change_waypoint_action!=image+0xa18b0)||
         api->GetEnumValue("GUI::Events::eEventType","GUI_GAME_WAYPOINT_DELETE",&remove)!=DK2ML_OK||remove!=83||
         api->GetEnumValue("eActionType","ACTION_IGNORE",&ignore)!=DK2ML_OK||ignore!=0||
         api->GetEnumValue("Inventory::eType","NONE",&none)!=DK2ML_OK||none!=0)return false;
@@ -1151,7 +1151,7 @@ static int window_pre(DK2ML_Regs *regs, void *user) {
 static bool install_window_bridge(void) {
     native_window_proc = (WNDPROC)api->ResolveSymbol("WndProc");
     if (!native_window_proc) return false;
-    if((uintptr_t)native_window_proc!=image+0x2646e0)return false;
+    if((uintptr_t)native_window_proc!=image+0x26cea0)return false;
     original_proc = bridge_forward;
     return api->CreateSafeHook((void *)native_window_proc, window_pre, NULL, NULL) == DK2ML_OK &&
         api->EnableHook((void *)native_window_proc) == DK2ML_OK;
@@ -1172,9 +1172,9 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
     wheel_origin_offset=api->GetFieldOffset("GUI::Item","m_localOrigin");
     {
         {
-            if((uintptr_t)api->ResolveSymbol("g_pGameInput")!=image+0x10c7880||
-               (uintptr_t)api->ResolveSymbol("g_pGameGUI")!=image+0x10c5fb8||
-               (uintptr_t)api->ResolveSymbol("g_pGUIManager")!=image+0x10c5310||
+            if((uintptr_t)api->ResolveSymbol("g_pGameInput")!=image+0x10e4870||
+               (uintptr_t)api->ResolveSymbol("g_pGameGUI")!=image+0x10e2fa8||
+               (uintptr_t)api->ResolveSymbol("g_pGUIManager")!=image+0x10e2300||
                api->GetFieldOffset("GameClient","m_autoGoCodes")!=0xfe2c0||
                api->GetFieldOffset("Human_Client","m_ownerMask")!=0x32c||
                api->GetFieldOffset("Human_Client","m_isControlable")!=0x333||
@@ -1187,12 +1187,12 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
                api->GetFieldOffset("Camera","m_matView")!=48)return 1;
             if(image==(uintptr_t)GetModuleHandleW(NULL)){
                 IMAGE_DOS_HEADER dos;IMAGE_NT_HEADERS64 nt;
-                static const unsigned char save_call_115[]={0xe8,0x5c,0x70,0x05,0};
+                static const unsigned char save_call_115[]={0xe8,0xac,0x70,0x05,0x00};
                 unsigned char check[sizeof save_call_115];
                 if(!read_at(image,&dos,sizeof dos)||dos.e_magic!=IMAGE_DOS_SIGNATURE||
                    !read_at(image+dos.e_lfanew,&nt,sizeof nt)||nt.Signature!=IMAGE_NT_SIGNATURE||
-                   nt.FileHeader.TimeDateStamp!=0x6b297a2e||nt.OptionalHeader.SizeOfImage!=0x1569000||
-                   !read_at(image+0x19c1cf,check,sizeof check)||memcmp(check,save_call_115,sizeof check))return 1;
+                   nt.FileHeader.TimeDateStamp!=0x6b2bada8||nt.OptionalHeader.SizeOfImage!=0x1586000||
+                   !read_at(image+0x1a363f,check,sizeof check)||memcmp(check,save_call_115,sizeof check))return 1;
             }
         }
         if(!resolve_basic_hotkeys()){
@@ -1217,7 +1217,7 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
         {
             uintptr_t slot=(uintptr_t)api->ResolveSymbol("g_pGameServer");
             uintptr_t type=(uintptr_t)api->ResolveSymbol("Human_Server::GetType");
-            if(slot==image+0x10f3e08&&type==image+0x2d13c0){
+            if(slot==image+0x1110df8&&type==image+0x2dbda0){
                 npc_plan_server_slot=slot;npc_plan_server_type=type;
             }
         }
@@ -1227,9 +1227,9 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
         net_event_fn=(uintptr_t)api->ResolveSymbol("Entity_Common::Net_AddReliableEvent");
         write_bits_fn=(uintptr_t)api->ResolveSymbol("BitPacker::WriteBits");
         write_varuint_fn=(uintptr_t)api->ResolveSymbol("BitPacker::WriteVarUInt");
-        if(human_type!=image+0xb2ca0||hovered_human_fn!=image+0x1482e0||
-            delete_path_fn!=image+0xc1830||remove_visuals_fn!=image+0xa20c0||
-            net_event_fn!=image+0x21d830||write_bits_fn!=image+0x248d20||write_varuint_fn!=image+0x2493e0||
+        if(human_type!=image+0xb32d0||hovered_human_fn!=image+0x14c430||
+            delete_path_fn!=image+0xc2e30||remove_visuals_fn!=image+0xa31f0||
+            net_event_fn!=image+0x226390||write_bits_fn!=image+0x2512a0||write_varuint_fn!=image+0x251950||
             api->GetFieldOffset("Human_Client","m_path")!=3472||
             api->GetFieldOffset("GameClient","m_savedPlan")!=0x7e280||
             api->GetFieldOffset("GameClient","m_savedPlanSize")!=0xfe280||
@@ -1238,13 +1238,13 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
         void *click=api->ResolveSymbol("PlayGUIClicked");
         if(click)play_gui_click=(void (*)(void))click;
         // Anchor the internal autoexecution command to the verified Shift branch.
-        static const unsigned char shift_branch_115[]={0xe9,0xfe,0x15,0,0};
+        static const unsigned char shift_branch_115[]={0xe9,0xfe,0x14,0x00,0x00};
         auto_toggle_current=(uintptr_t)api->ResolveSymbol("GameClient::ToggleAutoGo");
         void *auto_toggle=(void*)auto_toggle_current;
-        if(global_client!=image+0x10f1df0||
-            (auto_toggle_current!=image+0x1a0c60)||
-            (uintptr_t)api->ResolveSymbol("GameClient::ExecuteGoCode")!=image+0x19f640||
-            (image==(uintptr_t)GetModuleHandleW(NULL)&&memcmp((void*)(image+0x19f65d),shift_branch_115,sizeof shift_branch_115)))return 1;
+        if(global_client!=image+0x110ede0||
+            (auto_toggle_current!=image+0x1a84b0)||
+            (uintptr_t)api->ResolveSymbol("GameClient::ExecuteGoCode")!=image+0x1a6f90||
+            (image==(uintptr_t)GetModuleHandleW(NULL)&&memcmp((void*)(image+0x1a6fad),shift_branch_115,sizeof shift_branch_115)))return 1;
         // Keep the tested core usable even if an experimental binding fails.
         if(configure(loader,"Enable additional hotkeys","Waypoint-wheel movement, reload, go-code and path shortcuts.")||
             !configure_door_settings()||
@@ -1253,10 +1253,10 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
 
             api->CreateSafeHook(auto_toggle,observe_go_code,NULL,NULL)!=DK2ML_OK||
             api->EnableHook(auto_toggle)!=DK2ML_OK||
-            !hook_named("GameInput::CheckKeyboardEvents",0x13d680,NULL,input_post)||
-            !hook_named("GameInput::Update",0x140530,NULL,button_input_post)||
-            !hook_named("SavedPlan::Save",0x1f3230,preserve_plan_save,NULL)||
-            !hook_named("SavedPlan::Load",0x1f3d10,NULL,saved_plan_loaded)||
+            !hook_named("GameInput::CheckKeyboardEvents",0x1419b0,NULL,input_post)||
+            !hook_named("GameInput::Update",0x144800,NULL,button_input_post)||
+            !hook_named("SavedPlan::Save",0x1fa6f0,preserve_plan_save,NULL)||
+            !hook_named("SavedPlan::Load",0x1fb2a0,NULL,saved_plan_loaded)||
             api->Subscribe(DK2ML_EVENT_MAP_LOADED,defaults_loaded,NULL)!=DK2ML_OK||
             !install_window_bridge()||
             api->Subscribe(DK2ML_EVENT_FRAME,frame,NULL)!=DK2ML_OK||

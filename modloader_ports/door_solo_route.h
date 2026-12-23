@@ -27,7 +27,7 @@ static bool init_door_solo_route(void) {
  uintptr_t route=(uintptr_t)api->ResolveSymbol("Pathfinder::GetPath");
  uintptr_t clear=(uintptr_t)api->ResolveSymbol("Pathfinder::IsPointClear");
  uintptr_t line=(uintptr_t)api->ResolveSymbol("Pathfinder::LineHitsAny");
- if(route!=image+0x284c20||clear!=image+0x283e80||line!=image+0x2834f0||
+ if(route!=image+0x28f000||clear!=image+0x28e260||line!=image+0x28d8d0||
     api->GetFieldOffset("GameCommon","m_pPathfinder")!=24||
     api->GetFieldOffset("Pathfinder","m_width")!=0||api->GetFieldOffset("Pathfinder","m_height")!=4||
     api->GetTypeSize("Vector2i")!=sizeof(DoorCell)||api->GetTypeSize("Vector2")!=sizeof(DoorGround)||

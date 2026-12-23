@@ -32,7 +32,7 @@ static bool pie_override_active(void) {
 static int pie_initial_pre(DK2ML_Regs *r,void *user) {
     (void)user;
     // Button2_Drag checks strafe/locked look first, then the pie modifier.
-    r->scratch[0]=r->stack&&r->stack[0]==image+0x1436ef&&
+    r->scratch[0]=r->stack&&r->stack[0]==image+0x1479d4&&
         DK2ML_Arg(r,0)==3&&pie_override_active();
     return DK2ML_CALL_ORIGINAL;
 }
@@ -75,21 +75,18 @@ static void pie_save(const DK2ML_Option *option,void *user) {
 
 // Two entries in Captured_RClickDrag select native strafe or test the pie
 // modifier. Both must reach the same mode decision when the option is on.
-static const unsigned char pie_capture_original_115[]={
-    0xba,5,0,0,0,0xeb,0x50,0xb9,3,0,0,0,0xe8,0x18,0xc2,0x10,0,
-    0x84,0xc0,0x74,7,0xba,6,0,0,0,0xeb,0x3b,0x41,0xf6,0xc3,1,0x74,0x47
-};
+static const unsigned char pie_capture_original_115[]={0xba,0x05,0x00,0x00,0x00,0xeb,0x50,0xb9,0x03,0x00,0x00,0x00,0xe8,0x30,0xfe,0x10,0x00,0x84,0xc0,0x74,0x07,0xba,0x06,0x00,0x00,0x00,0xeb,0x3b,0x41,0xf6,0xc3,0x01,0x74,0x47};
 static bool pie_capture_matches(void) {
     unsigned char bytes[sizeof pie_capture_original_115];
     size_t length=sizeof pie_capture_original_115;
     {
         static const unsigned char change[]={0x3b,0xd6,0x74,0x0e};
-        static const unsigned char initial_115[]={0xb9,3,0,0,0,0xe8,0x1,0xd2,0x10,0};
+        static const unsigned char initial_115[]={0xb9,0x03,0x00,0x00,0x00,0xe8,0x9c,0x0e,0x11,0x00};
         unsigned char check[sizeof initial_115];
-        if(!read_at(image+0x1436e5,check,sizeof initial_115)||memcmp(check,initial_115,sizeof initial_115)||
-           !read_at(image+0x14478e,check,sizeof change)||memcmp(check,change,sizeof change))return false;
+        if(!read_at(image+0x1479ca,check,sizeof initial_115)||memcmp(check,initial_115,sizeof initial_115)||
+           !read_at(image+0x148af6,check,sizeof change)||memcmp(check,change,sizeof change))return false;
     }
-    return read_at(image+0x144737,bytes,length)&&
+    return read_at(image+0x148a9f,bytes,length)&&
         !memcmp(bytes,pie_capture_original_115,length);
 }
 
@@ -109,16 +106,16 @@ static void pie_install_frame(const DK2ML_Event *event,void *user) {
     memcpy(jump+7,normal_entry,sizeof normal_entry);
     memcpy(jump+16,&strafe,sizeof strafe);
     memcpy(jump+24,&normal,sizeof normal);
-    void *site=(void*)(image+0x144737);
+    void *site=(void*)(image+0x148a9f);
     DWORD previous,ignored;
     if(!VirtualProtect(site,length,PAGE_EXECUTE_READWRITE,&previous)){
         api->Log("Pie on right-drag unavailable: cannot install drag decision.");
         return;
     }
     pie_capture_vanilla=image+0x134d0a;
-    pie_capture_change=image+0x14478e;
-    pie_capture_look_update=image+0x1447a0;
-    pie_capture_cycle=image+0x144759;
+    pie_capture_change=image+0x148af6;
+    pie_capture_look_update=image+0x148b08;
+    pie_capture_cycle=image+0x148ac1;
     memcpy(site,jump,length);
     VirtualProtect(site,length,previous,&ignored);
     FlushInstructionCache(GetCurrentProcess(),site,length);
@@ -126,11 +123,11 @@ static void pie_install_frame(const DK2ML_Event *event,void *user) {
 }
 
 static bool configure_pie_right_drag(void) {
-    unsigned captured=0x144520;
-    unsigned down=0x2508f0;
-    unsigned just_down=0x250960;
+    unsigned captured=0x148850;
+    unsigned down=0x258870;
+    unsigned just_down=0x2588e0;
     if((uintptr_t)api->ResolveSymbol("GameInput::Captured_RClickDrag")!=image+captured||
-       (uintptr_t)api->ResolveSymbol("GameInput::Button2_Drag")!=image+0x1432e0||
+       (uintptr_t)api->ResolveSymbol("GameInput::Button2_Drag")!=image+0x1476b0||
        (image==(uintptr_t)GetModuleHandleW(NULL)&&!pie_capture_matches())){
         api->Log("Pie on right-drag unavailable: unsupported drag code.");
         return false;

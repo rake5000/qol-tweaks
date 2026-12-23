@@ -21,20 +21,20 @@ static int32_t field_fn(const char *type,const char *field){
     return -1;
 }
 static void *resolve_fn(const char *name){
-    if(!strcmp(name,"GameClient::UpdateCamera"))return (void*)(uintptr_t)(0x14019eea0ULL);
-    if(!strcmp(name,"g_pGameClient"))return (void*)(uintptr_t)(0x1410f1df0ULL);
-    if(!strcmp(name,"g_pGameInput"))return (void*)(uintptr_t)(bad_tuple?0:0x1410c7880ULL);
-    if(!strcmp(name,"g_pRenderer"))return (void*)(uintptr_t)(0x1410f1de0ULL);
-    if(!strcmp(name,"GameClient::AdvanceSnapshot"))return (void*)(uintptr_t)(bad_symbol?0x14018de60ULL:0x140199c10ULL);
+    if(!strcmp(name,"GameClient::UpdateCamera"))return (void*)(uintptr_t)(0x1401a67e0ULL);
+    if(!strcmp(name,"g_pGameClient"))return (void*)(uintptr_t)(0x14110ede0ULL);
+    if(!strcmp(name,"g_pGameInput"))return (void*)(uintptr_t)(bad_tuple?0:0x1410e4870ULL);
+    if(!strcmp(name,"g_pRenderer"))return (void*)(uintptr_t)(0x14110edd0ULL);
+    if(!strcmp(name,"GameClient::AdvanceSnapshot"))return (void*)(uintptr_t)(bad_symbol?0x14018de60ULL:0x1401a1050ULL);
     if(!strcmp(name,"ImGui::Checkbox")||!strcmp(name,"ImGui::Text"))return (void*)(uintptr_t)1;
     return NULL;
 }
 static DK2ML_Status create_fn(void *target,DK2ML_PreFn pre,DK2ML_PostFn post,void *user){
     (void)user;
-    assert(target==(void*)(uintptr_t)(0x140199c10ULL)&&pre==advance_pre&&post==advance_post);
+    assert(target==(void*)(uintptr_t)(0x1401a1050ULL)&&pre==advance_pre&&post==advance_post);
     ++hooked;return DK2ML_OK;
 }
-static DK2ML_Status enable_fn(void *target){assert(target==(void*)(uintptr_t)(0x140199c10ULL));return DK2ML_OK;}
+static DK2ML_Status enable_fn(void *target){assert(target==(void*)(uintptr_t)(0x1401a1050ULL));return DK2ML_OK;}
 static DK2ML_Status add_fn(const DK2ML_Option *o){assert(o->structSize==sizeof *o);return DK2ML_OK;}
 static DK2ML_Status publish_fn(const char *name,uint32_t v,const void *table){
     (void)v;assert(!strcmp(name,"Rake5000.Settings.NormalSpeedReplays")&&table);return DK2ML_OK;

@@ -349,9 +349,9 @@ static bool init_position_only(void) {
   position_resize_fn=(uintptr_t)api->ResolveSymbol("Waypoints::Resize");
   position_bounds_fn=(uintptr_t)api->ResolveSymbol("Path::UpdateWaypointsBounds");
   position_coarse_reserve_fn=(uintptr_t)api->ResolveSymbol("List<Vector2>::Reserve");
-  if(position_query_fn!=image+0xa6100||position_resize_fn!=image+0x29a890||
-     position_bounds_fn!=image+0x1b4e90||position_coarse_reserve_fn!=image+0x27e80||
-     (uintptr_t)api->ResolveSymbol("ActionWP_Client::GetDefaultAction")!=image+0x9e4f0)return false;
+  if(position_query_fn!=image+0xa6f30||position_resize_fn!=image+0x2a4fc0||
+     position_bounds_fn!=image+0x1bc3f0||position_coarse_reserve_fn!=image+0x28520||
+     (uintptr_t)api->ResolveSymbol("ActionWP_Client::GetDefaultAction")!=image+0x9fad0)return false;
   static const struct {const char *type,*field;int offset;} fields[]={
    {"sActionWP","type",0},{"sActionWP","targetId",4},{"sActionWP","direction",8},
    {"sActionWP","v1",20},{"sActionWP","v2",32},{"sActionWP","inventoryItem",44},
@@ -378,11 +378,11 @@ static bool init_position_only(void) {
      api->GetTypeSize("Vector3")!=12||
      api->GetEnumValue("eActionType","ACTION_DOOR_OPEN",&action)!=DK2ML_OK||action!=21)return false;
   if(image==(uintptr_t)GetModuleHandleW(NULL)){
-   static const unsigned char query_call_115[]={0xe8,0xd2,0x4d,0xf6,0xff};
-   static const unsigned char default_call_115[]={0xe8,0xa6,0x7e,0xff,0xff};
+   static const unsigned char query_call_115[]={0xe8,0x4b,0x19,0xf6,0xff};
+   static const unsigned char default_call_115[]={0xe8,0xe4,0x85,0xff,0xff};
    unsigned char bytes[5];
-   if(!read_at(image+0x141329,bytes,sizeof bytes)||memcmp(bytes,query_call_115,sizeof bytes)||
-      !read_at(image+0xa6645,bytes,sizeof bytes)||memcmp(bytes,default_call_115,sizeof bytes))return false;
+   if(!read_at(image+0x1455e0,bytes,sizeof bytes)||memcmp(bytes,query_call_115,sizeof bytes)||
+      !read_at(image+0xa74e7,bytes,sizeof bytes)||memcmp(bytes,default_call_115,sizeof bytes))return false;
   }
   if(init_door_solo_route())api->Log("Door solo: DK2 1.16 pathfinder ready.");
   else api->Log("Door solo: pathfinder binding or layout guard failed.");

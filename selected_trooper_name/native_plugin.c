@@ -62,7 +62,7 @@ static void draw_settings(void){
 }
 static const R5K_SettingsModule settings={sizeof(R5K_SettingsModule),"Selected Trooper Name",draw_settings};
 static void*get_font(void){
-    uintptr_t manager=pointer(image+(0x10f1e40));if(!manager)return NULL;
+    uintptr_t manager=pointer(image+(0x110ee30));if(!manager)return NULL;
     int count=*(int*)(manager+0x10);uintptr_t fonts=pointer(manager+8);
     if(count<1||count>256||!fonts)return NULL;
     for(int j=0;j<count;j++){
@@ -116,7 +116,7 @@ static void draw_name_overlay(const DK2ML_Event *event,void *user){
     capture_count=0;
     if(!count)return;
     if(modal_captures_input())return;
-    uintptr_t client=pointer(image+(0x10f1df0)),context=pointer(imgui_context_slot);
+    uintptr_t client=pointer(image+(0x110ede0)),context=pointer(imgui_context_slot);
     if(!client||!context)return;
     uintptr_t font=pointer(context+15248),viewports=pointer(context+16432);
     uintptr_t viewport=viewports?pointer(viewports):0;
@@ -165,10 +165,10 @@ static void draw_name_overlay(const DK2ML_Event *event,void *user){
 static int before_status(DK2ML_Regs*r,void*u){(void)u;r->scratch[0]=DK2ML_Arg(r,0);r->scratch[1]=DK2ML_Arg(r,5);return 0;}
 static void after_status(DK2ML_Regs*r,void*u){
     (void)u;if(!enabled)return;
-    uintptr_t human=r->scratch[0],input=pointer(image+(0x10c7880));
+    uintptr_t human=r->scratch[0],input=pointer(image+(0x10e4870));
     LabelList*list=(void*)r->scratch[1];
     if(!input||!human||!list_valid(list))return;
-    uintptr_t client=pointer(image+(0x10f1df0));if(!client||!eligible_human(human,client))return;
+    uintptr_t client=pointer(image+(0x110ede0));if(!client||!eligible_human(human,client))return;
     bool selected=(uintptr_t)selected_human((void*)input)==human;
     if(!wants_name(selected,!selected&&!always_names&&hover_names&&hover_target_matches(human)))return;
     for(unsigned i=0;i<capture_count;++i)if(captures[i].human==human)return;
@@ -270,10 +270,10 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API*loader,const DK2ML_PluginInfo*
     if(!lookup_localized_text)api->Log("Trooper name localization lookup unavailable.");
     if(!qol_select_115(loader,&image))return 1;
     {
-        if((uintptr_t)api->ResolveSymbol("g_pGameClient")!=image+0x10f1df0||
-           (uintptr_t)api->ResolveSymbol("g_pGameInput")!=image+0x10c7880||
-           (uintptr_t)api->ResolveSymbol("g_pRenderer")!=image+0x10f1de0||
-           (uintptr_t)api->ResolveSymbol("CFontManager::mInstance")!=image+0x10f1e40||
+        if((uintptr_t)api->ResolveSymbol("g_pGameClient")!=image+0x110ede0||
+           (uintptr_t)api->ResolveSymbol("g_pGameInput")!=image+0x10e4870||
+           (uintptr_t)api->ResolveSymbol("g_pRenderer")!=image+0x110edd0||
+           (uintptr_t)api->ResolveSymbol("CFontManager::mInstance")!=image+0x110ee30||
            api->GetFieldOffset("Human_Client","m_ownerMask")!=0x32c||
            api->GetFieldOffset("Human_Client","m_isControlable")!=0x333||
            api->GetFieldOffset("Entity_Common","m_health")!=40)return 1;
@@ -281,8 +281,8 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API*loader,const DK2ML_PluginInfo*
             const IMAGE_DOS_HEADER *dos=(const void*)image;
             if(dos->e_magic!=IMAGE_DOS_SIGNATURE)return 1;
             const IMAGE_NT_HEADERS64 *nt=(const void*)(image+dos->e_lfanew);
-            if(nt->Signature!=IMAGE_NT_SIGNATURE||nt->FileHeader.TimeDateStamp!=0x6b297a2e||
-               nt->OptionalHeader.SizeOfImage!=0x1569000)return 1;
+            if(nt->Signature!=IMAGE_NT_SIGNATURE||nt->FileHeader.TimeDateStamp!=0x6b2bada8||
+               nt->OptionalHeader.SizeOfImage!=0x1586000)return 1;
         }
     }
     renderer_camera=0x528;
@@ -297,10 +297,10 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API*loader,const DK2ML_PluginInfo*
         api->GetFieldOffset("Camera","m_left")!=(int)camera_left||
         api->GetFieldOffset("GameClient","m_viewport")!=(int)client_viewport||
         (api->GetFieldOffset("GameClient","m_camera")!=(int)client_camera))return 1;
-    if(!resolve((void**)&hovered_human,"GameInput::GetHoveredHuman",0x1482e0)||
-        !resolve((void**)&selected_human,"GameInput::GetSelectedHuman",0x148240)||
-        !resolve((void**)&build_letters,"Render2D::BuildFontLetters",0x1c2ea0)||
-        !resolve((void**)&print_text,"Render2D::PrintText_Immediate",0x1c4640))return 1;
+    if(!resolve((void**)&hovered_human,"GameInput::GetHoveredHuman",0x14c430)||
+        !resolve((void**)&selected_human,"GameInput::GetSelectedHuman",0x14c380)||
+        !resolve((void**)&build_letters,"Render2D::BuildFontLetters",0x1ca9f0)||
+        !resolve((void**)&print_text,"Render2D::PrintText_Immediate",0x1cc220))return 1;
 
     checkbox=(void*)api->ResolveSymbol("ImGui::Checkbox");slider=(void*)api->ResolveSymbol("ImGui::SliderScalar");text=(void*)api->ResolveSymbol("ImGui::Text");
     int64_t type;if(!checkbox||!slider||!text||api->GetEnumValue("ImGuiDataType_","ImGuiDataType_S32",&type)!=DK2ML_OK)return 1;integer_type=(int)type;
@@ -314,20 +314,20 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API*loader,const DK2ML_PluginInfo*
     const char*labels[]={"Enable trooper names","Name size","Gap below feet","Show names on trooper or path hover","Always show trooper names"};void*values[]={&enabled,&size,&gap,&hover_names,&always_names};
     for(int j=0;j<5;j++){options[j].structSize=sizeof(DK2ML_Option);options[j].type=(j==1||j==2)?DK2ML_OPTION_INT:DK2ML_OPTION_BOOL;options[j].label=labels[j];options[j].value=values[j];options[j].min=j==1?9:0;options[j].max=j==1?24:40;options[j].onChange=save;if(api->AddOption(options+j)!=DK2ML_OK)return 1;}
     if(api->PublishInterface("Rake5000.Settings.SelectedTrooperName",R5K_SETTINGS_API_VERSION,&settings)!=DK2ML_OK)return 1;
-    void*target;if(!resolve(&target,"BatchLOSBlockerAndCoverAndROE",0x17e6a0))return 1;
+    void*target;if(!resolve(&target,"BatchLOSBlockerAndCoverAndROE",0x184650))return 1;
     if(api->CreateSafeHook(target,before_status,after_status,NULL)!=DK2ML_OK||api->EnableHook(target)!=DK2ML_OK)return 1;
-    void*gui;if(!resolve(&gui,"GameRenderer::RenderGUIItems",0x169ef0)||api->CreateSafeHook(gui,draw_label,finish_draw_labels,NULL)!=DK2ML_OK||api->EnableHook(gui)!=DK2ML_OK)return 1;
+    void*gui;if(!resolve(&gui,"GameRenderer::RenderGUIItems",0x16f690)||api->CreateSafeHook(gui,draw_label,finish_draw_labels,NULL)!=DK2ML_OK||api->EnableHook(gui)!=DK2ML_OK)return 1;
     {
         imgui_context_slot=(uintptr_t)api->ResolveSymbol("GImGui");
         gui_manager_slot=(uintptr_t)api->ResolveSymbol("g_pGUIManager");
         game_gui_slot=(uintptr_t)api->ResolveSymbol("g_pGameGUI");
         // The recovered renderer must use the exact foreground draw-list and
         // modal-stack contracts, never the older pre-GUI native text pass.
-        if(imgui_context_slot!=image+0x10f3e18||
-            gui_manager_slot!=image+0x10c5310||
-            game_gui_slot!=image+0x10c5fb8||
+        if(imgui_context_slot!=image+0x1110e08||
+            gui_manager_slot!=image+0x10e2300||
+            game_gui_slot!=image+0x10e2fa8||
             !lookup_localized_text||
-            (uintptr_t)lookup_localized_text!=image+0x1a3ad0)return 1;
+            (uintptr_t)lookup_localized_text!=image+0x1ab4d0)return 1;
         if(!imgui_context_slot||!gui_manager_slot||!game_gui_slot||
             api->GetFieldOffset("GameGUI","m_pWaypointMenu")!=8||
             api->GetFieldOffset("Entity_Common","m_minWorld")!=208||
@@ -340,9 +340,9 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API*loader,const DK2ML_PluginInfo*
             ((api->GetFieldOffset("ImVector<ImGuiViewportP *>","Data")!=8||
              api->GetFieldOffset("ImVector<ImGuiViewportP *>","Size")!=0))||
             api->GetFieldOffset("ImGuiViewport","Pos")!=4||api->GetFieldOffset("ImGuiViewport","Size")!=12||
-            !resolve((void**)&viewport_draw_list,"GetViewportDrawList",0x318b80)||
-            !resolve((void**)&measure_overlay_text,"ImFont::CalcTextSizeA",0x33ccf0)||
-            !resolve((void**)&render_overlay_char,"ImFont::RenderChar",0x33d0d0)||
+            !resolve((void**)&viewport_draw_list,"GetViewportDrawList",0x323fc0)||
+            !resolve((void**)&measure_overlay_text,"ImFont::CalcTextSizeA",0x347fe0)||
+            !resolve((void**)&render_overlay_char,"ImFont::RenderChar",0x3483c0)||
             api->Subscribe(DK2ML_EVENT_FRAME,draw_name_overlay,NULL)!=DK2ML_OK)return 1;
     }
     return 0;

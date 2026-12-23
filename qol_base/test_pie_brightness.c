@@ -22,23 +22,23 @@ static void test_preferences(void){
 int main(void){
  DK2ML_API api={0};api.Log=fake_log;pie_api=&api;
  test_preferences();
- uintptr_t image=(uintptr_t)VirtualAlloc(NULL,0x820000,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
+ uintptr_t image=(uintptr_t)VirtualAlloc(NULL,0x840000,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
  assert(image);
- pie_brightness_site=image+0x1869d7;
- memcpy((void*)(image+0x186891),pie_action_115,sizeof pie_action_115);
- memcpy((void*)(image+0x186255),pie_full_115,sizeof pie_full_115);
- *(float*)(image+0x8126c4)=1.0f;
- *(float*)(image+0x81266c)=0.8f;
- memcpy((void*)(image+0x1869c3),pie_prefix_115,sizeof pie_prefix_115);
+ pie_brightness_site=image+0x18cde5;
+ memcpy((void*)(image+0x18cc9e),pie_action_115,sizeof pie_action_115);
+ memcpy((void*)(image+0x18c675),pie_full_115,sizeof pie_full_115);
+ *(float*)(image+0x82df0c)=1.0f;
+ *(float*)(image+0x82deb8)=0.8f;
+ memcpy((void*)(image+0x18cdd1),pie_prefix_115,sizeof pie_prefix_115);
  memcpy((void*)pie_brightness_site,pie_brightness_original_115,sizeof pie_brightness_original_115);
- memcpy((void*)(image+0x1869e9),"\xeb\x71",2);
- const unsigned offsets[]={0x186891,0x186255,0x8126c4,0x81266c,0x1869c3,0x1869d7,0x1869e9};
+ memcpy((void*)(image+0x18cdf8),"\xeb\x6a",2);
+ const unsigned offsets[]={0x18cc9e,0x18c675,0x82df0c,0x82deb8,0x18cdd1,0x18cde5,0x18cdf8};
  for(unsigned i=0;i<sizeof offsets/sizeof *offsets;i++){
   unsigned char *byte=(unsigned char*)(image+offsets[i]);
   *byte^=1;assert(!pie_install_brightness());*byte^=1;
  }
  assert(pie_install_brightness());
- assert(pie_brightness_resume==(void*)(image+0x1869e9));
+ assert(pie_brightness_resume==(void*)(image+0x18cdf8));
  void *bridge=NULL;memcpy(&bridge,(void*)(pie_brightness_site+6),sizeof bridge);
  assert(bridge==(void*)pie_brightness_bridge_115);
  assert(!pie_install_brightness());

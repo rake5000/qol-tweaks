@@ -15,36 +15,36 @@ typedef struct {
  unsigned char original[7];
 } WorkshopPatch;
 static const WorkshopPatch workshop_patches[WORKSHOP_PATCH_COUNT]={
- {0x1372ee,7,3,BUFFER_REF,{0x48,0x8d,0x15,0x57,0xed,0xf8,0x00}},
- {0x1372f5,6,2,CAPACITY,{0x41,0xb8,0x00,0x10,0x00,0x00}},
- {0x13731b,7,2,BUFFER_REF,{0xc6,0x05,0x2a,0xed,0xf8,0x00,0x00}},
- {0x13573d,7,3,BUFFER_REF,{0x4c,0x8d,0x05,0x8,0x9,0xf9,0x00}},
- {0x13575b,6,2,CAPACITY,{0x41,0xb9,0x00,0x10,0x00,0x00}},
- {0x136cbd,7,3,BUFFER_REF,{0x48,0x8d,0x0d,0x88,0xf3,0xf8,0x00}},
- {0x136cd8,7,3,BUFFER_REF,{0x48,0x8d,0x15,0x6d,0xf3,0xf8,0x00}},
- {0x137254,5,1,PREFLIGHT,{0xe8,0x57,0xfd,0xff,0xff}}
+ {0x13b30e,7,3,BUFFER_REF,{0x48,0x8d,0x15,0x27,0x7d,0xfa,0x00}},
+ {0x13b315,6,2,CAPACITY,{0x41,0xb8,0x00,0x10,0x00,0x00}},
+ {0x13b33b,7,2,BUFFER_REF,{0xc6,0x05,0xfa,0x7c,0xfa,0x00,0x00}},
+ {0x139761,7,3,BUFFER_REF,{0x4c,0x8d,0x05,0xd4,0x98,0xfa,0x00}},
+ {0x13977d,6,2,CAPACITY,{0x41,0xb9,0x00,0x10,0x00,0x00}},
+ {0x13ac40,7,3,BUFFER_REF,{0x48,0x8d,0x0d,0xf5,0x83,0xfa,0x00}},
+ {0x13ac5b,7,3,BUFFER_REF,{0x48,0x8d,0x15,0xda,0x83,0xfa,0x00}},
+ {0x13b274,5,1,PREFLIGHT,{0xe8,0x27,0xfd,0xff,0xff}}
 };
 static const DK2ML_API *workshop_api;
 static uintptr_t workshop_base;
 static bool workshop_attempted;
 static bool (*workshop_native_validate)(void *);
 static bool workshop_matches(uintptr_t address,const void *expected,size_t size){
- unsigned char actual[7];SIZE_T got=0;
+ unsigned char actual[13];SIZE_T got=0;
  return size<=sizeof actual&&ReadProcessMemory(GetCurrentProcess(),(void*)address,actual,size,&got)&&got==size&&!memcmp(actual,expected,size);
 }
 static bool workshop_guard(uintptr_t base){
  static const unsigned char branch[]={0x84,0xc0,0x75,0x35};
- static const unsigned char input_call[]={0xe8,0x33,0xd4,0x21,0x00};
- static const unsigned char copy_call[]={0xe8,0xa6,0xda,0x62,0x00};
- static const unsigned char setter[]={0xff,0x90,0x78,0x01,0x00,0x00};
+ static const unsigned char input_call[]={0xe8,0xa1,0x47,0x22,0x00};
+ static const unsigned char copy_call[]={0xe8,0x33,0x60,0x63,0x00};
+ static const unsigned char setter[]={0x48,0x8b,0x80,0x78,0x01,0x00,0x00,0xff,0x15,0xfa,0xbc,0x4d,0x00};
  for(size_t i=0;i<WORKSHOP_PATCH_COUNT;i++){
   const WorkshopPatch *p=&workshop_patches[i];
   if(!workshop_matches(base+p->rva,p->original,p->size))return false;
  }
- return workshop_matches(base+0x137259,branch,sizeof branch)&&
-        workshop_matches(base+0x135768,input_call,sizeof input_call)&&
-        workshop_matches(base+0x136ce5,copy_call,sizeof copy_call)&&
-        workshop_matches(base+0x29397c,setter,sizeof setter);
+ return workshop_matches(base+0x13b279,branch,sizeof branch)&&
+        workshop_matches(base+0x13978a,input_call,sizeof input_call)&&
+        workshop_matches(base+0x13ac68,copy_call,sizeof copy_call)&&
+        workshop_matches(base+0x29e221,setter,sizeof setter);
 }
 static bool workshop_fits(const char *description){
  if(!description)return true;
@@ -84,7 +84,7 @@ static void *workshop_allocate(uintptr_t base,size_t size){
  SYSTEM_INFO si;GetSystemInfo(&si);
  uintptr_t gran=si.dwAllocationGranularity;
  uintptr_t candidate=(base+qol115.image_size+gran-1)&~(gran-1);
- uintptr_t limit=base+0x13573d+INT32_MAX;
+ uintptr_t limit=base+0x139761+INT32_MAX;
  while(candidate<=limit&&size<=limit-candidate){
   MEMORY_BASIC_INFORMATION mbi;
   if(!VirtualQuery((void*)candidate,&mbi,sizeof mbi))break;
@@ -137,12 +137,12 @@ static bool workshop_apply(uintptr_t base,unsigned char bytes[WORKSHOP_PATCH_COU
  }
  // All sites lie inside this range. On cache-flush failure roll back while
  // every page is still writable; the new allocation can then be released.
- bool ok=FlushInstructionCache(GetCurrentProcess(),(void*)(base+0x13573d),0x137322-0x13573d)!=0;
+ bool ok=FlushInstructionCache(GetCurrentProcess(),(void*)(base+0x139761),0x13b342-0x139761)!=0;
  if(!ok){
   for(size_t i=0;i<WORKSHOP_PATCH_COUNT;i++){
    const WorkshopPatch *p=&workshop_patches[i];memcpy((void*)(base+p->rva),p->original,p->size);
   }
-  FlushInstructionCache(GetCurrentProcess(),(void*)(base+0x13573d),0x137322-0x13573d);
+  FlushInstructionCache(GetCurrentProcess(),(void*)(base+0x139761),0x13b342-0x139761);
  }
  workshop_restore_pages(pages,count,page_size);
  return ok;
@@ -165,7 +165,7 @@ static bool workshop_install(uintptr_t base){
     !FlushInstructionCache(GetCurrentProcess(),relay,14)){
   VirtualFree(buffer,0,MEM_RELEASE);return false;
  }
- workshop_native_validate=(void*)(base+0x136fb0);
+ workshop_native_validate=(void*)(base+0x13afa0);
  if(!workshop_apply(base,bytes)){
   workshop_native_validate=NULL;VirtualFree(buffer,0,MEM_RELEASE);return false;
  }

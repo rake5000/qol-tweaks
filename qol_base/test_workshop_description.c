@@ -27,16 +27,16 @@ static void test_preflight(void){
 }
 static void populate(uintptr_t base){
  static const unsigned char branch[]={0x84,0xc0,0x75,0x35};
- static const unsigned char input_call[]={0xe8,0x33,0xd4,0x21,0x00};
- static const unsigned char copy_call[]={0xe8,0xa6,0xda,0x62,0x00};
- static const unsigned char setter[]={0xff,0x90,0x78,0x01,0x00,0x00};
+ static const unsigned char input_call[]={0xe8,0xa1,0x47,0x22,0x00};
+ static const unsigned char copy_call[]={0xe8,0x33,0x60,0x63,0x00};
+ static const unsigned char setter[]={0x48,0x8b,0x80,0x78,0x01,0x00,0x00,0xff,0x15,0xfa,0xbc,0x4d,0x00};
  for(size_t i=0;i<WORKSHOP_PATCH_COUNT;i++){
   const WorkshopPatch *p=&workshop_patches[i];memcpy((void*)(base+p->rva),p->original,p->size);
  }
- memcpy((void*)(base+0x137259),branch,sizeof branch);
- memcpy((void*)(base+0x135768),input_call,sizeof input_call);
- memcpy((void*)(base+0x136ce5),copy_call,sizeof copy_call);
- memcpy((void*)(base+0x29397c),setter,sizeof setter);
+ memcpy((void*)(base+0x13b279),branch,sizeof branch);
+ memcpy((void*)(base+0x13978a),input_call,sizeof input_call);
+ memcpy((void*)(base+0x13ac68),copy_call,sizeof copy_call);
+ memcpy((void*)(base+0x29e221),setter,sizeof setter);
 }
 static uintptr_t decoded_target(uintptr_t base,const WorkshopPatch *p,const unsigned char *instruction){
  int32_t displacement;memcpy(&displacement,instruction+p->operand,4);
@@ -52,7 +52,7 @@ static void test_encode(void){
   if(p->kind==CAPACITY){uint32_t capacity;memcpy(&capacity,bytes[i]+p->operand,4);assert(capacity==8001);}
   else {
    assert(decoded_target(base,p,bytes[i])==(p->kind==BUFFER_REF?buffer:relay));
-   assert(decoded_target(base,p,p->original)==base+(p->kind==BUFFER_REF?0x10c604c:0x136fb0));
+   assert(decoded_target(base,p,p->original)==base+(p->kind==BUFFER_REF?0x10e303c:0x13afa0));
   }
  }
  assert(!workshop_encode(base,base+UINT64_C(0x90000000),relay,bytes));
@@ -62,7 +62,7 @@ static void test_encode(void){
 static void test_install(void){
  uintptr_t base=(uintptr_t)VirtualAlloc(NULL,qol115.image_size,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
  assert(base);populate(base);
- unsigned char *adjacent=(unsigned char*)(base+0x10c704c);
+ unsigned char *adjacent=(unsigned char*)(base+0x10e403c);
  *adjacent=0x5a;
  assert(workshop_guard(base));
  for(size_t i=0;i<WORKSHOP_PATCH_COUNT;i++){
@@ -70,7 +70,7 @@ static void test_install(void){
   *p^=1;assert(!workshop_install(base));*p^=1;
   assert(workshop_guard(base));
  }
- unsigned char *branch=(unsigned char*)(base+0x137259);
+ unsigned char *branch=(unsigned char*)(base+0x13b279);
  *branch^=1;assert(!workshop_install(base));*branch^=1;
  assert(workshop_guard(base)&&workshop_install(base));
  uintptr_t buffer=decoded_target(base,&workshop_patches[0],(const unsigned char*)(base+workshop_patches[0].rva));
@@ -84,13 +84,13 @@ static void test_install(void){
  // The original field and adjacent metadata are untouched.
  memset((void*)buffer,'a',8000);((char*)buffer)[8000]=0;
  assert(workshop_fits((const char*)buffer)&&*adjacent==0x5a);
- assert(!memcmp((void*)(base+0x29397c),"\xff\x90\x78\x01\x00\x00",6));
+ assert(!memcmp((void*)(base+0x29e221),"\x48\x8b\x80\x78\x01\x00\x00",7));
  MEMORY_BASIC_INFORMATION mbi;
  assert(VirtualQuery((void*)buffer,&mbi,sizeof mbi)&&mbi.Protect==PAGE_READWRITE);
  assert(VirtualQuery((void*)relay,&mbi,sizeof mbi)&&mbi.Protect==PAGE_EXECUTE_READ);
- assert(VirtualQuery((void*)(base+0x1372ee),&mbi,sizeof mbi)&&mbi.Protect==PAGE_READWRITE);
+ assert(VirtualQuery((void*)(base+0x13b30e),&mbi,sizeof mbi)&&mbi.Protect==PAGE_READWRITE);
  assert(!workshop_install(base)); // Do not overwrite any pre-existing patch.
- assert(workshop_native_validate==(void*)(base+0x136fb0));
+ assert(workshop_native_validate==(void*)(base+0x13afa0));
  // Exercise the actual relay without executing any proprietary code.
  FakeMod mod={{0},"edited description"};expected_mod=&mod;
  native_valid=true;workshop_native_validate=fake_validate;

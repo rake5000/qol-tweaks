@@ -108,9 +108,9 @@ static bool install(void) {
         !read_at(image + dos.e_lfanew, &nt, sizeof(nt)) ||
         nt.Signature != IMAGE_NT_SIGNATURE ||
         nt.FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64 ||
-        nt.FileHeader.TimeDateStamp != (0x6b297a2e) ||
-        nt.OptionalHeader.SizeOfImage != (0x1569000)) return false;
-    target = (unsigned char *)(image + (0x3077e5));
+        nt.FileHeader.TimeDateStamp != (0x6b2bada8) ||
+        nt.OptionalHeader.SizeOfImage != (0x1586000)) return false;
+    target = (unsigned char *)(image + (0x3127bf));
     if (!read_at((uintptr_t)target, bytes, original_length) ||
         memcmp(bytes, original_instruction, original_length)) return false;
     {
@@ -119,15 +119,15 @@ static bool install(void) {
         // post-poll integration and is never displaced by this patch.
         static const unsigned char prelude_115[]={0x41,0x0f,0x28,0xc7};
         static const unsigned char continuation_115[]={0xf3,0x0f,0x2c,0xf8,0x83,0xff,1,0x41,0x0f,0x4c,0xfc};
-        static const unsigned char loop_115[]={0x0f,0x85,0xc6,0xf3,0xff,0xff};
+        static const unsigned char loop_115[]={0x0f,0x85,0x68,0xf3,0xff,0xff};
         unsigned char check[sizeof continuation_115];
-        if(!read_at(image+0x3077e1,check,sizeof prelude_115)||memcmp(check,prelude_115,sizeof prelude_115)||
-           !read_at(image+0x3077ee,check,sizeof continuation_115)||memcmp(check,continuation_115,sizeof continuation_115)||
-           !read_at(image+0x3082a4,check,sizeof loop_115)||memcmp(check,loop_115,sizeof loop_115))return false;
+        if(!read_at(image+0x3127bb,check,sizeof prelude_115)||memcmp(check,prelude_115,sizeof prelude_115)||
+           !read_at(image+0x3127c8,check,sizeof continuation_115)||memcmp(check,continuation_115,sizeof continuation_115)||
+           !read_at(image+0x3132c4,check,sizeof loop_115)||memcmp(check,loop_115,sizeof loop_115))return false;
     }
     trampoline = allocate_near((uintptr_t)target);
     if (!trampoline) return false;
-    speed_replay_slot = image+0x1469fe0;
+    speed_replay_slot = image+0x1486fd0;
     speed_resume = (uintptr_t)(target + original_length);
     jump_to(trampoline, (const void *)&speed_step_stub_115);
     DWORD old, ignored;
@@ -187,7 +187,7 @@ static void on_present(void *runtime) {
     uintptr_t client=0;
     bool active=pid==GetCurrentProcessId()&&!is_replay()&&
         native_api->GetGameState()==speed_running_state&&!native_api->IsGameMenuOpen()&&
-        read_at(image+0x10f1df0,&client,sizeof client)&&client;
+        read_at(image+0x110ede0,&client,sizeof client)&&client;
     // Keep sampling held keys below so exiting the editor never turns a held
     // editor shortcut into a new speed change.
     if(qol_editor_active())active=false;
@@ -238,8 +238,8 @@ int qol_speed_init(const DK2ML_API *loader,const DK2ML_PluginInfo *info){
     (void)info;native_api=loader;
     if(!qol_select_115(loader,&image)||!loader->IsReplaying||
         !loader->IsGameMenuOpen||!loader->GetGameState||
-        (uintptr_t)loader->ResolveSymbol("g_replayFileUncompressed")!=image+0x1469fe0||
-        (uintptr_t)loader->ResolveSymbol("GameServer::Update")!=image+0x307380||
+        (uintptr_t)loader->ResolveSymbol("g_replayFileUncompressed")!=image+0x1486fd0||
+        (uintptr_t)loader->ResolveSymbol("GameServer::Update")!=image+0x312340||
         loader->GetEnumValue("GameClient::eCGameState","CGAMESTATE_RUNNING",&speed_running_state)!=DK2ML_OK||
         loader->GetFieldOffset("GameServer","m_gameSpeed")!=0x7e210||
         loader->GetFieldOffset("GameCommon","m_gameState")!=0x290||
@@ -253,7 +253,7 @@ int qol_speed_init(const DK2ML_API *loader,const DK2ML_PluginInfo *info){
     option.label="Enable Speed Changer";option.value=&native_enabled;option.onChange=native_speed_changed;
     if(loader->AddOption(&option)!=DK2ML_OK)return 1;
     void *update=loader->ResolveSymbol("GameServer::Update");
-    if((uintptr_t)update!=image+0x307380||
+    if((uintptr_t)update!=image+0x312340||
        loader->CreateSafeHook(update,speed_gate_pre,speed_gate_post,NULL)!=DK2ML_OK||
        loader->EnableHook(update)!=DK2ML_OK)return 1;
     if(loader->Subscribe(DK2ML_EVENT_FRAME,native_frame,NULL)!=DK2ML_OK)return 1;

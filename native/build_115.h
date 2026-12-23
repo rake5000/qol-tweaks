@@ -10,7 +10,7 @@
 typedef struct {
     unsigned camera, client, input, renderer, timestamp, image_size;
 } Qol115Profile;
-static const Qol115Profile qol115={0x19eea0,0x10f1df0,0x10c7880,0x10f1de0,0x6b297a2e,0x1569000};
+static const Qol115Profile qol115={0x1a67e0,0x110ede0,0x10e4870,0x110edd0,0x6b2bada8,0x1586000};
 
 static inline bool qol115_symbol_tuple(const Qol115Profile *p,uintptr_t camera,uintptr_t client,uintptr_t input,uintptr_t renderer,uintptr_t *base){
     if(camera<p->camera)return false;
