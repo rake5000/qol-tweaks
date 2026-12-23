@@ -1,7 +1,8 @@
 #ifndef R5K_DEFAULT_INTERACTION_H
 #define R5K_DEFAULT_INTERACTION_H
 // Use the native idle hover preview and standalone main-path request.
-// No wheel setup (which clears the offered action), path edits or XML matching.
+// Empty body previews can also use the target lookup mode used by the wheel.
+#include "door_query.h"
 static bool interaction_diagnostics_option;
 static _Atomic bool interaction_diagnostics_enabled;
 
@@ -45,6 +46,8 @@ static void (*interaction_delete)(void *);
 static void (*interaction_default)(const void *,const void *,const float *,
     uint32_t *,uint32_t *,float *,float *,bool *);
 static bool (*interaction_can_control)(const void *);
+static DoorQueryFn interaction_query;
+static uintptr_t interaction_waypoint_list;
 
 static bool init_default_interaction(void) {
 
@@ -54,6 +57,7 @@ static bool init_default_interaction(void) {
     uintptr_t create=(uintptr_t)api->ResolveSymbol("ActionWP_Client::RequestActionWaypointCreation");
     uintptr_t remove=(uintptr_t)api->ResolveSymbol("ActionWP_Client::OnDelete");
     uintptr_t resolve=(uintptr_t)api->ResolveSymbol("ActionWP_Client::GetDefaultAction");
+    uintptr_t query=(uintptr_t)api->ResolveSymbol("ActionWP_Client::GetClosestInteractibleTarget");
     uintptr_t control=(uintptr_t)api->ResolveSymbol("ActionWP_Client::Net_CanLocalClientControl");
     if(input!=image+0x10e4870||global_client!=image+0x110ede0||
        preview!=image+0x10e20c0||build!=image+0x145380||create!=image+0xa2410||
@@ -80,6 +84,8 @@ static bool init_default_interaction(void) {
                !read_at(image+0x144fcf,check,sizeof hover_reads)||memcmp(check,hover_reads,sizeof hover_reads))return false;
         }
     }
+    interaction_query=query==image+0xa6f30?(DoorQueryFn)query:NULL;
+    interaction_waypoint_list=image+0x8b5e18;
     interaction_input_slot=input;interaction_preview_slot=preview;
     interaction_hover_origin=image+0x14912e0;interaction_hover_index=image+0x148a1a0;
     interaction_build=(bool (*)(void *,const void *,float *,int))build;
@@ -194,6 +200,56 @@ static bool interaction_preview_record(const InteractionHover *hover,int index,b
         interaction_record(*preview,rec)&&rec->owner==hover->owner&&rec->index==index&&
         interaction_main_index(hover->human,rec->index,body);
 }
+// Use the same native list as the target lookup. Fail closed if its links
+// cannot be read. The current preview also lives in this list.
+static bool interaction_can_add_body_order(uintptr_t preview,uint32_t owner,uint32_t target,uint32_t action){
+    uintptr_t link=0;
+    if(!read_at(interaction_waypoint_list+8,&link,8))return false;
+    for(unsigned count=0;link&&link!=interaction_waypoint_list&&count<waypoint_pool_limit;++count){
+        uintptr_t waypoint=0;
+        if(!read_at(link+0x18,&waypoint,8)||!waypoint)return false;
+        if(waypoint!=preview){
+            uint32_t existing_action=0,existing_target=0,existing_owner=0;
+            if(!read_at(waypoint+0x1f0,&existing_action,4)||
+               !read_at(waypoint+0x1f4,&existing_target,4)||
+               !read_at(waypoint+0x220,&existing_owner,4))return false;
+            if(existing_owner==owner&&existing_target==target&&existing_action==action)return false;
+        }
+        if(!read_at(link+8,&link,8))return false;
+    }
+    return link==interaction_waypoint_list||!link;
+}
+
+static bool interaction_try_body_order(const InteractionHover *hover,uintptr_t preview,const InteractionRecord *rec){
+    if(!interaction_query||!interaction_can_control((const void *)preview))return false;
+    DoorQueryResult result={0};
+    uint32_t target=door_query_candidate(interaction_query,(void *)hover->human,false,
+        rec->origin[0],rec->origin[1],rec->origin[2],&result);
+    X_DIAG("X-DIAG body lookup: owner=%u action=%u target=%u",hover->owner,result.action,target);
+    // 33 is the native Free Hostage action. Keep other defaults on the idle path.
+    const uint32_t free_hostage=33;
+    uintptr_t entity=0;
+    if(result.action!=free_hostage||!interaction_entity(hover->client,target,&entity)||
+       !interaction_can_add_body_order(preview,hover->owner,target,result.action))return false;
+    for(unsigned i=0;i<6;++i)if(!isfinite(result.vectors[i]))return false;
+    if(!interaction_finite(result.direction))return false;
+
+    unsigned char saved[84],payload[84];
+    if(!read_at(preview+0x1f0,saved,sizeof saved))return false;
+    memcpy(payload,saved,sizeof payload);
+    memcpy(payload,&result.action,4);
+    memcpy(payload+4,&target,4);
+    memcpy(payload+8,result.direction,sizeof result.direction);
+    memcpy(payload+20,result.vectors,sizeof result.vectors);
+    memcpy(payload+44,&result.inventory,4);
+    memcpy((void *)(preview+0x1f0),payload,sizeof payload);
+    interaction_create((void *)preview);
+    memcpy((void *)(preview+0x1f0),saved,sizeof saved);
+    X_DIAG("X-DIAG body dispatch: Free Hostage request called (target=%u owner=%u)",target,hover->owner);
+    if(play_gui_click)play_gui_click();
+    return true;
+}
+
 static void interaction_apply(const InteractionHover *hover,bool body){
     uintptr_t preview=0,target=0;InteractionRecord rec={0};
     if(!read_at(interaction_preview_slot,&preview,8)){
@@ -251,7 +307,11 @@ static void interaction_apply(const InteractionHover *hover,bool body){
     }
     X_DIAG("X-DIAG preview: owner=%u raw=%u index=%d action=%u target=%u equipment=%u goCode=%u body=%d",
              rec.owner,hover->raw_id,rec.index,rec.action,rec.target,rec.equipment,rec.go_code,body);
-    if(!rec.action){interaction_rejected("apply","no offered action");return;}
+    if(!rec.action){
+        if(!body||!interaction_try_body_order(hover,preview,&rec))
+            interaction_rejected("apply","no offered action");
+        return;
+    }
     if(!interaction_entity(hover->client,rec.target,&target)){
         interaction_rejected("apply","offered target missing");return;
     }

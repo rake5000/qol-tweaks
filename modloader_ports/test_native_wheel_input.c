@@ -219,6 +219,13 @@ static void fixture_create(void *wp){
     uint32_t equipment=0;memcpy(&equipment,interaction_ghost+0x21c,4);
     assert(equipment==fixture_equipment);++fixture_creates;
 }
+static uint32_t fixture_hostage_query(void *actor,bool filtered,const float *anchor,
+    uint32_t *action,uint32_t *inventory,float *vectors,float *direction){
+    assert(actor==interaction_actor&&!filtered&&anchor[0]==4&&anchor[2]==6);
+    *action=33;*inventory=fixture_equipment;
+    vectors[0]=7;direction[0]=1;
+    return 3;
+}
 static void fixture_delete(void *wp){assert(wp==waypoint);++fixture_deletes;}
 static uintptr_t fixture_hover(void){return (uintptr_t)interaction_actor;}
 static void test_default_interaction(void){
@@ -263,6 +270,19 @@ static void test_default_interaction(void){
     // Body anchor is index zero even without a drawn path.
     fixture_index=0;number(interaction_actor,0xdc8,0);
     interaction_apply(&hover,true);assert(fixture_creates==3&&fixture_builds==2);
+    // An empty idle body preview can still offer Free Hostage through the wheel lookup.
+    uintptr_t list[4]={0},node[4]={0};
+    list[1]=(uintptr_t)list;
+    interaction_waypoint_list=(uintptr_t)list;
+    interaction_query=fixture_hostage_query;
+    fixture_fill_preview(0,0,0);number(interaction_ghost,0x1f4,0);
+    memcpy(payload,interaction_ghost+0x1f0,sizeof payload);
+    interaction_apply(&hover,true);assert(fixture_creates==4);
+    assert(!memcmp(payload,interaction_ghost+0x1f0,sizeof payload));
+    list[1]=(uintptr_t)node;node[1]=(uintptr_t)list;node[3]=(uintptr_t)waypoint;
+    number(waypoint,0x1f0,33);number(waypoint,0x1f4,3);number(waypoint,0x220,2);
+    interaction_apply(&hover,true);assert(fixture_creates==4);
+    interaction_query=NULL;interaction_waypoint_list=0;
     fixture_index=1;number(interaction_actor,0xdc8,3);
     // A committed waypoint is resolved before the ghost. Exact native tuple
     // toggles off; a go-code is retained by the existing native action update.
@@ -271,24 +291,24 @@ static void test_default_interaction(void){
     number(waypoint,0x220,2);number(waypoint,0x228,0);number(waypoint,0x238,1);
     memcpy(waypoint+0x22c,fixture_anchor,12);number(interaction_input,0xc,1);
     assert(interaction_read_hover(&hover));events=changes=hides=0;
-    interaction_apply(&hover,false);assert(fixture_deletes==1&&!changes&&!events&&fixture_creates==3);
+    interaction_apply(&hover,false);assert(fixture_deletes==1&&!changes&&!events&&fixture_creates==4);
     number(waypoint,0x228,2);
-    interaction_apply(&hover,false);assert(fixture_deletes==1&&changes==1&&!events&&fixture_creates==3);
+    interaction_apply(&hover,false);assert(fixture_deletes==1&&changes==1&&!events&&fixture_creates==4);
     uint32_t code=0;memcpy(&code,waypoint+0x228,4);assert(code==2);
-    number(waypoint,0x21c,0);interaction_apply(&hover,false);assert(changes==1&&fixture_creates==3);
+    number(waypoint,0x21c,0);interaction_apply(&hover,false);assert(changes==1&&fixture_creates==4);
     number(waypoint,0x21c,16);number(waypoint,0x1f0,27);
-    interaction_apply(&hover,false);assert(changes==1&&fixture_creates==3);
+    interaction_apply(&hover,false);assert(changes==1&&fixture_creates==4);
     number(waypoint,0x1f0,28);number(waypoint,0x1f4,0);
-    interaction_apply(&hover,false);assert(changes==1&&fixture_creates==3);
+    interaction_apply(&hover,false);assert(changes==1&&fixture_creates==4);
     number(waypoint,0x1f4,3);number(waypoint,0x220,4);
-    interaction_apply(&hover,false);assert(changes==1&&fixture_creates==3);
+    interaction_apply(&hover,false);assert(changes==1&&fixture_creates==4);
     number(waypoint,0x220,2);fixture_control=false;
-    interaction_apply(&hover,false);assert(changes==1&&fixture_creates==3);
+    interaction_apply(&hover,false);assert(changes==1&&fixture_creates==4);
     // A request cannot survive changing hover identity or a cancellation.
     InteractionHover changed=hover;changed.raw_id=2;
     assert(!interaction_same_hover(&hover,&changed));
     interaction_pending.hover=hover;cancel_interaction();assert(!interaction_pending.hover.input);
-    assert(fixture_clicks==fixture_creates+fixture_deletes+changes&&fixture_clicks==5);
+    assert(fixture_clicks==fixture_creates+fixture_deletes+changes&&fixture_clicks==6);
     play_gui_click=saved_click;
     hovered_human_fn=saved_hover;interaction_build=NULL;interaction_create=NULL;interaction_delete=NULL;
     interaction_default=NULL;interaction_can_control=NULL;
