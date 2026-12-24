@@ -144,7 +144,7 @@ static DK2ML_Status collect_option(const DK2ML_Option *option, bool diagnostic){
  if(strstr(label,"trooper")||strstr(label,"Name size")||strstr(label,"Gap below"))entry->section=4;
  if(diagnostic)entry->section=QOL_DIAGNOSTICS_PAGE;
  // Fixed defaults from the user's saved settings snapshot, 2026-11-17.
- if(option->type==DK2ML_OPTION_BOOL){entry->defaults.boolean=true;if(strstr(label,"on trooper or path hover")||strcmp(label,"Pie on right-drag by default")==0||diagnostic)entry->defaults.boolean=false;}
+ if(option->type==DK2ML_OPTION_BOOL){entry->defaults.boolean=true;if(strstr(label,"on trooper or path hover")||strcmp(label,"Pie on right-drag by default")==0||strcmp(label,QOL_HOTKEY_MUTE_LABEL)==0||diagnostic)entry->defaults.boolean=false;}
  if(option->type==DK2ML_OPTION_INT){
   if(strstr(label,"Name size"))entry->defaults.integer=13;
   else if(strstr(label,"Gap below"))entry->defaults.integer=10;

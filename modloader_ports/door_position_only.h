@@ -296,7 +296,7 @@ static int position_buddy_sync_actions(const PositionPlan *plan,unsigned char *a
 
 static void position_only_post(void) {
  uintptr_t client=0,map=0,human=0;uint32_t id=0;HWND window;state s={0};
- if(!enabled||!game_foreground(&window)||window!=hooked_window||!get_state(&s)||!s.playing||s.other_panel||
+ if(!game_foreground(&window)||window!=hooked_window||!get_state(&s)||!s.playing||s.other_panel||
     !read_at(door_client_slot,&client,8)||client!=position_request.client||!read_at(client+0x28,&map,8)||map!=position_request.map||
     GetTickCount64()-position_request.started>2000||!read_at(client+0x2e8+position_request.owner*8,&human,8)||
     !friendly_human(human,client,&id)||id!=position_request.owner){

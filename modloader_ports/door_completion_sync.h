@@ -109,7 +109,7 @@ static void door_sync_arm_handoff(uintptr_t human,uintptr_t opening,uintptr_t ba
  ReleaseSRWLockExclusive(&door_sync_lock);
 }
 static bool door_sync_hold_handoff(uintptr_t human){
- if(!enabled||!door_sync_hold_ready||!human)return false;
+ if(!door_sync_hold_ready||!human)return false;
  bool hold=false,started=false,expired=false;uint32_t owner=0,tick=0;
  AcquireSRWLockExclusive(&door_sync_lock);
  for(unsigned i=0;i<32;++i){
@@ -221,7 +221,7 @@ static int door_sync_pre(DK2ML_Regs *regs,void *user) {
  (void)user;regs->scratch[0]=0;
  uintptr_t human=(uintptr_t)DK2ML_Arg(regs,0),action=(uintptr_t)DK2ML_Arg(regs,1),client=0,map=0,list=0;
  uint32_t owner=0,type=0,code=0;int count=0,index=-1;float target[3];
- if(!enabled||!read_at(door_client_slot,&client,8)||!client||!read_at(client+0x28,&map,8)||
+ if(!read_at(door_client_slot,&client,8)||!client||!read_at(client+0x28,&map,8)||
     !read_at(action+0x13c,&type,4)||type!=6||!read_at(action+0x174,&code,4)||code!=4||
     !read_at(action+0x16c,&owner,4)||!owner||!read_at(action+0x144,target,12)||!read_at(action+0x184,&index,4))return DK2ML_CALL_ORIGINAL;
  DoorSyncPlan plan={0};

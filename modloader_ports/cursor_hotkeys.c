@@ -25,6 +25,7 @@
 
 __declspec(dllexport) const char *DESCRIPTION = "Ctrl+S suppressive fire, F Flash/9-bang, Ctrl+Shift+F Smoke, Ctrl+F Frag, G Sprint, R Reload, T movement/contact mode, V wait for clear, Shift+1-4 go codes; Ctrl+1-4 autoexecution, C clears a hovered trooper's full plan; elsewhere C/Shift+C use existing wheel cancellation.";
 
+bool qol_hotkeys_disabled;
 static uintptr_t image;
 #include "port_common.h"
 #include "../native/build_115.h"
@@ -347,7 +348,7 @@ static int preserve_plan_save(DK2ML_Regs *regs,void *user) {
     (void)user;
     uintptr_t client=0,map=0;
     const uintptr_t client_slot=global_client;
-    if(!enabled||!protected_plan_client||!regs->stack||!read_at(client_slot,&client,8)||
+    if(!protected_plan_client||!regs->stack||!read_at(client_slot,&client,8)||
         !read_at(client+0x28,&map,8))return DK2ML_CALL_ORIGINAL;
     if(client!=protected_plan_client||map!=protected_plan_map) {
         protected_plan_client=protected_plan_map=0;return DK2ML_CALL_ORIGINAL;
@@ -694,7 +695,7 @@ static void dispatch_grenade(unsigned binding) {
 
 /* Cancel only unsubmitted hotkey work. Keep settings, existing plans and
    the current mission's autoexecution choices intact. */
-static void cancel_editor_hotkeys(void) {
+static void cancel_queued_hotkeys(void) {
     cancel_interaction();
     atomic_store(&native_button_request,0);
     native_button_since=0;
@@ -706,6 +707,10 @@ static void cancel_editor_hotkeys(void) {
     autoexec_requests=0;
     atomic_store(&clear_body_id,0);
     atomic_store(&clear_all_requested,false);
+}
+
+static void cancel_editor_hotkeys(void) {
+    cancel_queued_hotkeys();
     if(position_request.active||position_buddy.active)position_discard();
     memset(door_retreats,0,sizeof door_retreats);
 }
@@ -722,13 +727,13 @@ static void button_input_post(DK2ML_Regs *regs,void *user) {
     state s={0};HWND window=NULL;uintptr_t gui=0,wheel=0;uint32_t wp=0;
     const uintptr_t gui_slot=global_gui;
     const unsigned wheel_id=wheel_id_offset;
-    if(!enabled||!game_foreground(&window)||window!=hooked_window||
+    if(qol_hotkeys_disabled||!game_foreground(&window)||window!=hooked_window||
        !get_state(&s)||!s.playing||!s.wheel_open||
        (s.other_panel)||
        !read_at(gui_slot,&gui,8)||!read_at(gui+8,&wheel,8)||
        !read_at(wheel+wheel_id,&wp,4)||!wp) {
         #ifdef R5K_QOL_DIAGNOSTICS
-        if(binding==BIND_DOOR)api->Log("O-DIAG 01 request cancelled before dispatch: enabled=%d playing=%d wheel_open=%d waypoint=%u",enabled,s.playing,s.wheel_open,wp);
+        if(binding==BIND_DOOR)api->Log("O-DIAG 01 request cancelled before dispatch: muted=%d playing=%d wheel_open=%d waypoint=%u",qol_hotkeys_disabled,s.playing,s.wheel_open,wp);
 #endif
         atomic_store(&native_button_request,0);native_button_since=0;
         native_button_updates=0;return;
@@ -783,17 +788,17 @@ static void saved_plan_loaded(DK2ML_Regs *regs,void *user) {
 }
 static int observe_go_code(DK2ML_Regs *regs,void *user) {
     (void)user;
-    if(!qol_editor_active()&&enabled&&!own_autoexec)
+    if(!qol_editor_active()&&!own_autoexec)
         defaults_manual(&auto_defaults,(unsigned)DK2ML_Arg(regs,1));
     return DK2ML_CALL_ORIGINAL;
 }
 static void input_post(DK2ML_Regs *regs, void *user) {
     (void)regs; (void)user;
     if(qol_editor_active()){cancel_editor_hotkeys();return;}
-    if (!enabled) {atomic_store(&clear_body_id,0);atomic_store(&clear_all_requested,false);return;}
     uint32_t clear_id=atomic_exchange(&clear_body_id,0);
     bool clear_all=atomic_exchange(&clear_all_requested,false);
-    unsigned requests = autoexec_requests;
+    unsigned requests = qol_hotkeys_disabled ? 0 : autoexec_requests;
+    if(qol_hotkeys_disabled){clear_id=0;clear_all=false;}
     autoexec_requests = 0;
     HWND window;
     state s = {0};
@@ -902,7 +907,7 @@ static LRESULT CALLBACK hotkey_proc(HWND window, UINT message, WPARAM wp, LPARAM
     if (message == autoexec_message) {
         HWND active;
         state s = {0};
-        if (game_foreground(&active) && active == window &&
+        if (!qol_hotkeys_disabled && game_foreground(&active) && active == window &&
             get_state(&s) && s.playing && !s.wheel_open && !s.other_panel)
         {
             if (wp >= 1 && wp <= 4) autoexec_requests ^= 1u << (wp - 1);
@@ -915,7 +920,7 @@ static LRESULT CALLBACK hotkey_proc(HWND window, UINT message, WPARAM wp, LPARAM
         // interception. Recheck scope if focus or the wheel changed in between.
         HWND active;
         state s = {0};
-        if (forward && game_foreground(&active) && active == window &&
+        if (!qol_hotkeys_disabled && forward && game_foreground(&active) && active == window &&
             get_state(&s) && s.playing && s.wheel_open
             && !s.other_panel
         ) {
@@ -932,7 +937,7 @@ static LRESULT CALLBACK hotkey_proc(HWND window, UINT message, WPARAM wp, LPARAM
         swallowed[wp] = false;
         return 0;
     }
-    if ((message == WM_KEYDOWN || message == WM_SYSKEYDOWN) && wp < 256) {
+    if (!qol_hotkeys_disabled && (message == WM_KEYDOWN || message == WM_SYSKEYDOWN) && wp < 256) {
         if (swallowed[wp]) return 0; // Ignore physical key repeat.
         unsigned action=binding_for((unsigned)wp);
         if(action==BIND_DEFAULT_INTERACTION){
@@ -1056,6 +1061,7 @@ static void on_present(void *runtime) {
         return;
     }
     hooked_window = window;
+    if(qol_hotkeys_disabled){cancel_queued_hotkeys();return;}
     if (!get_state(&s)) return;
     if (!s.playing) {
         cancel_interaction();
@@ -1136,7 +1142,7 @@ static int window_pre(DK2ML_Regs *regs, void *user) {
         }
         return DK2ML_CALL_ORIGINAL;
     }
-    if (!enabled || forwarding_window ||
+    if (forwarding_window ||
         (HWND)(uintptr_t)DK2ML_Arg(regs, 0) != hooked_window) return DK2ML_CALL_ORIGINAL;
     current_message = (UINT)DK2ML_Arg(regs, 1);
     pie_input_message(current_message);
@@ -1159,11 +1165,7 @@ static bool install_window_bridge(void) {
 
 static void frame(const DK2ML_Event *event, void *user) {
     (void)event; (void)user;
-    if (enabled) on_present(NULL);
-    else {
-        cancel_interaction();
-        pending = 0; queued_key = 0; autoexec_requests = 0;
-    }
+    on_present(NULL);
 }
 DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInfo *info) {
     (void)info;
@@ -1246,7 +1248,7 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
             (uintptr_t)api->ResolveSymbol("GameClient::ExecuteGoCode")!=image+0x1a6f90||
             (image==(uintptr_t)GetModuleHandleW(NULL)&&memcmp((void*)(image+0x1a6fad),shift_branch_115,sizeof shift_branch_115)))return 1;
         // Keep the tested core usable even if an experimental binding fails.
-        if(configure(loader,"Enable additional hotkeys","Waypoint-wheel movement, reload, go-code and path shortcuts.")||
+        if(configure(loader,QOL_HOTKEY_MUTE_LABEL,"Mutes QOL keyboard shortcuts, including game speed shortcuts, while preserving your bindings.",&qol_hotkeys_disabled)||
             !configure_door_settings()||
             !configure_interaction_diagnostics()||
             !init_door_sequence()||

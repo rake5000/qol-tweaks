@@ -1,6 +1,7 @@
 #undef NDEBUG
 #include "speed_changer.c"
 #include <assert.h>
+bool qol_hotkeys_disabled;
 int qol_speed_key_down(int index){(void)index;return 0;}
 int qol_editor_active(void){return 0;}
 static int not_replaying(void){return 0;}

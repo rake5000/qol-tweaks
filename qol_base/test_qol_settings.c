@@ -19,7 +19,8 @@ static bool test_brightness_visible=true;
 bool qol_pie_brightness_visible(void){return test_brightness_visible;}
 static wchar_t test_dir[MAX_PATH];
 static int reset_speed_calls,registered,headers;static int section_seen[COUNT(sections)];
-static bool order_enabled=false,replay_enabled=false,name_hover=true,name_always=false,speed_enabled=false;
+bool qol_hotkeys_disabled=true;
+static bool replay_enabled=false,name_hover=true,name_always=false,speed_enabled=false;
 static bool pie_default=true,pie_brightness_setting=false;
 static int name_size=23,gap=39;
 static int speed_default=80;
@@ -50,7 +51,7 @@ static DK2ML_Status mock_add(const DK2ML_Option *option){
 }
 static void observe_reset(const DK2ML_Option *option,void *user){
  (void)option;(void)user;callbacks++;
- assert(order_enabled&&replay_enabled&&name_always&&speed_enabled&&!name_hover&&!pie_default);
+ assert(!qol_hotkeys_disabled&&replay_enabled&&name_always&&speed_enabled&&!name_hover&&!pie_default);
  assert(name_size==13&&gap==10&&speed_default==50);
 }
 static void collect(const char *label,DK2ML_OptionType type,void *value){
@@ -137,7 +138,7 @@ int main(void){
  assert(qol_capture_key(WM_KEYUP,VK_BACK));
  qol_clear_binding(0);assert(bindings[0].key==0&&bindings[0].mods==0);
  capture=1;qol_cancel_capture();assert(!qol_is_capturing());assert(!qol_capture_key(WM_KEYDOWN,'X'));
- collect("Enable additional hotkeys",DK2ML_OPTION_BOOL,&order_enabled);
+ collect(QOL_HOTKEY_MUTE_LABEL,DK2ML_OPTION_BOOL,&qol_hotkeys_disabled);
  bool interaction_diagnostics=true;
  DK2ML_Option diagnostic={.structSize=sizeof diagnostic,.type=DK2ML_OPTION_BOOL,
   .label="Log Default Interaction diagnostics",.value=&interaction_diagnostics,.onChange=observe_reset};
@@ -179,7 +180,7 @@ int main(void){
  loader.GetGameVersion=mock_version_115;
  assert(qol_ui_prepare(&loader)==0);
  option_count=0;registered=0;headers=0;memset(section_seen,0,sizeof section_seen);
- collect("Enable additional hotkeys",DK2ML_OPTION_BOOL,&order_enabled);
+ collect(QOL_HOTKEY_MUTE_LABEL,DK2ML_OPTION_BOOL,&qol_hotkeys_disabled);
  assert(qol_ui_register()==0);
  assert(headers==(int)COUNT(sections)&&registered==(int)COUNT(sections)+(int)option_count+2*(int)COUNT(bindings)+1);
  for(size_t i=0;i<COUNT(sections);i++)assert(section_seen[i]==1);

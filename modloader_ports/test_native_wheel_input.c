@@ -406,7 +406,49 @@ static void test_door_approach_look(void) {
 static unsigned diagnostic_messages;
 static void mock_log(const char *format, ...) { if (strncmp(format,"X-DIAG",6)==0) ++diagnostic_messages; }
 
+static wchar_t fixture_config_dir[MAX_PATH];
+static const wchar_t *mock_config_dir(void){return fixture_config_dir;}
+static void *mock_setting_symbol(const char *name){(void)name;return (void*)(uintptr_t)1;}
+static DK2ML_Status mock_setting_option(const DK2ML_Option *option){
+    if(option->type==DK2ML_OPTION_BOOL){
+        assert(strcmp(option->label,QOL_HOTKEY_MUTE_LABEL)==0);
+        assert(option->value==&qol_hotkeys_disabled);
+    }
+    return DK2ML_OK;
+}
+static DK2ML_Status mock_setting_interface(const char *name,uint32_t version,const void *table){
+    (void)version;(void)table;
+    assert(strcmp(name,"Rake5000.Settings.CursorHotkeys")==0);
+    return DK2ML_OK;
+}
+static void test_hotkey_mute_migration(void){
+    static const DK2ML_API loader={.GetConfigDir=mock_config_dir,.ResolveSymbol=mock_setting_symbol,
+        .AddOption=mock_setting_option,.PublishInterface=mock_setting_interface};
+    wchar_t temp[MAX_PATH],unique[MAX_PATH],ini[MAX_PATH];
+    assert(GetTempPathW(MAX_PATH,temp)&&GetTempFileNameW(temp,L"qol",0,unique));
+    assert(DeleteFileW(unique)&&CreateDirectoryW(unique,NULL));
+    assert(swprintf(fixture_config_dir,MAX_PATH,L"%ls\\",unique)>0);
+    assert(swprintf(ini,MAX_PATH,L"%lssettings.ini",fixture_config_dir)>0);
+    assert(!configure(&loader,QOL_HOTKEY_MUTE_LABEL,"",&qol_hotkeys_disabled));
+    assert(!qol_hotkeys_disabled);
+    for(unsigned legacy=0;legacy<2;legacy++){
+        assert(WritePrivateProfileStringW(L"Plugin",L"Enabled",legacy?L"1":L"0",ini));
+        assert(WritePrivateProfileStringW(L"Plugin",L"DisableAllHotkeys",NULL,ini));
+        assert(!configure(&loader,QOL_HOTKEY_MUTE_LABEL,"",&qol_hotkeys_disabled));
+        assert(qol_hotkeys_disabled==!legacy);
+        assert(GetPrivateProfileIntW(L"Plugin",L"DisableAllHotkeys",2,ini)==!legacy);
+        qol_hotkeys_disabled=legacy!=0;
+        settings_changed(NULL,NULL);
+        assert(!configure(&loader,QOL_HOTKEY_MUTE_LABEL,"",&qol_hotkeys_disabled));
+        assert(qol_hotkeys_disabled==(legacy!=0));
+    }
+    assert(DeleteFileW(ini)&&RemoveDirectoryW(unique));
+    settings_path[0]=0;
+    qol_hotkeys_disabled=false;
+}
+
 int main(void){
+    test_hotkey_mute_migration();
     test_door_approach_look();
     const DoorGeometry staging_door={.center={0,0}};
     DoorGround shoulder;

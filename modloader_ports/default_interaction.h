@@ -355,7 +355,7 @@ static void interaction_post(void){
     ReleaseSRWLockExclusive(&queue_lock);
     if(!request.hover.input)return;
     HWND window=NULL;state s={0};POINT point;InteractionHover live={0};
-    if(!enabled||!game_foreground(&window)||window!=hooked_window){
+    if(qol_hotkeys_disabled||!game_foreground(&window)||window!=hooked_window){
         interaction_rejected("post","disabled or game window changed");return;
     }
     if(!get_state(&s)||!s.playing||s.wheel_open||s.other_panel){

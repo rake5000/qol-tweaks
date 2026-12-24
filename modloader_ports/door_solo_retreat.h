@@ -117,7 +117,7 @@ static void door_retreat_post(void) {
  if(!pending_retreat)return;
  state s={0};HWND window=NULL;
  uintptr_t client=0,map=0;
- if(!enabled||!get_state(&s)||!s.playing||!read_at(door_client_slot,&client,8)||!client||
+ if(!get_state(&s)||!s.playing||!read_at(door_client_slot,&client,8)||!client||
     !read_at(client+0x28,&map,8)||!map) {
   memset(door_retreats,0,sizeof door_retreats);
   return;

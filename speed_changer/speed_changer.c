@@ -193,7 +193,7 @@ static void on_present(void *runtime) {
     if(qol_editor_active())active=false;
     for (int i = 0; i < 3; ++i) {
         bool down=qol_speed_key_down(i)!=0;
-        if(active&&down&&!held[i]) {
+        if(active&&!qol_hotkeys_disabled&&down&&!held[i]) {
             percent=change_speed(percent,i==0?10:-10,i==2,&last_custom_percent);
             speed_selected_factor = percent / 100.0f;
             speed_changed_at = GetTickCount64();

@@ -97,7 +97,7 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
         loader->GetFieldOffset("GameClient","m_interpTimeTarget")!=0x107284||
         loader->GetFieldOffset("GameClient","m_interpGameTimeSource")!=0x107288||
         loader->GetFieldOffset("GameClient","m_interpGameTimeTarget")!=0x10728c)return 1;
-    if (configure(loader, "Play replays at normal speed", "Plays recorded action at 100% speed and keeps the mission-ending slowdown.") ||
+    if (configure(loader, "Play replays at normal speed", "Plays recorded action at 100% speed and keeps the mission-ending slowdown.", &enabled) ||
         !hook_named("GameClient::AdvanceSnapshot", 0x1a1050, advance_pre, advance_post) ||
         api->Subscribe(DK2ML_EVENT_FRAME, frame, NULL) != DK2ML_OK) return 1;
     return 0;
