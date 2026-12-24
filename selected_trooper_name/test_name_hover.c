@@ -6,10 +6,10 @@
 #define R5K_QOL_UI
 #include "native_plugin.c"
 
-static uintptr_t chosen,hovered,expected_viewport,expected_overlay_font,expected_native_font;
+static uintptr_t chosen,hovered,expected_viewport,expected_overlay_font;
 static uintptr_t modal,waypoint;
 static bool broad_menu,modal_visible;
-static unsigned draws[4],foreground_requests,native_prints,phase,active_label,passes;
+static unsigned draws[4],foreground_requests,speed_glyphs,phase,active_label,passes;
 static int speed_value;
 static float expected_size,expected_y,expected_x;
 static const char *test_names[]={"Alpha","Br\xc3\xa4vo","Enemy","Dead"};
@@ -21,26 +21,17 @@ static int fake_shown(void *item){return (uintptr_t)item==modal?modal_visible:(u
 static const char *fake_localization(const char *id,bool a,const char *b){
     assert(!a&&!b&&!strcmp(id,"@RANGER"));return test_names[1];
 }
-static int fake_letters(const char *name,int length,void *font,FontVertex *vertices,uint16_t *indices,uint16_t flags){
-    (void)indices;(void)flags;
-    assert(!strcmp(name,"50%")&&font==(void*)expected_native_font);
-    for(int i=0;i<length*4;i++)vertices[i]=(FontVertex){{(float)(i%4),1.f,0.f},{0.f,0.f}};
-    return length;
-}
-static void fake_print(const float *model,const float *projection,const float *view,void *font,uint32_t color,const char *name){
-    (void)projection;(void)view;(void)color;
-    assert(phase==2&&!strcmp(name,"50%")&&font==(void*)expected_native_font);
-    assert(isfinite(model[3])&&isfinite(model[7]));
-    ++native_prints;
-}
 int qol_speed_hud_value(void){return speed_value;}
 static void *fake_draw_list(void *viewport,unsigned index,const char *tag){
     assert(phase==3&&viewport==(void*)expected_viewport&&index==1&&!strcmp(tag,"##Foreground"));
     ++foreground_requests;return (void*)(uintptr_t)0x1234;
 }
 static void *fake_measure(void *font,NameVec2 *out,float font_size,float max_width,float wrap_width,const char *name,const char *end,const char **remaining){
-    assert(phase==3&&font==(void*)expected_overlay_font&&!end&&!remaining&&isinf(max_width)&&wrap_width==0.f);
-    assert(fabsf(font_size-expected_size)<0.001f);
+    assert(phase==3&&font==(void*)expected_overlay_font&&!remaining&&isinf(max_width)&&wrap_width==0.f);
+    if(fabsf(font_size-12.f)<0.001f){
+        out->x=end?6.f:18.f;out->y=font_size;return out;
+    }
+    assert(!end&&fabsf(font_size-expected_size)<0.001f);
     wchar_t chars[52];int len=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,name,-1,chars,52);
     assert(len>=2);out->x=(len-1)*6.f;out->y=font_size;
     for(unsigned i=0;i<4;i++)if(!strcmp(name,test_names[i])){
@@ -54,6 +45,12 @@ static void *fake_measure(void *font,NameVec2 *out,float font_size,float max_wid
 static void fake_char(void *font,void *draw,float font_size,NameVec2 pos,unsigned color,unsigned short ch){
     static const int offsets[5][2]={{-1,0},{1,0},{0,-1},{0,1},{0,0}};
     assert(phase==3&&font==(void*)expected_overlay_font&&draw==(void*)(uintptr_t)0x1234);
+    if(color==0xffdbe5e7u){
+        assert(fabsf(font_size-12.f)<0.001f&&speed_glyphs<3);
+        assert(ch==(unsigned short)"50%"[speed_glyphs]);
+        assert(pos.x==1032.f+6.f*speed_glyphs&&pos.y==1060.f);
+        ++speed_glyphs;return;
+    }
     assert(fabsf(font_size-expected_size)<0.001f&&active_label<2&&passes<25);
     unsigned pass=passes%5,glyph=passes/5;
     assert(ch==(unsigned short)wide_names[active_label][glyph]);
@@ -74,7 +71,7 @@ static void status(uintptr_t human){
     after_status(&regs,NULL);
 }
 static void frame(uintptr_t renderer,const uintptr_t units[4],unsigned expected){
-    memset(draws,0,sizeof draws);foreground_requests=native_prints=passes=0;
+    memset(draws,0,sizeof draws);foreground_requests=speed_glyphs=passes=0;
     phase=1;
     for(unsigned i=0;i<4;i++)status(units[i]);
     status(units[0]); // duplicate status calls must not duplicate labels.
@@ -82,23 +79,21 @@ static void frame(uintptr_t renderer,const uintptr_t units[4],unsigned expected)
     DK2ML_Regs regs={0};regs.rcx=renderer;
     assert(draw_label(&regs,NULL)==DK2ML_CALL_ORIGINAL);
     // Native GUI, including hover/waypoint UI, is drawn between these phases.
-    assert(capture_count==captured&&!native_prints&&!foreground_requests);
-    phase=2;finish_draw_labels(&regs,NULL);
-    assert(native_prints==(unsigned)(speed_value!=0&&!broad_menu));
-    assert(capture_count==captured&&!foreground_requests);
+    assert(capture_count==captured&&!speed_glyphs&&!foreground_requests);
     phase=3;draw_name_overlay(NULL,NULL);
     for(unsigned i=0;i<4;i++)assert(draws[i]==((expected&(1u<<i))?25u:0u));
-    assert(foreground_requests==(expected!=0));
+    assert(foreground_requests==(expected!=0||(speed_value!=0&&!broad_menu)));
+    assert(speed_glyphs==(speed_value!=0&&!broad_menu?3u:0u));
     assert(capture_count==0);
-    // No stale labels should survive a frame without status capture.
-    draw_name_overlay(NULL,NULL);
+    // No stale names should survive a frame without status capture.
+    int saved_speed=speed_value;speed_value=0;
+    draw_name_overlay(NULL,NULL);speed_value=saved_speed;
     for(unsigned i=0;i<4;i++)assert(draws[i]==((expected&(1u<<i))?25u:0u));
     phase=0;
 }
 static void exercise(void){
     unsigned char *img=calloc(1,0x1586000),*cl=calloc(1,0x108000),*ren=calloc(1,0x1000),*humans=calloc(4,0x400);
     unsigned char *context=calloc(1,25048);
-    uintptr_t manager[4]={0},native_font[10]={0},fonts[]={(uintptr_t)native_font};
     uintptr_t gui_manager[24]={0},gui[4]={0},input_stack[3]={0},viewport[16]={0},viewports[]={(uintptr_t)viewport};
     assert(img&&cl&&ren&&humans&&context);
     image=(uintptr_t)img;api=&fake_api;
@@ -106,10 +101,6 @@ static void exercise(void){
     putptr(image+0x110ede0,(uintptr_t)cl);
     putptr(image+0x110edd0,(uintptr_t)ren);
     putptr(image+0x10e4870,(uintptr_t)cl);
-    putptr(image+0x110ee30,(uintptr_t)manager);
-    putptr((uintptr_t)manager+8,(uintptr_t)fonts);putu((uintptr_t)manager+0x10,1);
-    putptr((uintptr_t)native_font+0x10,(uintptr_t)"paragraph_3");putu((uintptr_t)native_font+0x30,16);
-    expected_native_font=(uintptr_t)native_font;
     imgui_context_slot=image+0x1110e08;
     gui_manager_slot=image+0x10e2300;
     game_gui_slot=image+0x10e2fa8;
@@ -144,12 +135,15 @@ static void exercise(void){
         putf(units[i]+220,x+.1f);putf(units[i]+224,.1f);putf(units[i]+228,.2f);
     }
     selected_human=fake_selected;hovered_human=fake_hovered;lookup_localized_text=fake_localization;
-    build_letters=fake_letters;print_text=fake_print;
     viewport_draw_list=fake_draw_list;measure_overlay_text=fake_measure;render_overlay_char=fake_char;
     size=DEFAULT_NAME_SIZE;gap=DEFAULT_FEET_GAP;
     assert(size==13&&gap==10);expected_size=13.f;expected_y=roundf(20.f+0.6f*1080.f+10.f*1080.f/1440.f);
     enabled=hover_names=true;always_names=false;chosen=units[0];hovered=0;broad_menu=modal_visible=false;
-    speed_value=50;frame((uintptr_t)ren,units,1);speed_value=0;
+    speed_value=50;frame((uintptr_t)ren,units,1);
+    putf((uintptr_t)ren+renderer_camera+camera_left,-500.f);
+    putf((uintptr_t)ren+renderer_camera+camera_left+4,700.f);
+    enabled=false;frame((uintptr_t)ren,units,0);enabled=true;
+    speed_value=0;
     // The real waypoint UI remains visible in front of the native GUI, but
     // must not suppress the labels in the foreground draw list.
     broad_menu=true;input_stack[0]=waypoint;putu((uintptr_t)gui_manager+128,1);

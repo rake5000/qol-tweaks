@@ -21,8 +21,6 @@ static wchar_t config[MAX_PATH];
 static void*(*selected_human)(void*);
 static void*(*hovered_human)(void);
 static const char*(*lookup_localized_text)(const char*,bool,const char*);
-static int(*build_letters)(const char*,int,void*,FontVertex*,uint16_t*,uint16_t);
-static void(*print_text)(const float*,const float*,const float*,void*,uint32_t,const char*);
 typedef struct {
     uintptr_t human;
     char name[52];
@@ -61,17 +59,6 @@ static void draw_settings(void){
     if(slider("Gap below feet",integer_type,&gap,&low,&high,"%d",0))save(NULL,NULL);
 }
 static const R5K_SettingsModule settings={sizeof(R5K_SettingsModule),"Selected Trooper Name",draw_settings};
-static void*get_font(void){
-    uintptr_t manager=pointer(image+(0x110ee30));if(!manager)return NULL;
-    int count=*(int*)(manager+0x10);uintptr_t fonts=pointer(manager+8);
-    if(count<1||count>256||!fonts)return NULL;
-    for(int j=0;j<count;j++){
-        uintptr_t font=pointer(fonts+j*8);if(!font)continue;
-        const char*name=(void*)pointer(font+0x10);
-        if(name&&!strcmp(name,"paragraph_3"))return (void*)font;
-    }
-    return NULL;
-}
 // Native hover resolves a body, waypoint or path to its owning human.
 static bool hover_target_matches(uintptr_t human){return hovered_human&&(uintptr_t)hovered_human()==human;}
 static bool eligible_human(uintptr_t human,uintptr_t client){
@@ -110,11 +97,35 @@ static bool modal_captures_input(void){
     return top!=waypoint_wheel&&api->GuiIsShown((void*)top);
 }
 
+extern int qol_speed_hud_value(void);
+
+static void draw_speed_indicator(void *font,void *draw,const float *area,int value){
+    char label[8];
+    int length=snprintf(label,sizeof label,"%d%%",value<0?-value:value);
+    if(length<=0||length>=(int)sizeof label)return;
+
+    const float scale=area[3]/1440.0f;
+    const float font_size=16.0f*scale;
+    NameVec2 extent={0};
+    measure_overlay_text(font,&extent,font_size,INFINITY,0,label,NULL,NULL);
+    NameVec2 pos={roundf(area[0]+area[2]*0.5f+106.0f*scale-extent.x),
+                  roundf(area[1]+area[3]-38.0f*scale-extent.y)};
+    unsigned color=value<0?0xff8fdbff:0xffdbe5e7;
+    for(int i=0;i<length;i++){
+        render_overlay_char(font,draw,font_size,pos,color,(unsigned char)label[i]);
+        NameVec2 advance={0};
+        measure_overlay_text(font,&advance,font_size,INFINITY,0,label+i,label+i+1,NULL);
+        pos.x+=advance.x;
+    }
+}
+
 static void draw_name_overlay(const DK2ML_Event *event,void *user){
     (void)event;(void)user;
     unsigned count=enabled?capture_count:0;
     capture_count=0;
-    if(!count)return;
+    int speed_indicator=qol_speed_hud_value();
+    if(speed_indicator&&api->IsGameMenuOpen())speed_indicator=0;
+    if(!count&&!speed_indicator)return;
     if(modal_captures_input())return;
     uintptr_t client=pointer(image+(0x110ede0)),context=pointer(imgui_context_slot);
     if(!client||!context)return;
@@ -128,6 +139,7 @@ static void draw_name_overlay(const DK2ML_Event *event,void *user){
     float font_size=size*scale,feet_gap=gap*area[3]/1440.0f;
     void *draw=viewport_draw_list((void*)viewport,1,"##Foreground");
     if(!draw)return;
+    if(speed_indicator)draw_speed_indicator((void*)font,draw,area,speed_indicator);
     for(unsigned i=0;i<count;i++){
         const CapturedLabel *label=&captures[i];
         float x,y;
@@ -206,47 +218,6 @@ static void after_status(DK2ML_Regs*r,void*u){
         }
     }
 }
-extern int qol_speed_hud_value(void);
-
-static void draw_speed_indicator(uintptr_t renderer, void *font, int value){
-    char label[8];
-    int length=snprintf(label,sizeof(label),"%d%%",value<0?-value:value);
-    if(length<=0||length>=(int)sizeof(label))return;
-    FontVertex vertices[8*4];
-    uint16_t indices[8*6];
-    int count=build_letters(label,length,font,vertices,indices,0);
-    if(count<=0||count>length)return;
-
-    float right=vertices[0].p[0],bottom=vertices[0].p[1];
-    for(int i=1;i<count*4;i++){
-        right=fmaxf(right,vertices[i].p[0]);
-        bottom=fminf(bottom,vertices[i].p[1]);
-    }
-    const float *bounds=(const float*)(renderer+renderer_camera+camera_left);
-    float height=fabsf(bounds[3]-bounds[2]);
-    float font_height=(float)*(int*)((uintptr_t)font+0x30);
-    if(!isfinite(height)||height<=0||font_height<=0)return;
-
-    // Align the bottom of the percentage digits with the timer digits.
-    float scale=height*(16.0f/1440.0f)/font_height;
-    float model[16]={0};
-    model[0]=model[5]=scale;model[10]=model[15]=1;
-    model[3]=(bounds[0]+bounds[1])*0.5f+height*(106.0f/1440.0f)-right*scale;
-    model[7]=fminf(bounds[2],bounds[3])+height*(38.0f/1440.0f)-bottom*scale;
-    print_text(model,(void*)(renderer+renderer_camera+camera_projection),(void*)(renderer+renderer_camera+camera_view),font,
-        value<0?0xff8fdbff:0xffdbe5e7,label);
-}
-
-static void after_draw_labels(DK2ML_Regs *regs,void *user){
-    (void)user;
-    uintptr_t renderer=regs->scratch[0];
-    int speed_indicator=qol_speed_hud_value();
-    if(!speed_indicator||!renderer||!*(bool*)(renderer+0x13)||api->IsGameMenuOpen())return;
-    void *font=get_font();
-    if(font)draw_speed_indicator(renderer,font,speed_indicator);
-}
-
-
 static int draw_label(DK2ML_Regs *regs,void *user){
     (void)user;
     regs->scratch[0]=DK2ML_Arg(regs,0);
@@ -256,10 +227,6 @@ static int draw_label(DK2ML_Regs *regs,void *user){
         if(isfinite(height)&&height>0)name_hud_height=height;
     }
     return DK2ML_CALL_ORIGINAL;
-}
-
-static void finish_draw_labels(DK2ML_Regs *regs,void *user){
-    after_draw_labels(regs,user);
 }
 
 static bool resolve(void**out,const char*name,unsigned rva){*out=api->ResolveSymbol(name);if((uintptr_t)*out!=image+rva){api->Log("Unsupported game symbol: %s",name);return false;}return true;}
@@ -273,7 +240,6 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API*loader,const DK2ML_PluginInfo*
         if((uintptr_t)api->ResolveSymbol("g_pGameClient")!=image+0x110ede0||
            (uintptr_t)api->ResolveSymbol("g_pGameInput")!=image+0x10e4870||
            (uintptr_t)api->ResolveSymbol("g_pRenderer")!=image+0x110edd0||
-           (uintptr_t)api->ResolveSymbol("CFontManager::mInstance")!=image+0x110ee30||
            api->GetFieldOffset("Human_Client","m_ownerMask")!=0x32c||
            api->GetFieldOffset("Human_Client","m_isControlable")!=0x333||
            api->GetFieldOffset("Entity_Common","m_health")!=40)return 1;
@@ -298,9 +264,7 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API*loader,const DK2ML_PluginInfo*
         api->GetFieldOffset("GameClient","m_viewport")!=(int)client_viewport||
         (api->GetFieldOffset("GameClient","m_camera")!=(int)client_camera))return 1;
     if(!resolve((void**)&hovered_human,"GameInput::GetHoveredHuman",0x14c430)||
-        !resolve((void**)&selected_human,"GameInput::GetSelectedHuman",0x14c380)||
-        !resolve((void**)&build_letters,"Render2D::BuildFontLetters",0x1ca9f0)||
-        !resolve((void**)&print_text,"Render2D::PrintText_Immediate",0x1cc220))return 1;
+        !resolve((void**)&selected_human,"GameInput::GetSelectedHuman",0x14c380))return 1;
 
     checkbox=(void*)api->ResolveSymbol("ImGui::Checkbox");slider=(void*)api->ResolveSymbol("ImGui::SliderScalar");text=(void*)api->ResolveSymbol("ImGui::Text");
     int64_t type;if(!checkbox||!slider||!text||api->GetEnumValue("ImGuiDataType_","ImGuiDataType_S32",&type)!=DK2ML_OK)return 1;integer_type=(int)type;
@@ -316,7 +280,7 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API*loader,const DK2ML_PluginInfo*
     if(api->PublishInterface("Rake5000.Settings.SelectedTrooperName",R5K_SETTINGS_API_VERSION,&settings)!=DK2ML_OK)return 1;
     void*target;if(!resolve(&target,"BatchLOSBlockerAndCoverAndROE",0x184650))return 1;
     if(api->CreateSafeHook(target,before_status,after_status,NULL)!=DK2ML_OK||api->EnableHook(target)!=DK2ML_OK)return 1;
-    void*gui;if(!resolve(&gui,"GameRenderer::RenderGUIItems",0x16f690)||api->CreateSafeHook(gui,draw_label,finish_draw_labels,NULL)!=DK2ML_OK||api->EnableHook(gui)!=DK2ML_OK)return 1;
+    void*gui;if(!resolve(&gui,"GameRenderer::RenderGUIItems",0x16f690)||api->CreateSafeHook(gui,draw_label,NULL,NULL)!=DK2ML_OK||api->EnableHook(gui)!=DK2ML_OK)return 1;
     {
         imgui_context_slot=(uintptr_t)api->ResolveSymbol("GImGui");
         gui_manager_slot=(uintptr_t)api->ResolveSymbol("g_pGUIManager");
