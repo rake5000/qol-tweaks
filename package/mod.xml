@@ -74,4 +74,4 @@ https://github.com/rake5000/qol-tweaks/
 [h1]Credits[/h1]
 Special thanks to gabrweu for creating Door Kickers 2 Modloader.
 
-[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="QOL Tweaks 0.4.50&#10;- Updated for the latest Door Kickers 2 1.16 build.&#10;- Automatic door setups handle locked doors and obstructed approaches more reliably, with better wingman placement." languageMod="" tags="UI,Other" ugcId="3846437095"/>
+[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="QOL Tweaks 0.4.52&#10;- Added a master switch to mute all QOL hotkeys while preserving custom bindings and independent settings.&#10;- Game speed resets to 100% when starting or restarting a mission.&#10;- Improved the Default Interaction shortcut for freeing hostages." languageMod="" tags="UI,Other" ugcId="3846437095"/>
