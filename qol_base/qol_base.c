@@ -6,7 +6,7 @@
 #include "../enemy_autopause/sdk/include/dk2ml.h"
 #include "qol_ui.h"
 
-DK2ML_PLUGIN_MANIFEST(3,"QOL Tweaks","0.4.51-dev","Rake5000","",116);
+DK2ML_PLUGIN_MANIFEST(3,"QOL Tweaks","0.4.52-dev","Rake5000","",116);
 
 // Persistent per-feature API copies preserve the legacy configuration namespace.
 // Do not merge translation units: their private state intentionally stays isolated.

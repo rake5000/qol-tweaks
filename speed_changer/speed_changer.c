@@ -229,6 +229,15 @@ void qol_reset_speed_runtime(void){
     applied_default_percent=last_custom_percent;
     speed_changed_at=GetTickCount64();speed_was_changed=true;
 }
+static void speed_map_loaded(const DK2ML_Event *event,void *user){
+    (void)event;(void)user;
+    percent=100;
+    speed_selected_factor=1.0f;
+    slowmo_override=false;
+    speed_was_changed=false;
+    atomic_store(&speed_hud_value,0);
+    for(int i=0;i<3;i++)held[i]=qol_speed_key_down(i)!=0;
+}
 static void native_frame(const DK2ML_Event *event,void *user){
     (void)event;(void)user;
     InterlockedExchange(&speed_replaying,native_api->IsReplaying()?1:0);
@@ -256,7 +265,8 @@ int qol_speed_init(const DK2ML_API *loader,const DK2ML_PluginInfo *info){
     if((uintptr_t)update!=image+0x312340||
        loader->CreateSafeHook(update,speed_gate_pre,speed_gate_post,NULL)!=DK2ML_OK||
        loader->EnableHook(update)!=DK2ML_OK)return 1;
-    if(loader->Subscribe(DK2ML_EVENT_FRAME,native_frame,NULL)!=DK2ML_OK)return 1;
+    if(loader->Subscribe(DK2ML_EVENT_MAP_LOADED,speed_map_loaded,NULL)!=DK2ML_OK||
+       loader->Subscribe(DK2ML_EVENT_FRAME,native_frame,NULL)!=DK2ML_OK)return 1;
     return 0;
 }
 BOOL WINAPI DllMain(HINSTANCE instance,DWORD reason,LPVOID reserved){

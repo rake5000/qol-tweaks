@@ -24,5 +24,10 @@ int main(void){
  R5K_SetDefaultSlowSpeed(0);apply_default_speed();assert(last_custom_percent==20);
  R5K_SetDefaultSlowSpeed(100);apply_default_speed();assert(last_custom_percent==20);
  R5K_SetDefaultSlowSpeed(75);apply_default_speed();assert(last_custom_percent==75&&percent==100);
+ percent=40;speed_selected_factor=0.4f;slowmo_override=true;speed_was_changed=true;
+ atomic_store(&speed_hud_value,40);
+ speed_map_loaded(NULL,NULL);
+ assert(percent==100&&speed_selected_factor==1.0f&&last_custom_percent==75);
+ assert(!slowmo_override&&!speed_was_changed&&qol_speed_hud_value()==0);
  puts("PASS: production default setting, range guards, thread handoff and remembered custom speed");return 0;
 }
