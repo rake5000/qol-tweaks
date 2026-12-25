@@ -280,6 +280,19 @@ static void interaction_apply(const InteractionHover *hover,bool body){
     }
     int index=0;float anchor[3]={0};
     if(body){
+        // The trooper's hit area can overlap a path point. Honor an offered
+        // action on the current native path preview before using the body anchor.
+        int path_index=0;float path_anchor[3]={0};InteractionRecord path={0};
+        if(read_at(interaction_hover_index,&path_index,4)&&path_index>0&&
+           read_at(interaction_hover_origin,path_anchor,12)&&interaction_finite(path_anchor)&&
+           interaction_preview_record(hover,path_index,false,&preview,&path)&&
+           interaction_same_anchor(path.origin,path_anchor)&&path.action&&
+           interaction_entity(hover->client,path.target,&target)&&
+           interaction_can_control((const void *)preview)){
+            body=false;
+        }
+    }
+    if(body){
         if(hover->raw!=hover->human||!read_at(hover->human+108,anchor,12)){
             interaction_rejected("apply","invalid body anchor");return;
         }

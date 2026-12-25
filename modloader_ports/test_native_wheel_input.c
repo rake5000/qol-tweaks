@@ -309,6 +309,19 @@ static void test_default_interaction(void){
     assert(!interaction_same_hover(&hover,&changed));
     interaction_pending.hover=hover;cancel_interaction();assert(!interaction_pending.hover.input);
     assert(fixture_clicks==fixture_creates+fixture_deletes+changes&&fixture_clicks==6);
+    // An actionable native path preview wins when its hover overlaps the body.
+    number(interaction_input,0xc,2);fixture_control=true;fixture_index=1;
+    assert(interaction_read_hover(&hover));
+    fixture_fill_preview(28,16,1);
+    memcpy(payload,interaction_ghost+0x1f0,sizeof payload);
+    interaction_apply(&hover,true);
+    assert(fixture_creates==5&&fixture_builds==2);
+    assert(!memcmp(payload,interaction_ghost+0x1f0,sizeof payload));
+    // A current body preview stays valid when the path index does not match.
+    fixture_fill_preview(28,16,0);
+    interaction_apply(&hover,true);
+    assert(fixture_creates==6&&fixture_builds==2);
+    assert(fixture_clicks==8);
     play_gui_click=saved_click;
     hovered_human_fn=saved_hover;interaction_build=NULL;interaction_create=NULL;interaction_delete=NULL;
     interaction_default=NULL;interaction_can_control=NULL;
