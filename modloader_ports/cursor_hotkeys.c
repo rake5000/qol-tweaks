@@ -700,6 +700,35 @@ static bool read_wheel_target_id(const ActionWheelContext *context,uint32_t *id)
         read_at(target,id,sizeof *id)&&*id;
 }
 
+static int64_t grenade_path_page;
+static ActionWheelContext grenade_target_context;
+static uint32_t grenade_merged_target;
+
+static int capture_grenade_wheel_target(DK2ML_Regs *regs,void *user) {
+    (void)user;
+    grenade_merged_target=0;
+    if((int32_t)DK2ML_Arg(regs,2)==grenade_path_page){
+        ActionWheelContext current;
+        // Era builds the target page first, then rebuilds the same waypoint
+        // as a path page. The rebuild clears the wheel's native target slot.
+        if(read_action_wheel(&current)&&current.waypoint==(uintptr_t)DK2ML_Arg(regs,1)&&
+           visible_wheel_item(current.wheel,"#switch_to_path_options")&&
+           read_wheel_target_id(&current,&grenade_merged_target))
+            grenade_target_context=current;
+    }
+    return DK2ML_CALL_ORIGINAL;
+}
+
+static uint32_t read_merged_grenade_target(const ActionWheelContext *context) {
+    if(grenade_merged_target&&context->client==grenade_target_context.client&&
+       context->wheel==grenade_target_context.wheel&&context->waypoint==grenade_target_context.waypoint&&
+       context->waypoint_id==grenade_target_context.waypoint_id&&context->human==grenade_target_context.human&&
+       context->human_id==grenade_target_context.human_id&&
+       visible_wheel_item(context->wheel,"#dk2ml_wm_outer"))
+        return grenade_merged_target;
+    return 0;
+}
+
 static bool prefer_attached_grenade(const ActionWheelContext *context) {
     GRENADE_DIAG("Grenade: owner=%u waypoint=%u facing_available=%d origin_offset=%d",
                  context->human_id,context->waypoint_id,grenade_facing_available,wheel_origin_offset);
@@ -709,9 +738,14 @@ static bool prefer_attached_grenade(const ActionWheelContext *context) {
     }
     uint32_t target_id=0,live_id=0;
     bool wheel_target=read_wheel_target_id(context,&target_id);
-    if(!wheel_target)
-        read_at(context->waypoint+0x1f4,&target_id,sizeof target_id);
-    GRENADE_DIAG("Grenade: target=%u source=%s",target_id,wheel_target?"wheel":"waypoint");
+    bool merged_target=false;
+    if(!wheel_target){
+        target_id=read_merged_grenade_target(context);
+        merged_target=target_id!=0;
+        if(!merged_target)read_at(context->waypoint+0x1f4,&target_id,sizeof target_id);
+    }
+    GRENADE_DIAG("Grenade: target=%u source=%s",target_id,
+                 wheel_target?"wheel":merged_target?"pre-merge wheel":"waypoint");
     uintptr_t target=0,vtable=0,type=0;
     if(!target_id||target_id>=waypoint_pool_limit||
        !read_at(context->client+entity_pool_offset+(uintptr_t)target_id*8,&target,sizeof target)||!target||
@@ -1372,6 +1406,8 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
             api->EnableHook(auto_toggle)!=DK2ML_OK||
             !hook_named("GameInput::CheckKeyboardEvents",0x1419b0,NULL,input_post)||
             !hook_named("GameInput::Update",0x144800,NULL,button_input_post)||
+            api->GetEnumValue("GameGUI::eOpenWaypointsType","OPEN_WAYPOINTS_PATH",&grenade_path_page)!=DK2ML_OK||
+            !hook_named("GameGUI::OpenWaypointMenu",0x110bf0,capture_grenade_wheel_target,NULL)||
             !hook_named("SavedPlan::Save",0x1fa6f0,preserve_plan_save,NULL)||
             !hook_named("SavedPlan::Load",0x1fb2a0,NULL,saved_plan_loaded)||
             api->Subscribe(DK2ML_EVENT_MAP_LOADED,defaults_loaded,NULL)!=DK2ML_OK||

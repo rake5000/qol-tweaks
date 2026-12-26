@@ -211,6 +211,37 @@ int main(void) {
             assert(action_clicks==1&&clicked==buttons[1]&&!switch_clicks);
         }
     }
+    // Era builds a targeted page, then clears both native target sources
+    // when it rebuilds as a path page. The outer ring retains target actions.
+    grenade_path_page=2;
+    put_pointer(opening_vtable,8,(void *)grenade_door_type);
+    begin_case(0,1,1,0);
+    put_pointer(wheels[0],848,&opening_id);
+    DK2ML_Regs wheel_open={.rdx=(uintptr_t)waypoint,.r8=2};
+    capture_grenade_wheel_target(&wheel_open,NULL);
+    put_pointer(wheels[0],848,NULL);
+    put_number(waypoint,0x1f4,0);
+    merged=true;
+    memcpy(human+144,away,sizeof away);
+    dispatch_grenade(BIND_FLASH);
+    assert(clicked==buttons[1]&&action_clicks==1&&!switch_clicks);
+    begin_case(0,1,1,0);merged=true;
+    memcpy(human+144,toward,sizeof toward);
+    dispatch_grenade(BIND_FLASH);
+    assert(clicked==buttons[0]&&action_clicks==1&&!switch_clicks);
+
+    ActionWheelContext other;
+    assert(read_action_wheel(&other));
+    ++other.waypoint_id;
+    assert(!read_merged_grenade_target(&other));
+    wheel_open.r8=1;
+    capture_grenade_wheel_target(&wheel_open,NULL);
+    memcpy(human+144,away,sizeof away);
+    begin_case(0,1,1,0);merged=true;
+    dispatch_grenade(BIND_FLASH);
+    assert(clicked==buttons[0]&&action_clicks==1&&!switch_clicks);
+    put_number(waypoint,0x1f4,opening_id);
+
     assert(!candidate_logs&&!click_logs&&!angle_logs&&!aim_reads);
     grenade_diagnostics_option=true;
     grenade_diagnostics_changed(NULL,NULL);
