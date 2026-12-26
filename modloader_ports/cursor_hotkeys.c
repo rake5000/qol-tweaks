@@ -478,6 +478,41 @@ typedef struct {
     float radius;
 } GrenadeChoice;
 static unsigned wheel_clicked_event=73;
+static bool grenade_diagnostics_option;
+static _Atomic bool grenade_diagnostics_enabled;
+
+#define GRENADE_DIAG(...) do { \
+    if (atomic_load_explicit(&grenade_diagnostics_enabled, memory_order_relaxed)) \
+        api->Log(__VA_ARGS__); \
+} while (0)
+
+static void grenade_diagnostics_changed(const DK2ML_Option *option, void *user) {
+    (void)option;
+    (void)user;
+    atomic_store_explicit(&grenade_diagnostics_enabled, grenade_diagnostics_option, memory_order_relaxed);
+    if (settings_path[0])
+        WritePrivateProfileStringW(L"Diagnostics", L"GrenadeHotkeys",
+            grenade_diagnostics_option ? L"1" : L"0", settings_path);
+}
+
+static bool configure_grenade_diagnostics(void) {
+    grenade_diagnostics_option = settings_path[0] &&
+        GetPrivateProfileIntW(L"Diagnostics", L"GrenadeHotkeys", 0, settings_path) != 0;
+    atomic_store_explicit(&grenade_diagnostics_enabled, grenade_diagnostics_option, memory_order_relaxed);
+    const DK2ML_Option option = {
+        .structSize = sizeof(option), .type = DK2ML_OPTION_BOOL,
+        .label = "Log grenade hotkey diagnostics",
+        .tooltip = "Log grenade hotkey facing, wheel choices and clicks in dk2ml.log.",
+        .value = &grenade_diagnostics_option,
+        .onChange = grenade_diagnostics_changed
+    };
+#ifdef R5K_QOL_UI
+    return qol_collect_diagnostic_option(&option) == DK2ML_OK;
+#else
+    return api->AddOption(&option) == DK2ML_OK;
+#endif
+}
+
 static int wheel_origin_offset;
 static bool grenade_facing_available;
 static uintptr_t grenade_door_type, grenade_window_type;
@@ -511,6 +546,8 @@ static void scan_grenade_buttons(void *node,unsigned depth,GrenadeChoice *best) 
                     radius=hypotf(origin[0],origin[1]);
             }
             float priority_delta=best->prefer_attached?radius-best->radius:best->radius-radius;
+            GRENADE_DIAG("Grenade: candidate slot=%d radius=%.1f previous_slot=%d delta=%.1f lower_priority=%d",
+                         slot,radius,best->slot,priority_delta,best->button&&priority_delta < -64);
             if(best->button&&priority_delta < -64)continue;
             int best_slot=priority_delta > 64?27:best->slot;
             uintptr_t equipment=best->human+1072+(uintptr_t)slot*88,item=0;int quantity=0;unsigned equipment_type=0;
@@ -518,6 +555,7 @@ static void scan_grenade_buttons(void *node,unsigned depth,GrenadeChoice *best) 
             if(!read_at(equipment,&item,8)||!item||!read_at(item+32,&equipment_type,4)||equipment_type!=3||
                 !read_at(equipment+12,&quantity,4)||
                 !read_item_name(item,name)||!grenade_candidate(best->desired,name,quantity,true,slot,best_slot))continue;
+            GRENADE_DIAG("Grenade: new best item=%s slot=%d radius=%.1f",name,slot,radius);
             best->button=node;memcpy(best->name,name,strlen(name)+1);best->slot=slot;
             best->radius=radius;
         }
@@ -663,30 +701,59 @@ static bool read_wheel_target_id(const ActionWheelContext *context,uint32_t *id)
 }
 
 static bool prefer_attached_grenade(const ActionWheelContext *context) {
-    if(!grenade_facing_available)return true;
+    GRENADE_DIAG("Grenade: owner=%u waypoint=%u facing_available=%d origin_offset=%d",
+                 context->human_id,context->waypoint_id,grenade_facing_available,wheel_origin_offset);
+    if(!grenade_facing_available){
+        GRENADE_DIAG("Grenade: prefer attached (layout or type guard failed)");
+        return true;
+    }
     uint32_t target_id=0,live_id=0;
-    if(!read_wheel_target_id(context,&target_id))
+    bool wheel_target=read_wheel_target_id(context,&target_id);
+    if(!wheel_target)
         read_at(context->waypoint+0x1f4,&target_id,sizeof target_id);
+    GRENADE_DIAG("Grenade: target=%u source=%s",target_id,wheel_target?"wheel":"waypoint");
     uintptr_t target=0,vtable=0,type=0;
     if(!target_id||target_id>=waypoint_pool_limit||
        !read_at(context->client+entity_pool_offset+(uintptr_t)target_id*8,&target,sizeof target)||!target||
        !read_at(target+0x10,&live_id,sizeof live_id)||live_id!=target_id||
        !read_at(target,&vtable,sizeof vtable)||!vtable||
-       !read_at(vtable+8,&type,sizeof type)||!type||(type!=grenade_door_type&&type!=grenade_window_type))return true;
+       !read_at(vtable+8,&type,sizeof type)||!type||(type!=grenade_door_type&&type!=grenade_window_type)){
+        GRENADE_DIAG("Grenade: prefer attached (target unresolved) entity_found=%d live_id=%u type_read=%d",
+                     target!=0,live_id,type!=0);
+        return true;
+    }
 
     float origin[3],forward[3],opening[3];
     if(!read_at(context->human+108,origin,sizeof origin)||!read_at(context->human+144,forward,sizeof forward)||
-       !read_at(target+108,opening,sizeof opening))return true;
+       !read_at(target+108,opening,sizeof opening)){
+        GRENADE_DIAG("Grenade: prefer attached (geometry read failed)");
+        return true;
+    }
+    if(atomic_load_explicit(&grenade_diagnostics_enabled,memory_order_relaxed)){
+        float aim[3]={0};
+        bool valid_aim=api->GetFieldOffset&&api->GetFieldOffset("Human_Client","m_aimDirection")==824&&
+                       read_at(context->human+824,aim,sizeof aim);
+        api->Log("Grenade: %s=(%.3f,%.3f) trooper=(%.3f,%.3f) forward=(%.3f,%.3f) aim_valid=%d aim=(%.3f,%.3f)",
+                 type==grenade_door_type?"door":"window",opening[0],opening[2],origin[0],origin[2],
+                 forward[0],forward[2],valid_aim,aim[0],aim[2]);
+    }
     float dx=opening[0]-origin[0],dz=opening[2]-origin[2];
     float distance=hypotf(dx,dz),facing_length=hypotf(forward[0],forward[2]);
-    if(!isfinite(distance)||!isfinite(facing_length)||distance<=0.001f||facing_length<=0.001f)return true;
+    if(!isfinite(distance)||!isfinite(facing_length)||distance<=0.001f||facing_length<=0.001f){
+        GRENADE_DIAG("Grenade: prefer attached (invalid vectors) distance=%.3f facing_length=%.3f",distance,facing_length);
+        return true;
+    }
     float alignment=(dx/distance)*(forward[0]/facing_length)+(dz/distance)*(forward[2]/facing_length);
-    return alignment>=0.70710678f; // cos(45 degrees)
+    bool attached=alignment>=0.70710678f; // cos(45 degrees)
+    GRENADE_DIAG("Grenade: angle=%.2f degrees threshold=45 prefer=%s",
+                 acosf(fminf(1.f,fmaxf(-1.f,alignment)))*57.29578f,attached?"attached":"free");
+    return attached;
 }
 
 static GrenadeChoice find_grenade(const ActionWheelContext *context,unsigned desired,bool prefer_attached) {
     GrenadeChoice best={.human=context->human,.slot=27,.desired=desired,.prefer_attached=prefer_attached,
         .merged=wheel_origin_offset>0&&visible_wheel_item(context->wheel,"#dk2ml_wm_outer")};
+    GRENADE_DIAG("Grenade: scan merged=%d desired=%u prefer=%s",best.merged,desired,prefer_attached?"attached":"free");
     scan_grenade_buttons((void*)context->wheel,0,&best);
     return best;
 }
@@ -702,11 +769,13 @@ static void dispatch_grenade(unsigned binding) {
     const char *preferred_switch=prefer_attached?"#switch_to_target_options":"#switch_to_path_options";
     bool prefer_other_page=visible_wheel_item(context.wheel,preferred_switch)!=NULL;
     if((prefer_other_page||!best.button)&&switch_action_wheel(context.wheel)) {
+        GRENADE_DIAG("Grenade: switched page (preferred page available=%d)",prefer_other_page);
         bool has_fallback=prefer_other_page&&best.button;
         if(!refresh_action_wheel(&context))return;
         best=find_grenade(&context,desired,prefer_attached);
         // Switching rebuilds the wheel. Reacquire the fallback on its own page.
         if(!best.button&&has_fallback&&switch_action_wheel(context.wheel)) {
+            GRENADE_DIAG("Grenade: no match on preferred page, returning to fallback");
             if(!refresh_action_wheel(&context))return;
             best=find_grenade(&context,desired,prefer_attached);
         }
@@ -720,6 +789,8 @@ static void dispatch_grenade(unsigned binding) {
     uint32_t before=0,after=0;read_at(wp+0x1f0,&before,4);
     DK2ML_Status result=api->GuiClick(best.button);
     read_at(wp+0x1f0,&after,4);
+    GRENADE_DIAG("Grenade: clicked=%s slot=%d radius=%.1f merged=%d status=%d action=%u->%u",
+                 best.name,best.slot,best.radius,best.merged,result,before,after);
     QOL_TRACE("Grenade hotkey: native click %s slot=%d trooper=%u status=%d action before=%u after=%u.",best.name,best.slot,context.human_id,result,before,after);
 }
 
@@ -1294,6 +1365,7 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
         if(configure(loader,QOL_HOTKEY_MUTE_LABEL,"Mutes QOL keyboard shortcuts, including game speed shortcuts, while preserving your bindings.",&qol_hotkeys_disabled)||
             !configure_door_settings()||
             !configure_interaction_diagnostics()||
+            !configure_grenade_diagnostics()||
             !init_door_sequence()||
 
             api->CreateSafeHook(auto_toggle,observe_go_code,NULL,NULL)!=DK2ML_OK||

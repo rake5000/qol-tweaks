@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <stdio.h>
+#include <stdarg.h>
 #include "cursor_hotkeys.c"
 
 unsigned qol_resolve_key(unsigned key,unsigned mods){(void)mods;return key;}
@@ -60,7 +61,22 @@ static void mock_show(void *node,int show) {
     assert(node==wheels[page]&&!show);
     ++hidden;
 }
-static void mock_log(const char *format,...) {(void)format;}
+static int candidate_logs, angle_logs, click_logs, aim_reads;
+static int32_t mock_field(const char *type,const char *field) {
+    assert(!strcmp(type,"Human_Client")&&!strcmp(field,"m_aimDirection"));
+    ++aim_reads;
+    return 824;
+}
+static void mock_log(const char *format,...) {
+    char line[512];
+    va_list args;
+    va_start(args,format);
+    vsnprintf(line,sizeof line,format,args);
+    va_end(args);
+    if(strstr(line,"Grenade: candidate"))++candidate_logs;
+    if(strstr(line,"angle=180.00"))++angle_logs;
+    if(strstr(line,"Grenade: clicked=")&&strstr(line,"radius=187.0"))++click_logs;
+}
 static void begin_case(int start,int first,int second,int stale) {
     page=start;switch_clicks=0;action_clicks=0;hidden=0;wrong_waypoint=stale;
     merged=outer_first=false;clicked=NULL;
@@ -70,7 +86,7 @@ static void begin_case(int start,int first,int second,int stale) {
 }
 int main(void) {
     static const DK2ML_API loader={.GuiChildren=mock_children,.GuiFind=mock_find,.GuiIsShown=mock_shown,
-        .GuiClick=mock_click,.GuiShow=mock_show,.Log=mock_log};
+        .GuiClick=mock_click,.GuiShow=mock_show,.Log=mock_log,.GetFieldOffset=mock_field};
     api=&loader;waypoint_type=1;
     uintptr_t gui_ptr=(uintptr_t)gui,client_ptr=(uintptr_t)client;
     global_gui=(uintptr_t)&gui_ptr;
@@ -195,6 +211,21 @@ int main(void) {
             assert(action_clicks==1&&clicked==buttons[1]&&!switch_clicks);
         }
     }
+    assert(!candidate_logs&&!click_logs&&!angle_logs&&!aim_reads);
+    grenade_diagnostics_option=true;
+    grenade_diagnostics_changed(NULL,NULL);
+    memcpy(human+144,away,sizeof away);
+    begin_case(0,1,1,0);merged=true;
+    dispatch_grenade(BIND_FLASH);
+    assert(clicked==buttons[1]&&candidate_logs==2&&angle_logs==1&&click_logs==1&&aim_reads==1);
+    begin_case(0,1,1,0);
+    dispatch_grenade(BIND_FLASH);
+    assert(clicked==buttons[1]&&candidate_logs==4&&angle_logs==2&&aim_reads==2);
+    grenade_diagnostics_option=false;
+    grenade_diagnostics_changed(NULL,NULL);
+    begin_case(0,1,1,0);merged=true;
+    dispatch_grenade(BIND_FLASH);
+    assert(clicked==buttons[1]&&candidate_logs==4&&angle_logs==2&&click_logs==1&&aim_reads==2);
     memcpy(human+144,sideways,sizeof sideways);
     begin_case(0,1,0,0);dispatch_grenade(BIND_FLASH);
     assert(action_clicks==1&&clicked==buttons[0]&&switch_clicks==2);
