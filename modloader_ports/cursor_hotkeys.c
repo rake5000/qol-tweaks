@@ -474,11 +474,13 @@ typedef struct {
     void *button;
     char name[192];
     unsigned visited;
-    bool merged;
+    bool merged, prefer_attached;
     float radius;
 } GrenadeChoice;
 static unsigned wheel_clicked_event=73;
 static int wheel_origin_offset;
+static bool grenade_facing_available;
+static uintptr_t grenade_door_type, grenade_window_type;
 static bool read_item_name(uintptr_t item,char name[192]) {
     uintptr_t text=0;
     if(!read_at(item+40,&text,8)||!text)return false;
@@ -508,8 +510,9 @@ static void scan_grenade_buttons(void *node,unsigned depth,GrenadeChoice *best) 
                 if(read_at((uintptr_t)node+wheel_origin_offset,origin,sizeof origin))
                     radius=hypotf(origin[0],origin[1]);
             }
-            if(radius+64<best->radius)continue;
-            int best_slot=radius>best->radius+64?27:best->slot;
+            float priority_delta=best->prefer_attached?radius-best->radius:best->radius-radius;
+            if(best->button&&priority_delta < -64)continue;
+            int best_slot=priority_delta > 64?27:best->slot;
             uintptr_t equipment=best->human+1072+(uintptr_t)slot*88,item=0;int quantity=0;unsigned equipment_type=0;
             char name[192];
             if(!read_at(equipment,&item,8)||!item||!read_at(item+32,&equipment_type,4)||equipment_type!=3||
@@ -652,8 +655,37 @@ static bool refresh_action_wheel(ActionWheelContext *context) {
     return true;
 }
 
-static GrenadeChoice find_grenade(const ActionWheelContext *context,unsigned desired) {
-    GrenadeChoice best={.human=context->human,.slot=27,.desired=desired,
+static bool read_wheel_target_id(const ActionWheelContext *context,uint32_t *id) {
+    uintptr_t target=0;
+    *id=0;
+    return read_at(context->wheel+848,&target,sizeof target)&&target&&
+        read_at(target,id,sizeof *id)&&*id;
+}
+
+static bool prefer_attached_grenade(const ActionWheelContext *context) {
+    if(!grenade_facing_available)return true;
+    uint32_t target_id=0,live_id=0;
+    if(!read_wheel_target_id(context,&target_id))
+        read_at(context->waypoint+0x1f4,&target_id,sizeof target_id);
+    uintptr_t target=0,vtable=0,type=0;
+    if(!target_id||target_id>=waypoint_pool_limit||
+       !read_at(context->client+entity_pool_offset+(uintptr_t)target_id*8,&target,sizeof target)||!target||
+       !read_at(target+0x10,&live_id,sizeof live_id)||live_id!=target_id||
+       !read_at(target,&vtable,sizeof vtable)||!vtable||
+       !read_at(vtable+8,&type,sizeof type)||!type||(type!=grenade_door_type&&type!=grenade_window_type))return true;
+
+    float origin[3],forward[3],opening[3];
+    if(!read_at(context->human+108,origin,sizeof origin)||!read_at(context->human+144,forward,sizeof forward)||
+       !read_at(target+108,opening,sizeof opening))return true;
+    float dx=opening[0]-origin[0],dz=opening[2]-origin[2];
+    float distance=hypotf(dx,dz),facing_length=hypotf(forward[0],forward[2]);
+    if(!isfinite(distance)||!isfinite(facing_length)||distance<=0.001f||facing_length<=0.001f)return true;
+    float alignment=(dx/distance)*(forward[0]/facing_length)+(dz/distance)*(forward[2]/facing_length);
+    return alignment>=0.70710678f; // cos(45 degrees)
+}
+
+static GrenadeChoice find_grenade(const ActionWheelContext *context,unsigned desired,bool prefer_attached) {
+    GrenadeChoice best={.human=context->human,.slot=27,.desired=desired,.prefer_attached=prefer_attached,
         .merged=wheel_origin_offset>0&&visible_wheel_item(context->wheel,"#dk2ml_wm_outer")};
     scan_grenade_buttons((void*)context->wheel,0,&best);
     return best;
@@ -665,16 +697,18 @@ static void dispatch_grenade(unsigned binding) {
         api->Log("Grenade hotkey: no valid friendly trooper context; no order placed.");return;
     }
     unsigned desired=binding==BIND_SMOKE?3:binding==BIND_FRAG?2:1;
-    GrenadeChoice best=find_grenade(&context,desired);
-    bool on_path=visible_wheel_item(context.wheel,"#switch_to_target_options")!=NULL;
-    if((on_path||!best.button)&&switch_action_wheel(context.wheel)) {
-        bool return_for_free=on_path&&best.button;
+    bool prefer_attached=prefer_attached_grenade(&context);
+    GrenadeChoice best=find_grenade(&context,desired,prefer_attached);
+    const char *preferred_switch=prefer_attached?"#switch_to_target_options":"#switch_to_path_options";
+    bool prefer_other_page=visible_wheel_item(context.wheel,preferred_switch)!=NULL;
+    if((prefer_other_page||!best.button)&&switch_action_wheel(context.wheel)) {
+        bool has_fallback=prefer_other_page&&best.button;
         if(!refresh_action_wheel(&context))return;
-        best=find_grenade(&context,desired);
-        // The switch rebuilds the wheel. Reacquire the free button on its page.
-        if(!best.button&&return_for_free&&switch_action_wheel(context.wheel)) {
+        best=find_grenade(&context,desired,prefer_attached);
+        // Switching rebuilds the wheel. Reacquire the fallback on its own page.
+        if(!best.button&&has_fallback&&switch_action_wheel(context.wheel)) {
             if(!refresh_action_wheel(&context))return;
-            best=find_grenade(&context,desired);
+            best=find_grenade(&context,desired,prefer_attached);
         }
     }
     if(!best.button) {
@@ -1172,6 +1206,15 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
     api=loader;
     if(!qol_select_115(loader,&image))return 1;
     wheel_origin_offset=api->GetFieldOffset("GUI::Item","m_localOrigin");
+    grenade_door_type=(uintptr_t)api->ResolveSymbol("Door_Client::GetType");
+    grenade_window_type=(uintptr_t)api->ResolveSymbol("Window_Client::GetType");
+    grenade_facing_available=(grenade_door_type||grenade_window_type)&&
+        api->GetFieldOffset("GUI::Item","m_userData")==848&&
+        api->GetFieldOffset("ActionWP_Client","m_action")==496&&
+        api->GetFieldOffset("sActionWP","targetId")==4&&
+        api->GetFieldOffset("Entity_Common","m_id")==16&&
+        api->GetFieldOffset("Entity_Common","m_origin")==108&&
+        api->GetFieldOffset("Entity_Common","m_forward")==144&&api->GetTypeSize("Vector3")==12;
     {
         {
             if((uintptr_t)api->ResolveSymbol("g_pGameInput")!=image+0x10e4870||

@@ -10,6 +10,8 @@ int qol_editor_active(void){return 0;}
 static unsigned char client[0x105840],gui[16];
 static unsigned char wheels[2][864],buttons[2][288],switches[2][152];
 static unsigned char outer_ring;
+static unsigned char opening[0x78],opening_vtable[16];
+static const uint32_t opening_id=3;
 static unsigned char waypoint[0x228],human[1200],vtable[16],actions[2][72],item[48];
 static void *action_lists[2][1];
 static int page,action_clicks,switch_clicks,hidden,wrong_waypoint;
@@ -49,7 +51,7 @@ static DK2ML_Status mock_click(void *button) {
         if(wrong_waypoint)put_number(wheels[page],856,3);
         return DK2ML_OK;
     }
-    assert(button==buttons[page]||(merged&&button==buttons[1]));
+    assert(button==buttons[page]||merged);
     clicked=button;
     ++action_clicks;
     return DK2ML_OK;
@@ -158,6 +160,51 @@ int main(void) {
     begin_case(0,1,0,0);merged=true;
     dispatch_grenade(BIND_FLASH);
     assert(action_clicks==1&&!switch_clicks&&clicked==buttons[0]);
+    grenade_facing_available=true;
+    grenade_door_type=2;
+    grenade_window_type=3;
+    put_pointer(client,0x2e8+24,opening);
+    put_pointer(opening,0,opening_vtable);
+    put_number(opening,0x10,opening_id);
+    const float ahead[3]={10,0,0},away[3]={-1,0,0},sideways[3]={0,0,1};
+    const float toward[3]={1,0,0},within_cone[3]={4,0,3},outside_cone[3]={3,0,4};
+    const float no_facing[3]={0,1,0};
+    memcpy(opening+108,ahead,sizeof ahead);
+    for(int window=0;window<2;++window) {
+        put_pointer(opening_vtable,8,(void *)(window?grenade_window_type:grenade_door_type));
+        for(int start=0;start<2;++start) {
+            // Stock: test either starting page and both representations of the target ID.
+            put_pointer(wheels[0],848,window?NULL:&opening_id);
+            put_pointer(wheels[1],848,window?NULL:&opening_id);
+            put_number(waypoint,0x1f4,window?opening_id:0);
+            memcpy(human+144,toward,sizeof toward);
+            begin_case(start,1,1,0);dispatch_grenade(BIND_FLASH);
+            assert(action_clicks==1&&clicked==buttons[0]&&switch_clicks==start);
+            memcpy(human+144,away,sizeof away);
+            begin_case(start,1,1,0);dispatch_grenade(BIND_FLASH);
+            assert(action_clicks==1&&clicked==buttons[1]&&switch_clicks==1-start);
+
+            // Merged: reverse tree order to exercise ranking in both directions.
+            memcpy(human+144,within_cone,sizeof within_cone);
+            begin_case(0,1,1,0);merged=true;outer_first=start!=0;
+            dispatch_grenade(BIND_FLASH);
+            assert(action_clicks==1&&clicked==buttons[0]&&!switch_clicks);
+            memcpy(human+144,outside_cone,sizeof outside_cone);
+            begin_case(0,1,1,0);merged=true;outer_first=start!=0;
+            dispatch_grenade(BIND_FLASH);
+            assert(action_clicks==1&&clicked==buttons[1]&&!switch_clicks);
+        }
+    }
+    memcpy(human+144,sideways,sizeof sideways);
+    begin_case(0,1,0,0);dispatch_grenade(BIND_FLASH);
+    assert(action_clicks==1&&clicked==buttons[0]&&switch_clicks==2);
+    begin_case(0,1,0,0);merged=true;dispatch_grenade(BIND_FLASH);
+    assert(action_clicks==1&&clicked==buttons[0]&&!switch_clicks);
+    begin_case(0,1,1,1);dispatch_grenade(BIND_FLASH);
+    assert(!action_clicks&&switch_clicks==1&&!hidden);
+    memcpy(human+144,no_facing,sizeof no_facing);
+    begin_case(0,1,1,0);dispatch_grenade(BIND_FLASH);
+    assert(action_clicks==1&&clicked==buttons[0]&&!switch_clicks);
     for(int i=0;i<2;++i)put_number(actions[i],64,17);
     begin_case(0,1,1,0);dispatch_suppression();
     assert(action_clicks==1&&switch_clicks==0&&!hidden);

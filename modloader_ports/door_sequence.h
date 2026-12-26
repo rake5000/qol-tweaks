@@ -100,10 +100,7 @@ static bool door_cursor_anchor(uintptr_t human,uintptr_t wp,bool body,float anch
 // native potential waypoint still has the correct target. Only recover from
 // that verified live waypoint; never search for an arbitrary nearby door.
 static bool read_door_target(const ActionWheelContext *context,uint32_t *id) {
- uintptr_t target=0;
- *id=0;
- if(read_at(context->wheel+848,&target,8)&&target&&read_at(target,id,4)&&*id)
-  return true;
+ if(read_wheel_target_id(context,id))return true;
  if(position_only_available&&door_potential_slot){
   uintptr_t potential=0;uint32_t owner=0,native_target=0;
   if(read_at(door_potential_slot,&potential,8)&&potential&&potential==context->waypoint&&
