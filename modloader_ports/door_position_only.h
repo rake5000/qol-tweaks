@@ -215,7 +215,7 @@ static void position_plan_approach_look(PositionPlan *plan,uintptr_t client,cons
 }
 
 static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,uintptr_t door,uintptr_t wheel,
-                                const float anchor[3],DoorActionChoice choice) {
+                                const float anchor[3],DoorActionChoice choice,bool recruit_buddy) {
  position_discard();
  float body[3];
  uint32_t id=0,door_id=0;
@@ -238,7 +238,7 @@ static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,u
  bool native_open=!plan->native_door_action&&choice.type==21;
  plan->retreat_queued=native_open&&door_queue_retreat(human);
  if(native_open&&door_sync_hold_ready)door_prepare_arrival_look();
- position_find_buddy(client,human,plan);
+ if(recruit_buddy)position_find_buddy(client,human,plan);
  if(position_buddy.active&&door_sync_hold_ready&&native_open&&!position_buddy.native_door_action)
   position_append_buddy_check(client,plan);
  position_plan_approach_look(plan,client,&geometry);

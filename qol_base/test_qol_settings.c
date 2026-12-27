@@ -90,6 +90,14 @@ int main(void){
  assert(qol_resolve_key('G',QOL_SHIFT)=='R'&&bindings[1].key==0&&bindings[0].key=='G');
  assert(WritePrivateProfileStringW(L"Bindings",L"Action82",NULL,binding_path));
  assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('G',QOL_SHIFT)==BIND_CROUCH);
+ assert(qol_resolve_key('O',0)==BIND_DOOR);
+ assert(qol_resolve_key('O',QOL_SHIFT)==BIND_DOOR_SOLO);
+ // A saved Open Door Only binding follows the replacement action.
+ assert(WritePrivateProfileStringW(L"Bindings",L"Action258",L"72",binding_path));
+ assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('H',0)==BIND_DOOR_SOLO);
+ assert(qol_resolve_key('O',QOL_SHIFT)==0);
+ assert(WritePrivateProfileStringW(L"Bindings",L"Action258",NULL,binding_path));
+ assert(qol_ui_prepare(&loader)==0);
  assert(qol_resolve_key('X',0)==BIND_DEFAULT_INTERACTION);
  assert(WritePrivateProfileStringW(L"Bindings",L"Action82",L"88",binding_path));
  assert(qol_ui_prepare(&loader)==0&&qol_resolve_key('X',0)=='R');

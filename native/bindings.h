@@ -5,7 +5,7 @@
 #define BIND_FLASH 'F'
 #define BIND_FRAG 256u
 #define BIND_DOOR 257u
-#define BIND_DOOR_ONLY 258u
+#define BIND_DOOR_SOLO 258u
 #define BIND_SUPPRESSION 259u
 #define BIND_CROUCH 260u
 #define BIND_DEFAULT_INTERACTION 261u
@@ -13,7 +13,7 @@
 static inline unsigned resolve_binding(unsigned key, bool shift, bool control, bool alt) {
     if (alt) return 0;
     if(key=='S'&&control&&!shift)return BIND_SUPPRESSION;
-    if(key=='O'&&!control)return shift?BIND_DOOR_ONLY:BIND_DOOR;
+    if(key=='O'&&!control)return shift?BIND_DOOR_SOLO:BIND_DOOR;
     if(key=='F')return shift?(control?BIND_SMOKE:0):control?BIND_FRAG:BIND_FLASH;
     if (key >= '1' && key <= '4') return shift && !control ? key : 0;
     if (key == 'C' && !control) return shift ? BIND_CLEAR_PATH : 'C';

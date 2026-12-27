@@ -77,7 +77,7 @@ The maintainer validated development candidate `3768592e572583a0c299af158e451911
 - Adjust game speed during play and watch replays at normal speed.
 - Display trooper names on hover or permanently, with configurable size and spacing.
 - Disable FOV preview fading in Orders & Shortcuts (on by default).
-- Open & Center-Check (O): experimental automated door-opening sequence; normal Open Door Only (Shift+O) remains available.
+- Open & Center-Check (O): experimental automated door-opening sequence with an optional nearby buddy. Shift+O runs the same sequence solo.
 - Shared in-game Rake5000 settings, including compatible Gameplay Tweaks and other installed settings providers; accessible from the replay HUD.
 
 Detailed development history and previous releases are retained in the Git commit history.

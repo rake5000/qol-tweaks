@@ -19,7 +19,7 @@ static QolBinding bindings[]={
  B("Assign go-code C",1,'3','3',QOL_SHIFT),B("Assign go-code D",1,'4','4',QOL_SHIFT),
  B("Toggle autoexecution A",1,QOL_AUTO_A,'1',QOL_CTRL),B("Toggle autoexecution B",1,QOL_AUTO_A+1,'2',QOL_CTRL),
  B("Toggle autoexecution C",1,QOL_AUTO_A+2,'3',QOL_CTRL),B("Toggle autoexecution D",1,QOL_AUTO_A+3,'4',QOL_CTRL),
- B("Open & center-check",2,257,'O',0),B("Open door only",2,258,'O',QOL_SHIFT),
+ B("Open & center-check",2,BIND_DOOR,'O',0),B("Open & center-check (solo)",2,BIND_DOOR_SOLO,'O',QOL_SHIFT),
  B("Increase game speed",3,QOL_SPEED_UP,VK_ADD,0),B("Decrease game speed",3,QOL_SPEED_DOWN,VK_SUBTRACT,0),
  B("Toggle normal / custom speed",3,QOL_SPEED_TOGGLE,VK_MULTIPLY,0),
  B("Default Interaction",0,BIND_DEFAULT_INTERACTION,'X',0),
@@ -274,7 +274,7 @@ int qol_ui_register(void){
    o.value=&bindings[i].key;o.onChange=binding_changed;o.user=(void*)(uintptr_t)i;
    o.tooltip="Click to change the keyboard key; Backspace/Delete unbinds. Choose modifiers in the next row. Duplicate QOL combinations are refused.";
    if(bindings[i].action==BIND_DEFAULT_INTERACTION)o.tooltip="Toggle the default interaction at the hovered trooper or path point. Release the mouse button first.";
-   if(bindings[i].action==257)o.tooltip="The sequence only works on unlocked doors. Sufficient space and unobstructed straight paths from the current positions are required for automatic waypoint placement.";
+   if(bindings[i].action==BIND_DOOR||bindings[i].action==BIND_DOOR_SOLO)o.tooltip="The sequence only works on unlocked doors. Sufficient space and unobstructed straight paths from the current positions are required for automatic waypoint placement.";
    if(api->AddOption(&o)!=DK2ML_OK)return 1;
    char label[128];snprintf(label,sizeof label,"Modifiers: %s",bindings[i].label);
    o.type=DK2ML_OPTION_CHOICE;o.label=label;o.value=&bindings[i].mods;o.choices=modifier_choices;o.choiceCount=8;

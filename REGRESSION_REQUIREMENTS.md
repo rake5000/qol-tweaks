@@ -4,6 +4,10 @@ The intended behavior is the last confirmed working behavior, not the native def
 
 QOL Tweaks 0.4.19-dev targets DK2 1.15. The older compatibility sections below record historical validation and behavior requirements.
 
+## Solo Open & center-check
+
+Shift+O replaces the former Open Door Only action. Both shortcuts use the same opener sequence. Shift+O must preserve nearby troopers' orders and omit buddy synchronization even when an eligible buddy is close. Verify both shortcuts at a trooper and at a path point, with an eligible buddy nearby. The former action's saved binding carries over to the solo action.
+
 ## Historical DK2 1.14 / Modloader 2.0.2 baseline
 
 - Core: 0.2.43-dev, commit `18fb83b4a16ae8115a37713669912b85c172491f`, private validation run 46747616656.

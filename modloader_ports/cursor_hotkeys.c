@@ -872,7 +872,7 @@ static void button_input_post(DK2ML_Regs *regs,void *user) {
        !read_at(gui_slot,&gui,8)||!read_at(gui+8,&wheel,8)||
        !read_at(wheel+wheel_id,&wp,4)||!wp) {
         #ifdef R5K_QOL_DIAGNOSTICS
-        if(binding==BIND_DOOR)api->Log("O-DIAG 01 request cancelled before dispatch: muted=%d playing=%d wheel_open=%d waypoint=%u",qol_hotkeys_disabled,s.playing,s.wheel_open,wp);
+        if(binding==BIND_DOOR||binding==BIND_DOOR_SOLO)api->Log("O-DIAG 01 request cancelled before dispatch: muted=%d playing=%d wheel_open=%d waypoint=%u",qol_hotkeys_disabled,s.playing,s.wheel_open,wp);
 #endif
         atomic_store(&native_button_request,0);native_button_since=0;
         native_button_updates=0;return;
@@ -893,7 +893,7 @@ static void button_input_post(DK2ML_Regs *regs,void *user) {
     else if(binding==BIND_SUPPRESSION)dispatch_suppression();
     else if((binding==BIND_CROUCH||native_wheel_command(&xml_free_events,binding).event))
         dispatch_xml_free_wheel(binding);
-    else dispatch_door(binding);
+    else if(binding==BIND_DOOR||binding==BIND_DOOR_SOLO)dispatch_door(binding);
     // Normal clicks own their cleanup. Rejected requests may return before
     // Hide; close only the original synthetic wheel, never a new context.
     dismiss_temporary_hotkey_wheel(binding,wheel,wp);
@@ -1067,7 +1067,7 @@ static LRESULT CALLBACK hotkey_proc(HWND window, UINT message, WPARAM wp, LPARAM
             send_toggle_key(forward, window, WM_KEYDOWN, wp, scan | 1,(unsigned)wp);
             if(
                 !
-                !is_grenade_binding((unsigned)wp)&&wp!=BIND_DOOR&&wp!=BIND_DOOR_ONLY&&wp!=BIND_SUPPRESSION)
+                !is_grenade_binding((unsigned)wp)&&wp!=BIND_DOOR&&wp!=BIND_DOOR_SOLO&&wp!=BIND_SUPPRESSION)
                 CallWindowProcW(forward, window, WM_KEYUP, wp, scan | 0xc0000001u);
         }
         return 0;
@@ -1260,7 +1260,7 @@ static void on_present(void *runtime) {
     request_window = window;
     pending = 1;
     deadline = now + 750;
-    QOL_TRACE("Cursor Hotkeys: %c at cursor; waiting for wheel.",key==BIND_SUPPRESSION?'S':(key==BIND_FRAG||key==BIND_SMOKE)?'F':(key==BIND_DOOR||key==BIND_DOOR_ONLY)?'O':(char)key);
+    QOL_TRACE("Cursor Hotkeys: %c at cursor; waiting for wheel.",key==BIND_SUPPRESSION?'S':(key==BIND_FRAG||key==BIND_SMOKE)?'F':(key==BIND_DOOR||key==BIND_DOOR_SOLO)?'O':(char)key);
 }
 
 

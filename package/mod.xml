@@ -39,7 +39,7 @@ See who&apos;s who at a glance. Display trooper names on hover or permanently, w
 [h2]Automated door-opening sequence (experimental)[/h2]
 Queue a coordinated door-opening sequence with a single keypress.
 The selected trooper opens the door from a position that minimizes his exposure, then steps back into the narrow angle without turning around.
-If a second trooper is nearby, he automatically moves into position to provide close security and performs a center-check as soon as the door opens.
+With O, a nearby trooper can move into position to provide close security and perform a center-check as soon as the door opens. Shift+O runs the sequence solo.
 
 [img]https://i.imgur.com/0d3HH5tm.png[/img]
 

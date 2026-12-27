@@ -113,36 +113,34 @@ static bool read_door_target(const ActionWheelContext *context,uint32_t *id) {
 }
 static bool door_offered_default(uintptr_t human,uint32_t door,const float anchor[3],DoorActionChoice *choice);
 static void start_position_only(uintptr_t human,uintptr_t client,uintptr_t map,uintptr_t door,uintptr_t wheel,
-                                const float anchor[3],DoorActionChoice choice);
+                                const float anchor[3],DoorActionChoice choice,bool recruit_buddy);
 static void dispatch_door(unsigned binding) {
  uintptr_t wheel=0,client=0,map=0,wp=0,door=0,human=0,table=0,fn=0;
  uint32_t door_id=0;unsigned char opened=1,locked=1;unsigned visited=0;
  float door_anchor[3]={0};
- if(binding==BIND_DOOR&&!position_only_available){
+ if(!position_only_available){
   api->Log("Automated door opening unavailable: native binding or layout guard failed. Existing orders preserved.");
   return;
  }
- if(binding==BIND_DOOR) {
 #ifdef R5K_QOL_DIAGNOSTICS
-  ++door_diag_attempt;door_diag_clear_seen=0;
+ ++door_diag_attempt;door_diag_clear_seen=0;
 #endif
-  O_DIAG("01 begin attempt=%u game=%u",door_diag_attempt,api->GetGameVersion());
-  ActionWheelContext context;
-  if(!read_action_wheel(&context)){O_DIAG("END attempt=%u rejected: initial action wheel",door_diag_attempt);return;}
-  client=context.client;wheel=context.wheel;wp=context.waypoint;human=context.human;
-  bool body=cursor_hits_body(client,human);
-  O_DIAG("02 context owner=%u waypoint=%u body_hit=%d",context.human_id,context.waypoint_id,body);
-  bool anchor_ok=door_cursor_anchor(human,wp,body,door_anchor);
-  O_DIAG("02 anchor valid=%d",anchor_ok);
-  if(!anchor_ok|| (body&&!door_wheel_at_body(client,human))) {
-   O_DIAG("END attempt=%u rejected: cursor context or body menu",door_diag_attempt);
-   api->GuiShow((void*)wheel,0);api->Log("Door hotkey: invalid cursor body/path context; existing orders preserved.");return;
-  }
-  QOL_TRACE("Door 1.3.6: availability from %s at %.3f,%.3f for trooper %u.",body?"body":"native path point",door_anchor[0],door_anchor[2],context.human_id);
+ O_DIAG("01 begin attempt=%u game=%u",door_diag_attempt,api->GetGameVersion());
+ ActionWheelContext initial_context;
+ if(!read_action_wheel(&initial_context)){O_DIAG("END attempt=%u rejected: initial action wheel",door_diag_attempt);return;}
+ client=initial_context.client;wheel=initial_context.wheel;wp=initial_context.waypoint;human=initial_context.human;
+ bool body=cursor_hits_body(client,human);
+ O_DIAG("02 context owner=%u waypoint=%u body_hit=%d",initial_context.human_id,initial_context.waypoint_id,body);
+ bool anchor_ok=door_cursor_anchor(human,wp,body,door_anchor);
+ O_DIAG("02 anchor valid=%d",anchor_ok);
+ if(!anchor_ok|| (body&&!door_wheel_at_body(client,human))) {
+  O_DIAG("END attempt=%u rejected: cursor context or body menu",door_diag_attempt);
+  api->GuiShow((void*)wheel,0);api->Log("Door hotkey: invalid cursor body/path context; existing orders preserved.");return;
  }
+ QOL_TRACE("Door 1.3.6: availability from %s at %.3f,%.3f for trooper %u.",body?"body":"native path point",door_anchor[0],door_anchor[2],initial_context.human_id);
  ActionWheelContext context;
  if(!read_action_wheel(&context)){
-  if(binding==BIND_DOOR)O_DIAG("END attempt=%u rejected: refreshed action wheel",door_diag_attempt);
+  O_DIAG("END attempt=%u rejected: refreshed action wheel",door_diag_attempt);
   if(wheel&&api->GuiIsShown((void*)wheel))api->GuiShow((void*)wheel,0);
   return;
  }
@@ -151,8 +149,8 @@ static void dispatch_door(unsigned binding) {
     !read_at(client+0x28,&map,8)||!map||!read_at(client+0x2e8+door_id*8,&door,8)||!door||
     !read_at(door,&table,8)||!read_at(table+8,&fn,8)||fn!=door_type_fn||
     !read_at(door+496,&opened,1)||!read_at(door+497,&locked,1)) {
-  if(binding==BIND_DOOR)O_DIAG("END attempt=%u rejected: door context id=%u type_match=%d opened=%u locked=%u",door_diag_attempt,door_id,fn==door_type_fn,(unsigned)opened,(unsigned)locked);
-  if(binding==BIND_DOOR&&door_approach_diagnostics)
+  O_DIAG("END attempt=%u rejected: door context id=%u type_match=%d opened=%u locked=%u",door_diag_attempt,door_id,fn==door_type_fn,(unsigned)opened,(unsigned)locked);
+  if(door_approach_diagnostics)
    api->Log("O-DIAG door context: owner=%u waypoint=%u target=%u map=%d entity=%d door_type=%d",
             context.human_id,context.waypoint_id,door_id,map!=0,door!=0,fn==door_type_fn);
   api->Log("Door hotkey: no valid door context; existing orders preserved.");
@@ -160,17 +158,12 @@ static void dispatch_door(unsigned binding) {
  }
  DoorActionChoice choice={.type=21};
  void *button=opened||locked?NULL:find_door_button((void*)wheel,0,&visited,choice);
- if(binding==BIND_DOOR) {
-  if(!opened&&(button||door_offered_default(human,door_id,door_anchor,&choice))) {
-   start_position_only(human,client,map,door,wheel,door_anchor,choice);return;
-  }
- }
- if(!button) {
-  api->Log("Door hotkey: no requested door action offered; existing orders preserved.");
-  if(api->GuiIsShown((void*)wheel))api->GuiShow((void*)wheel,0);
+ if(!opened&&(button||door_offered_default(human,door_id,door_anchor,&choice))) {
+  start_position_only(human,client,map,door,wheel,door_anchor,choice,binding==BIND_DOOR);
   return;
  }
- if(api->GuiClick(button)!=DK2ML_OK)api->Log("Door hotkey: native action %u button rejected the request.",choice.type);
+ api->Log("Door hotkey: no requested door action offered; existing orders preserved.");
+ if(api->GuiIsShown((void*)wheel))api->GuiShow((void*)wheel,0);
 }
 static bool clone_door_path(uintptr_t source,unsigned char copy[184],void *arrays[3]) {
  const unsigned offsets[3]={40,64,96},strides[3]={12,12,8};
