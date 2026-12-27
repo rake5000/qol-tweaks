@@ -55,6 +55,13 @@ static void door_diagnostics_changed(const DK2ML_Option *option,void *user) {
  (void)option;(void)user;
  if(settings_path[0])WritePrivateProfileStringW(L"Door",L"ApproachDiagnostics",door_approach_diagnostics?L"1":L"0",settings_path);
 }
+static DK2ML_Status register_door_diagnostic(const DK2ML_Option *option) {
+#ifdef R5K_QOL_UI
+    return qol_collect_diagnostic_option(option);
+#else
+    return api->AddOption(option);
+#endif
+}
 static bool configure_door_settings(void) {
  door_retreat_option = settings_path[0] &&
      GetPrivateProfileIntW(L"Door", L"RetreatDiagnostics", 0, settings_path) == 1;
@@ -85,16 +92,12 @@ static bool configure_door_settings(void) {
  o.label="Log door approach diagnostics";
  o.tooltip="Log the starting waypoint and line-of-sight result when planning Open & center-check.";
  o.value=&door_approach_diagnostics;o.onChange=door_diagnostics_changed;
-#ifdef R5K_QOL_UI
- if(qol_collect_diagnostic_option(&o)!=DK2ML_OK)return false;
+ if(register_door_diagnostic(&o)!=DK2ML_OK)return false;
  o.label="Log door retreat aim (restart to enable)";
  o.tooltip="Trace the opener's aim, targets and queued actions during Open & center-check. Disabling takes effect immediately.";
  o.value=&door_retreat_option;
  o.onChange=door_retreat_logging_changed;
- if(qol_collect_diagnostic_option(&o)!=DK2ML_OK)return false;
-#else
- if(api->AddOption(&o)!=DK2ML_OK)return false;
-#endif
+ if(register_door_diagnostic(&o)!=DK2ML_OK)return false;
 #ifndef R5K_QOL_UI
  memset(&o,0,sizeof(o));o.structSize=sizeof(o);o.type=DK2ML_OPTION_FLOAT;
  o.label="Breaching distance from door center";o.tooltip="Along-wall distance from closed-door center. Open & center-check positions, opens and retreats while aiming; changes apply to the next sequence.";
