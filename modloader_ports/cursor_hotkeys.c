@@ -914,6 +914,7 @@ static bool toggle_autoexecution(unsigned code) {
 
 static void defaults_loaded(const DK2ML_Event *event,void *user) {
     (void)event;(void)user;defaults_reset(&auto_defaults);
+    if (door_trace_enabled()) door_trace_reset();
     cancel_interaction();
     memset(door_retreats,0,sizeof door_retreats);
     protected_plan_client=protected_plan_map=0;atomic_store(&clear_all_requested,false);

@@ -10,6 +10,7 @@ typedef struct {
 } DoorSyncPlan;
 static SRWLOCK door_sync_lock=SRWLOCK_INIT;
 static DoorSyncPlan door_sync_plans[32];static uintptr_t door_sync_map;static unsigned door_sync_slot;
+#include "door_retreat_trace.h"
 static void door_sync_track(uintptr_t map,uint32_t owner,uint32_t door,const float target[2],bool paired,int opening_index) {
  AcquireSRWLockExclusive(&door_sync_lock);
  if(map!=door_sync_map){memset(door_sync_plans,0,sizeof door_sync_plans);door_sync_map=map;door_sync_slot=0;}
@@ -17,6 +18,11 @@ static void door_sync_track(uintptr_t map,uint32_t owner,uint32_t door,const flo
  for(unsigned i=0;i<32;++i)if(door_sync_plans[i].owner==owner){slot=i;break;}
  bool tracked=paired||opening_index>=0;
  if(slot==32){if(!tracked){ReleaseSRWLockExclusive(&door_sync_lock);return;}slot=door_sync_slot++%32;}
+ if (door_trace_enabled()) {
+  for (unsigned i=0; i<32; ++i)
+   if (i==slot || door_traces[i].owner==owner || door_traces[i].map!=map)
+    door_traces[i].human=0;
+ }
  door_sync_plans[slot]=(DoorSyncPlan){.owner=tracked?owner:0,.door=door,.target={target[0],target[1]},
   .opening_index=opening_index,.paired=paired};
  ReleaseSRWLockExclusive(&door_sync_lock);
@@ -147,10 +153,14 @@ static bool door_sync_hold_handoff(uintptr_t human){
   hold=door_sync_hold_window(p,tick,(move&1)==0);
   started=!was_started&&p->hold_started;expired=p->hold_expired;
   if(started&&!p->paired){p->opening=head;p->opening_id=id;}
+  if (started && door_trace_enabled())
+      door_trace_begin(i, p, human, server, map, tick);
   break;
  }
  ReleaseSRWLockExclusive(&door_sync_lock);
  if(expired)api->Log("DOOR-RETREAT handoff timeout owner=%u t=%u; native fallback",owner,tick);
+ if ((started || expired) && door_trace_enabled())
+     door_trace_sample(human, started ? "hold-start" : "timeout", NULL, true);
  return hold;
 }
 static int door_sync_standing_pre(DK2ML_Regs *regs,void *user){
@@ -166,7 +176,11 @@ static int door_sync_orientation_pre(DK2ML_Regs *regs,void *user){
  (void)user;
  // Preserve facing only during this brief, verified action handoff.
  if((uintptr_t)regs->stack[0]-image==(0x2e1fe6)&&
-    door_sync_hold_handoff((uintptr_t)DK2ML_Arg(regs,0)))return DK2ML_SKIP_ORIGINAL;
+    door_sync_hold_handoff((uintptr_t)DK2ML_Arg(regs,0))){
+    if (door_trace_enabled()) door_trace_sample(regs->rcx, "orientation-held", NULL, true);
+    return DK2ML_SKIP_ORIGINAL;
+ }
+ if (door_trace_ready) door_trace_before(regs, "orientation-before", false);
  return DK2ML_CALL_ORIGINAL;
 }
 static bool door_sync_call_matches(uintptr_t ret,uintptr_t target){
@@ -188,8 +202,11 @@ static void door_sync_install_handoff(void){
     api->GetFieldOffset("sActionWP","flags")!=0x34||
     (uintptr_t)api->ResolveSymbol("g_pGameServer")!=image+0x1110df8)return;
  bool standing=hook_named("Human_Server::CmdMovementIsStanding",0x2eac50,door_sync_standing_pre,door_sync_standing_post);
- bool orientation=hook_named("Human_Server::UpdateOrientationOnWaypoints",0x2e4f20,door_sync_orientation_pre,NULL);
+ bool trace = atomic_load(&door_retreat_logging);
+ bool orientation=hook_named("Human_Server::UpdateOrientationOnWaypoints",0x2e4f20,
+                             door_sync_orientation_pre,trace ? door_trace_orientation_post : NULL);
  door_sync_hold_ready=standing&&orientation;
+ if (trace && door_sync_hold_ready) door_trace_install();
 }
 static void door_sync_bind_transform(void){
  // The 116 constructor calls SetTransform. Bind the separate raw helper

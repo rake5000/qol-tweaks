@@ -416,6 +416,72 @@ static void test_door_approach_look(void) {
     assert(door_action_field(actions,2,0)==21);
 }
 
+// Paired Open has ended, but the sync barrier still precedes pie 320.
+static void test_door_retreat_trace(void) {
+    unsigned char actor[0x1540]={0}, barrier[0x190]={0}, pie[0x190]={0};
+    unsigned char server[16]={0}, local_client[0x30]={0}, brain[0x60]={0}, target[0x30]={0};
+    uintptr_t actions[]={(uintptr_t)barrier,(uintptr_t)pie};
+    uintptr_t server_ptr=(uintptr_t)server, local_ptr=(uintptr_t)local_client;
+    uintptr_t old_image=image, old_slot=door_client_slot;
+    image=(uintptr_t)&server_ptr-0x1110df8;
+    door_client_slot=(uintptr_t)&local_ptr;
+    ptr(local_client,0x28,server);
+    number(server,8,3234);
+    number(actor,16,315);
+    number(actor,0x200,318);
+    ptr(actor,0x1530,actions);
+    number(actor,0x1538,2);
+    door_triggered_offset=0x18c; // Synthetic field for this fixture.
+    barrier[door_triggered_offset]=1;
+    number(barrier,16,326);
+    number(barrier,0x13c,18);
+    number(pie,16,320);
+    number(pie,0x13c,6);
+    number(pie,0x184,50);
+    const float point[]={-.276f,0,4.880f};
+    memcpy(pie+0x144,point,12);
+    DoorSyncPlan plan={.owner=315,.door=92,.opening_id=319,.barrier_id=326};
+    door_trace_ready=true;
+    door_trace_begin(0,&plan,(uintptr_t)actor,server_ptr,server_ptr,3234);
+    DoorTrace *trace=&door_traces[0];
+    assert(!door_trace_enabled());
+    door_trace_sample((uintptr_t)actor,"off",NULL,true);
+    assert(!trace->records);
+    atomic_store(&door_retreat_logging,true);
+    door_trace_sample((uintptr_t)actor,"hold-start",NULL,true);
+    assert(trace->records==1 && trace->previous.queue[0].type==18);
+    assert(trace->previous.queue[0].triggered && !trace->previous.queue[1].triggered);
+    assert(trace->previous.pie==320 && trace->previous.pie_point[2]==point[2]);
+    assert(trace->previous.lock==318 && !trace->previous.target);
+    number(server,8,3354);
+    door_trace_sample((uintptr_t)actor,"timeout",NULL,true);
+    ptr(actor,0x14c0,brain);
+    number(brain,0x10,2);
+    ptr(brain,0x58,target);
+    number(target,16,123);
+    number(actor,0x200,320);
+    ptr(actor,0x1530,actions+1);
+    number(actor,0x1538,1);
+    DK2ML_Regs regs={.rcx=(uintptr_t)actor};
+    door_trace_before(&regs,"orientation-before",false);
+    regs.rcx=0;
+    const float away=-1.0f;
+    memcpy(actor+0x24c,&away,4);
+    door_trace_orientation_post(&regs,NULL);
+    assert(trace->records==4 && trace->previous.goal[0]==away);
+    assert(trace->previous.target==123 && trace->previous.lock==320);
+    assert(trace->previous.queue[0].id==320 && trace->previous.queue[0].index==50);
+    number(server,8,5735);
+    door_trace_sample((uintptr_t)actor,"expired",NULL,true);
+    assert(!trace->human && trace->records==4);
+    door_retreat_option=false;
+    door_retreat_logging_changed(NULL,NULL);
+    assert(!door_trace_enabled() && !trace->records);
+    door_trace_ready=false;
+    image=old_image;
+    door_client_slot=old_slot;
+}
+
 static unsigned diagnostic_messages;
 static void mock_log(const char *format, ...) { if (strncmp(format,"X-DIAG",6)==0) ++diagnostic_messages; }
 
@@ -517,6 +583,7 @@ int main(void){
     static const DK2ML_API loader={.GetGameState=mock_state,.IsReplaying=mock_replay,
         .IsGameMenuOpen=mock_menu,.GuiShow=mock_show,.GuiIsShown=mock_shown,.GuiChildren=mock_children,.Log=mock_log};
     api=&loader;running_state=1;
+    test_door_retreat_trace();
     gui_ptr=(uintptr_t)gui;manager_ptr=(uintptr_t)manager;client_ptr=(uintptr_t)client;
     global_gui=(uintptr_t)&gui_ptr;global_manager=(uintptr_t)&manager_ptr;
     global_client=(uintptr_t)&client_ptr;

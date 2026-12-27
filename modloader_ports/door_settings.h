@@ -3,6 +3,19 @@
 #include <math.h>
 #include <stdlib.h>
 static bool door_approach_diagnostics;
+static void door_trace_reset(void);
+static bool door_retreat_option;
+static _Atomic bool door_retreat_logging;
+
+static void door_retreat_logging_changed(const DK2ML_Option *option, void *user) {
+    (void)option;
+    (void)user;
+    if (atomic_exchange(&door_retreat_logging, door_retreat_option) && !door_retreat_option)
+        door_trace_reset();
+    if (settings_path[0])
+        WritePrivateProfileStringW(L"Door", L"RetreatDiagnostics",
+                                   door_retreat_option ? L"1" : L"0", settings_path);
+}
 static bool autoexecute_go_codes=true;
 static _Atomic bool autoexecute_reapply;
 static void autoexecute_changed(const DK2ML_Option *option,void *user) {
@@ -43,6 +56,9 @@ static void door_diagnostics_changed(const DK2ML_Option *option,void *user) {
  if(settings_path[0])WritePrivateProfileStringW(L"Door",L"ApproachDiagnostics",door_approach_diagnostics?L"1":L"0",settings_path);
 }
 static bool configure_door_settings(void) {
+ door_retreat_option = settings_path[0] &&
+     GetPrivateProfileIntW(L"Door", L"RetreatDiagnostics", 0, settings_path) == 1;
+ atomic_store(&door_retreat_logging, door_retreat_option);
  if(settings_path[0])door_approach_diagnostics=GetPrivateProfileIntW(L"Door",L"ApproachDiagnostics",0,settings_path)!=0;
  if(settings_path[0])autoexecute_go_codes=GetPrivateProfileIntW(L"GoCodes",L"AutoExecute",1,settings_path)!=0;
  if(settings_path[0]) {
@@ -70,6 +86,11 @@ static bool configure_door_settings(void) {
  o.tooltip="Log the starting waypoint and line-of-sight result when planning Open & center-check.";
  o.value=&door_approach_diagnostics;o.onChange=door_diagnostics_changed;
 #ifdef R5K_QOL_UI
+ if(qol_collect_diagnostic_option(&o)!=DK2ML_OK)return false;
+ o.label="Log door retreat aim (restart to enable)";
+ o.tooltip="Trace the opener's aim, targets and queued actions during Open & center-check. Disabling takes effect immediately.";
+ o.value=&door_retreat_option;
+ o.onChange=door_retreat_logging_changed;
  if(qol_collect_diagnostic_option(&o)!=DK2ML_OK)return false;
 #else
  if(api->AddOption(&o)!=DK2ML_OK)return false;
