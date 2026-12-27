@@ -194,8 +194,8 @@ static void draw_shared_menu(void) {
             menu_heading("Mission Intel");
             draw_provider("Rake5000.Settings.MissionIntel",&found);
         }
-        if(get_provider("Rake5000.Settings.RTSCamera")&&menu_tab("Fluid Free Camera###Tactical Orbit Camera")){
-            menu_heading("Fluid Free Camera");
+        if(get_provider("Rake5000.Settings.RTSCamera")&&menu_tab("Tactical Orbit Camera")){
+            menu_heading("Tactical Orbit Camera");
             draw_provider("Rake5000.Settings.RTSCamera",&found);
         }
         end_tab_bar();
