@@ -11,17 +11,16 @@ $project = $PSScriptRoot
 $source = Join-Path $project 'qol_base'
 $build = Join-Path $project 'build'
 New-Item -ItemType Directory -Force -Path $build | Out-Null
-# Only stage the replay button assets. Workshop metadata stays with the installed package.
-$replayAssets = @(
-    'gui/r5k_replay_settings.xml'
+# Stage the mission settings button artwork and retire the old replay XML.
+$settingsAssets = @(
     'textures/gui/rake5000_modules_normal.tga'
     'textures/gui/rake5000_modules_hover.tga'
 )
-foreach ($relative in $replayAssets) {
+foreach ($relative in $settingsAssets) {
     $asset = Join-Path $project "package/$relative"
     $output = Join-Path $build "package/$relative"
     if (!(Test-Path -LiteralPath $asset -PathType Leaf) -or !(Get-Item -LiteralPath $asset).Length) {
-        throw "Missing or empty replay asset: $relative"
+        throw "Missing or empty settings asset: $relative"
     }
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $output) | Out-Null
     Copy-Item -LiteralPath $asset -Destination $output -Force
@@ -29,7 +28,8 @@ foreach ($relative in $replayAssets) {
         throw "Staged replay asset differs: $relative"
     }
 }
-Write-Host 'PASS: replay settings XML and both button textures staged and verified.'
+Copy-Item -LiteralPath (Join-Path $project 'package-remove.json') -Destination $build -Force
+Write-Host 'PASS: mission settings button textures staged and verified.'
 $sources=@('qol_base.c','qol_ui.c','hotkeys.c','replays.c','names.c','settings.c','speed.c','pie_brightness.c','pie_brightness.S','workshop_description.c','workshop_mission_filter.c','workshop_mission_filter.S','../speed_changer/speed_step.S') | ForEach-Object {Join-Path $source $_}
 & $Zig cc -DR5K_QOL_NATIVE -DR5K_QOL_UI -shared -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror @sources -o (Join-Path $build 'Rake5000QOLBase.dll') -luser32 -lgdi32
 if($LASTEXITCODE -ne 0){throw 'QOL Tweaks build failed'}
@@ -38,11 +38,6 @@ if ($RunTests) {
     if($LASTEXITCODE -ne 0){throw 'QOL settings tests build failed'}
     & (Join-Path $build 'test_qol_settings.exe')
     if($LASTEXITCODE -ne 0){throw 'QOL settings tests failed'}
-    $replaySettingsTest=Join-Path $build 'test_replay_settings_button.exe'
-    & $Zig cc -target x86_64-windows-gnu -O0 -Wall -Wextra -Werror (Join-Path $source 'test_replay_settings_button.c') -o $replaySettingsTest
-    if($LASTEXITCODE -ne 0){throw 'Replay settings fixture build failed'}
-    & $replaySettingsTest
-    if($LASTEXITCODE -ne 0){throw 'Replay settings fixture failed'}
     $workshopTest=Join-Path $build 'test_workshop_description.exe'
     & $Zig cc -target x86_64-windows-gnu -O0 -Wall -Wextra -Werror (Join-Path $source 'test_workshop_description.c') -o $workshopTest
     if($LASTEXITCODE -ne 0){throw 'Workshop description fixture build failed'}
