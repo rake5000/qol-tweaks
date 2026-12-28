@@ -2,6 +2,10 @@
 
 Windows x64 native module for Door Kickers 2 1.15 with DK2 Modloader 2.0.3 (API v3). Additional order and plan-editing hotkeys, go-code controls, replay speed, trooper names, game-speed controls and shared settings.
 
+## Version 0.4.57-dev
+
+- The mission settings button reads **QOL** and shows **QOL Tweaks settings**.
+
 ## Version 0.4.56-dev
 
 - The shared Rake5000 settings button is available during missions. Tactical Orbit Camera provides its own replay settings button.

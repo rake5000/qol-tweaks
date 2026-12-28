@@ -10,12 +10,12 @@
 #include "../enemy_autopause/sdk/include/rake_hotkey_capture.h"
 #include "../enemy_autopause/sdk/include/rake_settings_heading.h"
 
-DK2ML_PLUGIN_MANIFEST(3,"Rake5000 Module Settings","0.1.13","Rake5000","",116);
+DK2ML_PLUGIN_MANIFEST(3,"Rake5000 Module Settings","0.1.14","Rake5000","",116);
 
 static const DK2ML_API *api;
 static bool window_open;
 static int window_flags;
-#define SETTINGS_LABEL "Rake5000 mod settings"
+#define SETTINGS_LABEL "QOL Tweaks settings"
 static bool (*imgui_begin)(const char *,bool *,int);
 static void (*imgui_end)(void);
 static void (*imgui_text)(const char *,...);
