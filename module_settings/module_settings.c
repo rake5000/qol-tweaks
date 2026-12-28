@@ -10,7 +10,7 @@
 #include "../enemy_autopause/sdk/include/rake_hotkey_capture.h"
 #include "../enemy_autopause/sdk/include/rake_settings_heading.h"
 
-DK2ML_PLUGIN_MANIFEST(3,"Rake5000 Module Settings","0.1.14","Rake5000","",116);
+DK2ML_PLUGIN_MANIFEST(3,"Rake5000 Module Settings","0.1.15","Rake5000","",116);
 
 static const DK2ML_API *api;
 static bool window_open;
@@ -125,6 +125,7 @@ static void draw_shared_menu(void) {
     const bool squad_available=any_provider(squad_reset);
     const bool display_available=any_provider(display_reset);
     int qol_page=-1;
+    if(api->GetInterface("Rake5000.Settings.StandaloneRGO",1,NULL))gameplay_available=false;
     if(begin_tab_bar("##modules",tab_scroll)){
         if(menu_tab("QOL Tweaks")){
             static const char *pages[]={"Controls","Go-Codes","Open & Center-Check","Speed & Replays","Names","Diagnostics"};
