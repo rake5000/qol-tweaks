@@ -540,6 +540,16 @@ int main(void){
     assert(position_buddy_final_approach(&buddy_approach,(DoorGround){0,0},.30f));
     approach[0]=.27f;
     assert(!position_buddy_final_approach(&buddy_approach,(DoorGround){0,0},.30f));
+    const DoorGround charge_stage={0,0};
+    // The buddy starts inside the standing gap and passes close on the way out.
+    float hall_approach[]={.31f,0,-.17f, .31f,0,.39f};
+    buddy_approach.arrays[0]=hall_approach;
+    assert(position_buddy_gap(charge_stage,(DoorGround){.31f,.39f},.40f));
+    assert(position_buddy_final_approach(&buddy_approach,charge_stage,.30f));
+    assert(position_buddy_final_approach(&buddy_approach,charge_stage,-1.0f));
+    assert(position_buddy_final_approach(&buddy_approach,charge_stage,0));
+    assert(!position_buddy_final_approach(&buddy_approach,charge_stage,.35f));
+    assert(!position_buddy_final_approach(&buddy_approach,charge_stage,.40f));
     float fallback_end[]={1,0,2};
     position_request.count=1;
     position_request.arrays[0]=fallback_end;

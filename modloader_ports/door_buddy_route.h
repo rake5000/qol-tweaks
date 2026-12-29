@@ -6,13 +6,17 @@ typedef struct {
  float (*friendly_spacing)(void);
 } DoorSolidSpacing;
 
-static float position_buddy_core_spacing(void) {
+static float position_buddy_solid_spacing(void) {
  const DoorSolidSpacing *solid=api->GetInterface?api->GetInterface("Rake5000.SolidCharacters.Spacing",1,NULL):NULL;
  if(solid&&solid->struct_size>=sizeof *solid&&solid->friendly_spacing) {
   float current=solid->friendly_spacing();
   if(isfinite(current)&&current>=0)return current;
  }
- return .20f;
+ return -1.0f;
+}
+
+static float position_buddy_core_spacing(float solid_spacing) {
+ return solid_spacing>=0?solid_spacing:.20f;
 }
 
 static float door_distance_to_leg(DoorGround point,DoorGround start,DoorGround end) {
@@ -64,12 +68,14 @@ static bool position_buddy_outer_shoulder(const DoorGeometry *g,DoorGround openi
  return true;
 }
 
-static bool position_buddy_final_approach(const PositionPlan *buddy,DoorGround opening,float spacing) {
+static bool position_buddy_final_approach(const PositionPlan *buddy,DoorGround opening,float solid_spacing) {
+ // Keep the extra standing room at the destination only.
+ float clearance=solid_spacing>0?solid_spacing:.30f;
  const float *route=buddy->arrays[0];
  float approach_length=0;
  for(int i=buddy->count-1;i>=1&&approach_length<.75f;--i) {
   DoorGround a={route[3*(i-1)],route[3*(i-1)+2]},b={route[3*i],route[3*i+2]};
-  if(door_distance_to_leg(opening,a,b)<spacing)return false;
+  if(door_distance_to_leg(opening,a,b)<clearance)return false;
   approach_length+=hypotf(b.x-a.x,b.z-a.z);
  }
  return true;
@@ -95,7 +101,8 @@ static void position_find_buddy(uintptr_t client,uintptr_t human,const PositionP
  DoorGround away={g->normal[0]*g->face,g->normal[1]*g->face},shoulder;
  if(!position_buddy_outer_shoulder(g,opening,away,&shoulder))return;
 
- float core=position_buddy_core_spacing(),spacing=core+.10f;
+ float solid_spacing=position_buddy_solid_spacing();
+ float core=position_buddy_core_spacing(solid_spacing),spacing=core+.10f;
  float clearance=spacing-.0001f; // Roundoff at the exact minimum gap.
  static const float angles[]={0,.2617994f,-.2617994f,.5235988f,-.5235988f};
  enum { RINGS=32, ANGLES=sizeof angles/sizeof angles[0] };
@@ -126,7 +133,7 @@ static void position_find_buddy(uintptr_t client,uintptr_t human,const PositionP
       position_buddy_gap(opening,stage,clearance)&&
       position_buddy_off_route(opener,stage,clearance)&&
       position_buddy_has_sight((void*)finder,stage,opening,g,spacing)&&
-      position_buddy_final_approach(&probe,opening,clearance)) {
+      position_buddy_final_approach(&probe,opening,solid_spacing)) {
     position_buddy=probe;
     best_gap=actual_gap;
     break;
@@ -186,7 +193,7 @@ static void position_append_buddy_check(uintptr_t client,const PositionPlan *ope
  const float *stage=(const float*)buddy->arrays[0]+3*buddy->staging_index;
  const float *end=(const float*)opener->arrays[0]+3*(opener->count-1);
  DoorGround start={stage[0],stage[2]},opener_end={end[0],end[2]};
- float spacing=fmaxf(position_buddy_core_spacing(),.025f);
+ float spacing=fmaxf(position_buddy_core_spacing(position_buddy_solid_spacing()),.025f);
  static const float depths[]={1.0f,1.25f,1.5f,.75f};
  for(unsigned i=0;i<sizeof depths/sizeof depths[0];++i) {
   float offset=depths[i]*g->face;
