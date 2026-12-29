@@ -781,6 +781,40 @@ int main(void){
         number(waypoint,0x1f4,27);position_only_available=false;
         assert(!read_door_target(&door_context,&target_id));
         position_only_available=true;door_potential_slot=0;potential_ptr=0;
+        // A live path preview with a usable door action wins over a body hit.
+        unsigned char door[498]={0},door_table[16]={0},path_owner[0xdcc]={0};
+        const float snapped[3]={3.0f,0.11f,5.0f};
+        float anchor[3]={0};
+        DoorWheelAction action;
+        door_context.human=(uintptr_t)path_owner;
+        door_potential_slot=(uintptr_t)&potential_ptr;potential_ptr=(uintptr_t)waypoint;
+        door_type_fn=(uintptr_t)door_table;door_entity_limit=waypoint_pool_limit;
+        ptr(client,0x28,base_panel);ptr(client,0x2e8+27*8,door);
+        ptr(door,0,door_table);ptr(door_table,8,door_table);
+        number(path_owner,0xdc8,3);
+        number(waypoint,0x238,2);
+        memcpy(waypoint+0x22c,snapped,sizeof snapped);
+        number(simple_events[0],40,wheel_clicked_event);
+        number(simple_events[0],64,21);
+        assert(door_overlapping_path_action(&door_context,anchor,&action));
+        assert(action.door==(uintptr_t)door&&action.choice.type==21);
+        assert(!memcmp(anchor,snapped,sizeof snapped));
+
+        // Use the ordinary body fallback for an unavailable or stale preview.
+        door[496]=1;
+        assert(!door_overlapping_path_action(&door_context,anchor,&action));
+        door[496]=0;simple_visible=0;
+        assert(!door_overlapping_path_action(&door_context,anchor,&action));
+        simple_visible=15;number(waypoint,0x238,0);
+        assert(!door_overlapping_path_action(&door_context,anchor,&action));
+        number(waypoint,0x238,2);number(waypoint,0x220,3);
+        assert(!door_overlapping_path_action(&door_context,anchor,&action));
+        number(waypoint,0x220,2);potential_ptr=(uintptr_t)human;
+        assert(!door_overlapping_path_action(&door_context,anchor,&action));
+
+        door_potential_slot=0;potential_ptr=0;
+        ptr(client,0x28,NULL);ptr(client,0x2e8+27*8,NULL);
+        number(waypoint,0x238,0);
         ptr(wheel,848,NULL);number(waypoint,0x1f4,0);
         reset();number(human,0x10,3);
         ActionWheelContext legacy_context={0};
