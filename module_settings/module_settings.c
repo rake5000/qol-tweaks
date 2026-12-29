@@ -10,7 +10,7 @@
 #include "../enemy_autopause/sdk/include/rake_hotkey_capture.h"
 #include "../enemy_autopause/sdk/include/rake_settings_heading.h"
 
-DK2ML_PLUGIN_MANIFEST(3,"Rake5000 Module Settings","0.1.15","Rake5000","",116);
+DK2ML_PLUGIN_MANIFEST(3,"Rake5000 Module Settings","0.1.16","Rake5000","",116);
 
 static const DK2ML_API *api;
 static bool window_open;
@@ -126,18 +126,13 @@ static void draw_shared_menu(void) {
     const bool display_available=any_provider(display_reset);
     int qol_page=-1;
     if(api->GetInterface("Rake5000.Settings.StandaloneRGO",1,NULL))gameplay_available=false;
-    if(begin_tab_bar("##modules",tab_scroll)){
-        if(menu_tab("QOL Tweaks")){
-            static const char *pages[]={"Controls","Go-Codes","Open & Center-Check","Speed & Replays","Names","Diagnostics"};
-            if(begin_tab_bar("##qol_pages",tab_scroll)){
-                for(int i=0;i<(int)(sizeof pages/sizeof pages[0]);i++){
-                    if(!menu_tab(pages[i]))continue;
-                    qol_page=i;
-                    if(visible_qol_page!=i){qol_cancel_capture();qol_external_cancel_capture();}
-                    qol_draw_settings(i,menu_heading);
-                }
-                end_tab_bar();
-            }
+    if(begin_tab_bar("##qol_pages",tab_scroll)){
+        static const char *pages[]={"Controls","Go-Codes","Open & Center-Check","Speed & Replays","Names","Diagnostics"};
+        for(int i=0;i<(int)(sizeof pages/sizeof pages[0]);i++){
+            if(!menu_tab(pages[i]))continue;
+            qol_page=i;
+            if(visible_qol_page!=i){qol_cancel_capture();qol_external_cancel_capture();}
+            qol_draw_settings(i,menu_heading);
         }
         if(gameplay_available&&menu_tab("Realistic Gameplay Overhaul###Gameplay Tweaks")){
             const ImVec2 gameplay_width={760.0f,0.0f};
