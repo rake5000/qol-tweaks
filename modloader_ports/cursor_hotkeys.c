@@ -1399,7 +1399,6 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
         // Keep the tested core usable even if an experimental binding fails.
         if(configure(loader,QOL_HOTKEY_MUTE_LABEL,"Mutes QOL keyboard shortcuts, including game speed shortcuts, while preserving your bindings.",&qol_hotkeys_disabled)||
             !configure_door_settings()||
-            !configure_interaction_diagnostics()||
             !configure_grenade_diagnostics()||
             !init_door_sequence()||
 
@@ -1419,10 +1418,11 @@ DK2ML_EXPORT int DK2ML_PluginInit(const DK2ML_API *loader, const DK2ML_PluginInf
             position_only_available=init_position_only();
             if(!position_only_available)
                 api->Log("Automated door opening unavailable: binding or layout guard failed.");
-            if(!init_default_interaction()){
-                api->Log("Default Interaction unavailable: native binding or layout guard failed.");
-                return 1;
-            }
+            const char *interaction_error=init_default_interaction();
+            if(interaction_error)
+                api->Log("Default Interaction unavailable: %s.",interaction_error);
+            else if(!configure_interaction_diagnostics())
+                atomic_store(&interaction_diagnostics_enabled,false);
         }
         return 0;
     }

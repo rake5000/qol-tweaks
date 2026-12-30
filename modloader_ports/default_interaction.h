@@ -49,7 +49,38 @@ static bool (*interaction_can_control)(const void *);
 static DoorQueryFn interaction_query;
 static uintptr_t interaction_waypoint_list;
 
-static bool init_default_interaction(void) {
+static bool interaction_matches_original_creation(HMODULE game, uintptr_t rva) {
+    static const unsigned char expected[] = {
+        0x48,0x8b,0xc4,0x55,0x53,0x48,0x8d,0x68,0xa1,0x48,0x81,0xec,0xb8,0,0,0
+    };
+    wchar_t path[32768];
+    const DWORD capacity = sizeof path / sizeof *path;
+    DWORD length = GetModuleFileNameW(game, path, capacity);
+    if (!length || length >= capacity) return false;
+
+    HANDLE file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE,
+        NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE) return false;
+
+    HANDLE mapping = CreateFileMappingW(file, NULL, PAGE_READONLY | SEC_IMAGE_NO_EXECUTE, 0, 0, NULL);
+    CloseHandle(file);
+    if (!mapping) return false;
+
+    uintptr_t original = (uintptr_t)MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0);
+    CloseHandle(mapping);
+    if (!original) return false;
+
+    unsigned char actual[sizeof expected];
+    bool matches = qol115_mapped_identity(original, &qol115) &&
+        rva <= qol115.image_size - sizeof expected &&
+        read_at(original + rva, actual, sizeof actual) &&
+        memcmp(actual, expected, sizeof actual) == 0;
+    UnmapViewOfFile((void *)original);
+    return matches;
+}
+
+static const char *init_default_interaction(void) {
+    const uintptr_t create_rva = 0xa2410;
 
     uintptr_t input=(uintptr_t)api->ResolveSymbol("g_pGameInput");
     uintptr_t preview=(uintptr_t)api->ResolveSymbol("ActionWP_Client::s_potential");
@@ -60,28 +91,34 @@ static bool init_default_interaction(void) {
     uintptr_t query=(uintptr_t)api->ResolveSymbol("ActionWP_Client::GetClosestInteractibleTarget");
     uintptr_t control=(uintptr_t)api->ResolveSymbol("ActionWP_Client::Net_CanLocalClientControl");
     if(input!=image+0x10e4870||global_client!=image+0x110ede0||
-       preview!=image+0x10e20c0||build!=image+0x145380||create!=image+0xa2410||
+       preview!=image+0x10e20c0||build!=image+0x145380||create!=image+create_rva||
        remove!=image+0xa1830||resolve!=image+0x9fad0||control!=image+0xa6ec0||
        (uintptr_t)change_waypoint_action!=image+0xa18b0||
        human_type!=image+0xb32d0||waypoint_type!=image+0x9d400||
-       hovered_human_fn!=image+0x14c430||api->GetTypeSize("sActionWP")!=84||
+       hovered_human_fn!=image+0x14c430)return "native symbol binding mismatch";
+    if(api->GetTypeSize("sActionWP")!=84||
        api->GetFieldOffset("ActionWP_Client","m_action")!=0x1f0||
        api->GetFieldOffset("sActionWP","ownerId")!=48||
        api->GetFieldOffset("sActionWP","gocode")!=56||
        api->GetFieldOffset("Human_Client","m_path")!=0xd90||
-       api->GetFieldOffset("GameCommon","m_entityPool")!=0x2e8)return false;
-    if(image==(uintptr_t)GetModuleHandleW(NULL)){
+       api->GetFieldOffset("GameCommon","m_entityPool")!=0x2e8)return "native structure layout mismatch";
+    HMODULE game = GetModuleHandleW(NULL);
+    if(image==(uintptr_t)game){
         static const unsigned char control_bytes[]={0x40,0x53,0x48,0x83,0xec,0x20,0x8b,0x91,0x20,0x02,0x00,0x00};
         unsigned char actual[12];
-        if(!read_at(control,actual,12)||memcmp(actual,control_bytes,12))return false;
+        if(!read_at(control,actual,sizeof actual)||memcmp(actual,control_bytes,sizeof actual))
+            return "local-control entry mismatch";
+        // Earlier plugins can hook creation. Verify the original bytes on disk
+        // and keep calling the live entry so its registered hooks still run.
+        if(!interaction_matches_original_creation(game,create_rva))
+            return "original waypoint creation entry could not be verified";
         {
-            static const unsigned char create_115[]={0x48,0x8b,0xc4,0x55,0x53,0x48,0x8d,0x68,0xa1,0x48,0x81,0xec,0xb8,0,0,0};
             static const unsigned char hover_leas[]={0x48,0x8d,0x05,0xa2,0x52,0x34,0x01,0x48,0x89,0x44,0x24,0x28,0x4c,0x8d,0x0d,0xd6,0xc3,0x34,0x01};
             static const unsigned char hover_reads[]={0xf2,0x0f,0x10,0x05,0x09,0xc3,0x34,0x01,0x48,0x8b,0xd6,0x8b,0x05,0x08,0xc3,0x34,0x01,0x44,0x8b,0x0d,0xb9,0x51,0x34,0x01};
             unsigned char check[sizeof hover_reads];
-            if(!read_at(create,check,sizeof create_115)||memcmp(check,create_115,sizeof create_115)||
-               !read_at(image+0x144ef7,check,sizeof hover_leas)||memcmp(check,hover_leas,sizeof hover_leas)||
-               !read_at(image+0x144fcf,check,sizeof hover_reads)||memcmp(check,hover_reads,sizeof hover_reads))return false;
+            if(!read_at(image+0x144ef7,check,sizeof hover_leas)||memcmp(check,hover_leas,sizeof hover_leas)||
+               !read_at(image+0x144fcf,check,sizeof hover_reads)||memcmp(check,hover_reads,sizeof hover_reads))
+                return "hover preview layout mismatch";
         }
     }
     interaction_query=query==image+0xa6f30?(DoorQueryFn)query:NULL;
@@ -93,7 +130,7 @@ static bool init_default_interaction(void) {
     interaction_delete=(void (*)(void *))remove;
     interaction_default=(void (*)(const void *,const void *,const float *,uint32_t *,uint32_t *,float *,float *,bool *))resolve;
     interaction_can_control=(bool (*)(const void *))control;
-    return true;
+    return NULL;
 }
 static bool interaction_entity(uintptr_t client,uint32_t id,uintptr_t *entity) {
     uint32_t actual=0;
