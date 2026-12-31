@@ -74,4 +74,4 @@ https://github.com/rake5000/qol-tweaks/
 [h1]Credits[/h1]
 Special thanks to gabrweu for creating Door Kickers 2 Modloader.
 
-[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="QOL Tweaks 0.4.54&#10;- Grenade hotkeys prefer door and window throws when the trooper faces the opening, including with Era's merged action wheel.&#10;- Pressing X where a path point overlaps a trooper now prioritizes the action shown in the path preview." languageMod="" tags="UI,Other" ugcId="3846437095"/>
+[i]ChatGPT was used to assist with research, development, coding, and artwork.[/i]" changeNotes="QOL Tweaks 0.4.62&#10;- Press Shift+O to open and center-check a door solo. Press O to bring in a nearby buddy.&#10;- A nearby buddy can approach the door through tighter spaces without crowding the opener.&#10;- Default Interaction (X) keeps valid door actions when a trooper overlaps the path point and works alongside GIBe.&#10;- The QOL pause-menu button opens directly to the settings tabs. Tactical Orbit Camera provides its own replay settings button." languageMod="" tags="UI,Other" ugcId="3846437095"/>

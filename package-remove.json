@@ -1,3 +1,5 @@
 [
-  "gui/r5k_replay_settings.xml"
+  "gui/r5k_replay_settings.xml",
+  "textures/gui/rake5000_replay_settings_hover.tga",
+  "textures/gui/rake5000_replay_settings_normal.tga"
 ]
