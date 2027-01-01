@@ -30,7 +30,7 @@ foreach ($relative in $settingsAssets) {
 }
 Copy-Item -LiteralPath (Join-Path $project 'package-remove.json') -Destination $build -Force
 Write-Host 'PASS: mission settings button textures staged and verified.'
-$sources=@('qol_base.c','qol_ui.c','hotkeys.c','replays.c','names.c','settings.c','speed.c','pie_brightness.c','pie_brightness.S','workshop_description.c','workshop_mission_filter.c','workshop_mission_filter.S','../speed_changer/speed_step.S') | ForEach-Object {Join-Path $source $_}
+$sources=@('qol_base.c','qol_ui.c','hotkeys.c','replays.c','names.c','settings.c','speed.c','sniper_auto_fire.c','pie_brightness.c','pie_brightness.S','workshop_description.c','workshop_mission_filter.c','workshop_mission_filter.S','../speed_changer/speed_step.S') | ForEach-Object {Join-Path $source $_}
 & $Zig cc -DR5K_QOL_NATIVE -DR5K_QOL_UI -shared -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror @sources -o (Join-Path $build 'Rake5000QOLBase.dll') -luser32 -lgdi32
 if($LASTEXITCODE -ne 0){throw 'QOL Tweaks build failed'}
 if ($RunTests) {
@@ -38,6 +38,11 @@ if ($RunTests) {
     if($LASTEXITCODE -ne 0){throw 'QOL settings tests build failed'}
     & (Join-Path $build 'test_qol_settings.exe')
     if($LASTEXITCODE -ne 0){throw 'QOL settings tests failed'}
+    $sniperTest=Join-Path $build 'test_sniper_auto_fire.exe'
+    & $Zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror (Join-Path $source 'test_sniper_auto_fire.c') -o $sniperTest
+    if($LASTEXITCODE -ne 0){throw 'Sniper auto-fire fixture build failed'}
+    & $sniperTest
+    if($LASTEXITCODE -ne 0){throw 'Sniper auto-fire fixture failed'}
     $workshopTest=Join-Path $build 'test_workshop_description.exe'
     & $Zig cc -target x86_64-windows-gnu -O0 -Wall -Wextra -Werror (Join-Path $source 'test_workshop_description.c') -o $workshopTest
     if($LASTEXITCODE -ne 0){throw 'Workshop description fixture build failed'}

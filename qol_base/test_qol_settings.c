@@ -21,7 +21,7 @@ static wchar_t test_dir[MAX_PATH];
 static int reset_speed_calls,registered,headers;static int section_seen[COUNT(sections)];
 bool qol_hotkeys_disabled=true;
 static bool replay_enabled=false,name_hover=true,name_always=false,speed_enabled=false;
-static bool pie_default=true,pie_brightness_setting=false;
+static bool pie_default=true,pie_brightness_setting=false,sniper_auto_fire=true;
 static int name_size=23,gap=39;
 static int speed_default=80;
 static int callbacks;
@@ -51,7 +51,7 @@ static DK2ML_Status mock_add(const DK2ML_Option *option){
 }
 static void observe_reset(const DK2ML_Option *option,void *user){
  (void)option;(void)user;callbacks++;
- assert(!qol_hotkeys_disabled&&replay_enabled&&name_always&&speed_enabled&&!name_hover&&!pie_default);
+ assert(!qol_hotkeys_disabled&&replay_enabled&&name_always&&speed_enabled&&!name_hover&&!pie_default&&!sniper_auto_fire);
  assert(name_size==13&&gap==10&&speed_default==50);
 }
 static void collect(const char *label,DK2ML_OptionType type,void *value){
@@ -154,6 +154,8 @@ int main(void){
  assert(options[option_count-1].section==QOL_DIAGNOSTICS_PAGE);
  collect("Pie on right-drag by default",DK2ML_OPTION_BOOL,&pie_default);
  collect("Disable FOV preview fading",DK2ML_OPTION_BOOL,&pie_brightness_setting);
+ collect(QOL_SNIPER_AUTO_FIRE_LABEL,DK2ML_OPTION_BOOL,&sniper_auto_fire);
+ assert(sniper_auto_fire);
  assert(pie_default); // Registering the option must not overwrite an existing ON preference.
  collect("Play replays at normal speed",DK2ML_OPTION_BOOL,&replay_enabled);
  collect("Show names on trooper or path hover",DK2ML_OPTION_BOOL,&name_hover);
@@ -171,7 +173,7 @@ int main(void){
  pie_default=true;
  interaction_diagnostics=true;
  int before=callbacks;reset_settings(0);
- assert(!pie_default&&pie_brightness_setting&&bindings[0].key=='G'&&bindings[19].key=='M'&&reset_speed_calls==1&&callbacks==before+3&&interaction_diagnostics);
+ assert(!pie_default&&pie_brightness_setting&&bindings[0].key=='G'&&bindings[19].key=='M'&&reset_speed_calls==1&&callbacks==before+4&&interaction_diagnostics);
  before=callbacks;reset_settings(QOL_DIAGNOSTICS_PAGE);
  assert(!interaction_diagnostics&&callbacks==before+1);
  test_brightness_visible=false;pie_brightness_setting=false;

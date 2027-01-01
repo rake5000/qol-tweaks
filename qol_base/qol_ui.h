@@ -3,6 +3,7 @@
 #include "../enemy_autopause/sdk/include/dk2ml.h"
 enum {QOL_CLEAR_ALL=1000,QOL_AUTO_A=1101,QOL_AUTO_ALL=1105,QOL_SPEED_UP=2001,QOL_SPEED_DOWN,QOL_SPEED_TOGGLE};
 #include <stdbool.h>
+#define QOL_SNIPER_AUTO_FIRE_LABEL "Auto-fire sniper support when ready"
 #define QOL_HOTKEY_MUTE_LABEL "Disable all QOL hotkeys"
 extern bool qol_hotkeys_disabled;
 enum {QOL_SHIFT=1,QOL_CTRL=2,QOL_ALT=4};
