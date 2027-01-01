@@ -178,7 +178,7 @@ int main(void){
  assert(!interaction_diagnostics&&callbacks==before+1);
  test_brightness_visible=false;pie_brightness_setting=false;
  before=callbacks;reset_settings(0);
- assert(!pie_brightness_setting&&callbacks==before+2);
+ assert(!pie_brightness_setting&&callbacks==before+3);
  test_brightness_visible=true;
  bindings[0].key='K';binding_changed(NULL,0);
  bindings[19].key='G';binding_changed(NULL,(void*)(uintptr_t)19);
